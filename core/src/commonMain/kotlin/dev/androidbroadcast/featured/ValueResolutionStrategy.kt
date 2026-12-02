@@ -21,9 +21,9 @@ package dev.androidbroadcast.featured
  *   before the strategy is invoked. A provider that was not called produces no error.
  * - [defaultValue] is never `null`: it wraps [ConfigParam.defaultValue] with
  *   [ConfigValue.Source.DEFAULT] and is always a safe result.
- * - A result with [ConfigValue.Source.DEFAULT] is **not** written to the [ConfigValues] sync
- *   snapshot (the same rule the library applies to its own default fallback); any other result
- *   is written through and becomes visible to `ConfigValues.getValueCached`.
+ * - A completed resolution publishes its value and source to [ConfigValues.getValueCached].
+ *   A [ConfigValue.Source.DEFAULT] result replaces the previous cached result for that slot.
+ *   A concurrent newer resolution keeps its place in the snapshot.
  * - Exceptions thrown by [resolve] are **not** caught by [ConfigValues] — the strategy is
  *   consumer code (same trust model as the `onProviderError` handler) and a throwing strategy
  *   is a programming error that should surface, not be masked.
