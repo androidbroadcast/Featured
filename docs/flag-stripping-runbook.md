@@ -29,7 +29,6 @@ The disabled class is `internal` `dev.androidbroadcast.featured.sample.checkout.
 - A claim that the Android or Desktop artifact does not prove stripping.
 - `minifyRelease`, or a hand-run R8 process outside `:sample:desktop:proguardReleaseJars`.
 - `:shared:generateXcconfig` or `:sample:shared:generateXcconfig`.
-- The checked-in `iosApp/Configuration/FeatureFlags.generated.xcconfig` as the generated token source.
 
 ## iOS
 
@@ -41,17 +40,16 @@ No source change to `NewCheckoutBanner`. The existing `#if !DISABLE_NEW_CHECKOUT
 ./gradlew :sample:feature-checkout:generateXcconfig
 ```
 
-2. Read `sample/feature-checkout/build/featured/FeatureFlags.generated.xcconfig`. The `SWIFT_ACTIVE_COMPILATION_CONDITIONS` line includes `DISABLE_NEW_CHECKOUT`. Do not treat the checked-in placeholder as that file.
+2. The Release target loads `iosApp/Configuration/Release.xcconfig`, which includes the app settings and the checkout producer’s generated file. On a clean checkout, run the generator **before invoking Xcode**, because Xcode reads settings before executing build phases. Regenerate after changing checkout flag defaults.
 
-3. Release. Derived data is `iosApp/build`. Code signing is off. Release still includes `Config.xcconfig`, so `PRODUCT_NAME` is `Featured`. The compilation-conditions override is single-quoted so the shell does not expand `$(inherited)`. The tokens are the ones from the generated line:
+3. Build Release using the normal configuration:
 
 ```bash
 xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -configuration Release \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath iosApp/build \
-  CODE_SIGNING_ALLOWED=NO \
-  SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) DISABLE_NEW_CHECKOUT'
+  CODE_SIGNING_ALLOWED=NO
 ```
 
 4. Debug control. Same command, Debug configuration, no `DISABLE_NEW_CHECKOUT` override:

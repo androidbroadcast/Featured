@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The iOS sample tests its Combine publisher in XCTest and uses the checkout producer’s generated Swift conditions for Release builds. (#341, #342)
+
 - SwiftPM release preparation now records the binary checksum before tagging. The release job verifies the uploaded archive and resolves the exact package version. (#325)
 
 - Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published

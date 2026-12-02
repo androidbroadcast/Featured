@@ -9,11 +9,8 @@ import FeaturedSampleApp
 // in FeatureFlags.generated.xcconfig (written to
 // <module>/build/featured/FeatureFlags.generated.xcconfig).
 //
-// One-time Xcode setup (Release configuration only):
-//   1. Run `./gradlew :shared:generateXcconfig` to produce the xcconfig file.
-//   2. Copy or symlink it to iosApp/Configuration/FeatureFlags.generated.xcconfig.
-//   3. In Xcode: Project → Info → Configurations → Release →
-//      set the configuration file to FeatureFlags.generated.xcconfig.
+// Before invoking Xcode for Release, run `./gradlew :sample:feature-checkout:generateXcconfig`.
+// The sample's Release.xcconfig includes the generated checkout conditions.
 //
 // Usage at Swift entry points:
 //
