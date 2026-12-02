@@ -78,7 +78,7 @@ in a multi-project build.
 
 The **2.0.0-SNAPSHOT development build** wires generated code into Kotlin/JVM, KMP and Android
 compilations automatically. Omit the `kotlin.sourceSets.named("main")` block when using that
-plugin. Scoped storage changes how existing overrides resolve. See the [1.2.0 upgrade guide](docs/upgrade-from-1.2.md).
+plugin. To resolve the development artifacts, use the [checkout-backed composite settings](verification/upgrade-from-1.2/current/settings.gradle.kts) and [consumer build](verification/upgrade-from-1.2/current/build.gradle.kts). The settings include this checkout's plugin build and substitute its runtime projects for Maven dependencies. Snapshot publication is disabled. Scoped storage changes how existing overrides resolve. See the [1.2.0 upgrade guide](docs/upgrade-from-1.2.md).
 
 ## Customizing generated code
 

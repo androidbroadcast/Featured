@@ -8,7 +8,15 @@ dependencies {
     implementation("dev.androidbroadcast.featured:featured-core")
     implementation("dev.androidbroadcast.featured:featured-javaprefs-provider")
 }
-featured { localFlags { boolean("new_checkout", default = false) } }
+featured {
+    localFlags {
+        boolean("new_checkout", default = false)
+        boolean("legacy_local", default = false)
+    }
+    remoteFlags { boolean("legacy_remote", default = false) }
+}
+
+tasks.jar { archiveFileName.set("published-consumer.jar") }
 
 kotlin.sourceSets.named("main") { kotlin.srcDir(tasks.named("generateConfigParam").map { it.outputs.files.singleFile }) }
 

@@ -14,8 +14,15 @@ with fresh local override slots. Remote providers continue to query the public k
 | Declaration in version 2 | Storage destination for an old local override | Effective resolution with the default strategy |
 |---|---|---|
 | Hand-written `ConfigParam("attempts", 1)` | `ANY:attempts` | Local override, then remote, then declared default |
-| Generated `localFlags` entry named `new_checkout` | `LOCAL:new_checkout` | Local override, then declared default |
-| Generated `remoteFlags` entry named `new_checkout` | None | Remote value, then declared default |
+| Precompiled 1.2.0 local or remote declaration, or a module still using the 1.2.0 generator | `ANY:<public key>` | Local override, then remote, then declared default |
+| Version 2-generated `localFlags` entry named `new_checkout` | `LOCAL:new_checkout` | Local override, then declared default |
+| Version 2-generated `remoteFlags` entry named `new_checkout` | None | Remote value, then declared default |
+
+The old generated code calls the unscoped factory. Updating the runtime alone leaves
+those descriptors in ANY, including flags originally declared in `remoteFlags`. Use the
+descriptor actually shipped by each module to choose the destination. If an owner
+regenerates later, plan a second explicit move from ANY to its new scope or discard
+the override for a regenerated remote flag.
 
 When a bare key now has both LOCAL and REMOTE owners, only the local flag can inherit
 the override. If the old override was intended to simulate a remote response, discard
@@ -30,13 +37,18 @@ want fresh state can leave bare entries untouched. To preserve selected override
 use the storage backend's migration mechanism before constructing providers, starting
 observers or allowing writes. Include an explicit mapping of old keys to destinations.
 
-1. For each allowlisted key, read the old value in its original persisted type.
-2. If the destination is missing, copy the value using the destination provider's
+1. Inventory **all** legacy public keys, including keys that will be left in place.
+   Before any write, reject plans in which a destination equals any legacy key or
+   several sources share a destination. For example, with legacy keys `x` and
+   `LOCAL:x`, moving `x` would overwrite or remove another flag's value. Handle such
+   stores with a separate, journaled migration that stages originals before moving them.
+2. For each allowlisted key, read the old value in its original persisted type.
+3. If the destination is missing, copy the value using the destination provider's
    representation. Preserve an existing destination, including `false`, zero or an empty string.
-3. Commit the destination before removing the old key. Use one transaction when the
+4. Commit the destination before removing the old key. Use one transaction when the
    store supports it, or flush the copy before deleting the original and flush again.
    Once the legacy key is gone, rerunning the migration leaves subsequent resets intact.
-4. Initialize the container and warm its parameters before the first synchronous getter.
+5. Initialize the container and warm its parameters before the first synchronous getter.
 
 Use DataStore's migration facility for DataStore-backed Android applications. A
 SharedPreferences migration can write the typed destination and remove the source
@@ -45,20 +57,39 @@ in a single editor commit, checking its result. For Java Preferences, the runnab
 shows a copy-and-flush migration. Keep the migration scoped to the application's owned
 keys. A store-wide clear can remove unrelated preferences.
 
+### NSUserDefaults ownership
+
+The iOS provider's `clear()` removes only entries tracked in
+`dev.androidbroadcast.featured.written_keys`, an array of strings in the same suite.
+A raw copied value can be readable yet survive `clearOverrides()`. Run the migration
+before any process writes to the suite, and keep the complete old index as the basis
+for changes. For each migrated entry, preserve an existing destination, add the
+destination to the index, remove the legacy value and remove its old name from the
+index. Preserve every unrelated index entry and foreign preference. Exclude the
+reserved index key itself from the mapping. UserDefaults has no multi-key transaction:
+keep a durable migration plan with enough information to replay incomplete moves
+and repair the index after interruption. Mark the migration complete only after
+verifying values and index membership; a later launch must respect subsequent resets.
+A stored destination owned by the app must remain indexed even if its value is false.
+
 ## Run the regression against published 1.2.0
 
 From the repository root with JDK 17 and the Android SDK configured, run:
 
 ```sh
 node="featured-upgrade-$(uuidgen)"
-./gradlew -p verification/upgrade-from-1.2/published run --args="$node write"
+./gradlew -p verification/upgrade-from-1.2/published jar run --args="$node write"
 ./gradlew -p verification/upgrade-from-1.2/published run --args="$node restart"
-./gradlew -p verification/upgrade-from-1.2/current run --args="$node"
+./gradlew -p verification/upgrade-from-1.2/current run --args="$node migrate"
+./gradlew -p verification/upgrade-from-1.2/current run --args="$node restart"
 ```
 
 The first two processes use the published plugin, BOM, core and Java Preferences provider
 from Maven Central. They write actual bare keys and check the cold and warmed generated
 getter after restart. The third uses this checkout's generator and runtime against the
-same preferences node. It checks values and sources before and after migration, resets
-the local flag, changes the hand-written override, then reruns the migration and verifies
-both edits survive. It removes the test preferences node on exit.
+same preferences node and loads the original local and remote descriptors from the
+1.2.0 consumer JAR alongside regenerated version 2 descriptors. It verifies the old
+binary uses ANY for both, and rejects an overlapping migration without writing any
+key. It checks values and sources before and after migration, resets
+the local flag and changes the hand-written override. A fourth JVM opens the same node,
+reruns the migration, verifies both edits survive and removes the test node.
