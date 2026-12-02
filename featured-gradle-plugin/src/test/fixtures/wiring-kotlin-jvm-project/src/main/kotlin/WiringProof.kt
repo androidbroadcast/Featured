@@ -13,6 +13,7 @@ fun main() {
     check(values.getAuditCount() == 1)
     check(values.getAuditCount_remote().value == 2)
     val expected = "Use \"Beta\" | \$5\nC:\\path"
+    check(GeneratedLocalFlagsRoot.checkoutLabel.defaultValue == expected)
     check(GeneratedLocalFlagsRoot.darkMode.description == expected)
     check(GeneratedLocalFlagsRoot.darkMode.category == expected)
 }

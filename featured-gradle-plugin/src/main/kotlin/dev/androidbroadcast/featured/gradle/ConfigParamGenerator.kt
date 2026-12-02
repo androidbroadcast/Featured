@@ -146,7 +146,7 @@ public object ConfigParamGenerator {
     private fun LocalFlagEntry.formatDefault(): String =
         when {
             isEnum -> "$type.$defaultValue"
-            type == "String" -> defaultValue
+            type == "String" -> kotlinStringDefault()
             type == "Long" -> "${defaultValue}L"
             type == "Float" -> "${defaultValue}f"
             else -> defaultValue

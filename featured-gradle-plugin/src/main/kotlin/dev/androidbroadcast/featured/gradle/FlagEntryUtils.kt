@@ -88,3 +88,6 @@ internal fun escapeKotlinString(value: String): String =
         .replace("\n", "\\n")
         .replace("\r", "\\r")
         .replace("\t", "\\t")
+
+/** DSL reports wrap string defaults in quotes while preserving their original contents. */
+internal fun LocalFlagEntry.kotlinStringDefault(): String = "\"${escapeKotlinString(defaultValue.removeSurrounding("\""))}\""

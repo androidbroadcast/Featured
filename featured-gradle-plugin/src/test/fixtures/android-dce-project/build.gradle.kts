@@ -29,6 +29,7 @@ featured {
         double("ratio", default = 0.75)
         int("attempts", default = 2)
         long("timeout", default = 30L)
+        string("checkout_label", default = "base") { defaultFor("release", "Use \"Beta\" | \$5\nC:\\path") }
         string("label", default = "active")
         boolean("dark_mode", default = false) {
             discard("dev.androidbroadcast.featured.testapp.DeadFeature")

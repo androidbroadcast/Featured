@@ -25,6 +25,8 @@ package dev.androidbroadcast.featured.gradle
  * unrecognised type (including enum FQNs), which causes those entries to be filtered out.
  */
 public object ProguardRulesGenerator {
+    // R8 string assumptions accept simple quoted literals; Kotlin escaping is a different grammar.
+    private val R8_STRING_LITERAL = Regex("\"[A-Za-z0-9 _./:-]*\"")
     private const val CONFIG_VALUES_TYPE = "dev.androidbroadcast.featured.ConfigValues"
 
     /**
@@ -46,7 +48,11 @@ public object ProguardRulesGenerator {
         modulePath: String,
         packageName: String = ConfigParamGenerator.DEFAULT_PACKAGE,
     ): String {
-        val localEntries = entries.filter { it.isLocal && jvmType(it.type) != null }
+        val localEntries =
+            entries.filter {
+                it.isLocal && jvmType(it.type) != null &&
+                    (it.type != "String" || R8_STRING_LITERAL.matches(it.defaultValue))
+            }
         if (localEntries.isEmpty()) return ""
 
         val className = "$packageName.${ExtensionFunctionGenerator.localFileName(modulePath).removeSuffix(".kt")}Kt"

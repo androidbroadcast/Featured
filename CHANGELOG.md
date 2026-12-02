@@ -68,6 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Gradle generation preserves string defaults and metadata across producer and registry source generation. Remote accessors that collide with a local getter in the same package gain a `_remote` suffix. The registry reports incompatible types for a shared scoped key with both module names. (#328, #329, #330)
+- Android consumers can minify fractional Float and Double defaults. R8 return assumptions are limited to supported types and simple string literals. (#323)
+
 - Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published
   `featured-appmetrica-provider` now requires OkHttp `4.12.0`, so those consumer runtime edges
   no longer resolve the vulnerable Guava and OkHttp/Okio coordinates. (#224)

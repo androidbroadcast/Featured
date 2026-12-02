@@ -12,6 +12,7 @@ featured {
             description = "Use \"Beta\" | \$5\nC:\\path"
             category = description
         }
+        string("checkout_label", default = "Use \"Beta\" | \$5\nC:\\path")
         int("audit_count", default = 1)
     }
     remoteFlags {

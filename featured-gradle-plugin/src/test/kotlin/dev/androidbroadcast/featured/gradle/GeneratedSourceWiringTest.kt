@@ -63,6 +63,7 @@ class GeneratedSourceWiringTest {
             )
         val flag = manifest.flags.single { it.key == "dark_mode" }
         val text = "Use \"Beta\" | \$5\nC:\\path"
+        assertEquals(text, manifest.flags.single { it.key == "checkout_label" }.defaultValue)
         assertEquals(text, flag.description)
         assertEquals(text, flag.category)
     }
