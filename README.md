@@ -144,3 +144,8 @@ See [SECURITY.md](SECURITY.md).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+
+### Swift package v1.2.0
+
+The immutable v1.2.0 SwiftPM tag references the v1.1.1 binary. To use the v1.2.0 framework, download `FeaturedCore.xcframework.zip` from the [v1.2.0 release](https://github.com/AndroidBroadcast/Featured/releases/tag/v1.2.0), verify its SHA-256 is `a3a6237f766bc884bde21742429c60b9e6695a6af01c78b651be5a0802e826d2`, and add the extracted framework to your Xcode target in place of the package product. For subsequent releases, use an exact version whose tagged manifest references the matching asset.

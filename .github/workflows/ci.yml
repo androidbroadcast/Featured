@@ -87,6 +87,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Verify tagged Swift package and binary checksums
+        run: bash .github/scripts/test-swift-release.sh
+
       - name: Verify Swift flag stripping
         run: ./gradlew :featured-swift-dce-tests:test -PrequireSwiftDce=true
 

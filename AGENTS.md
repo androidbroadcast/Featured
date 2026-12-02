@@ -158,7 +158,7 @@ Build the Swift sample with the Xcode command above; its build phase invokes `:s
 - Use `generation { }` for package/visibility defaults and per-section overrides. Set custom `className` only in `localFlags`/`remoteFlags`, not in the module-wide generation block. Keep custom package/class pairs unique across modules.
 - Keep expiry verification date-sensitive: `verifyExpiredFlags` runs before code/optimization generators, warns by default, and supports `ExpiredFlagsMode.ERROR`. Do not cache away date-based checks.
 
-For local artifact testing, root `./gradlew publishToMavenLocal` also forwards to the included plugin build. For distribution, use `:core:zipXCFramework` and the release process in `CONTRIBUTING.md`; `Package.swift` is a binary distribution manifest whose URL/checksum are managed by publishing CI.
+For local artifact testing, root `./gradlew publishToMavenLocal` also forwards to the included plugin build. For distribution, use `:core:zipXCFramework` and the release process in `CONTRIBUTING.md`; `Package.swift` is a binary distribution manifest whose URL/checksum must match the staged ZIP before tagging.
 
 ## Known pitfalls
 

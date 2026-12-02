@@ -64,62 +64,55 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: macos-latest
     permissions:
-      contents: write  # Required to upload release assets and update Package.swift
-
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 2
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v6
-
-      - name: Build XCFramework
-        run: ./gradlew --no-daemon :core:zipXCFramework
-
-      - name: Compute checksum
-        id: checksum
+      - name: Retrieve archive prepared from the release source
         run: |
-          CHECKSUM=$(swift package compute-checksum core/build/xcframeworks/FeaturedCore.xcframework.zip)
-          echo "CHECKSUM=${CHECKSUM}" | tee -a "$GITHUB_OUTPUT"
+          set -euo pipefail
+          run_id=$(git log -1 --format='%(trailers:key=Swift-Release-Run,valueonly)')
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq '.path')" = '.github/workflows/prepare-swift-release.yml'
+          test "$(gh run view "$run_id" --json headSha --jq .headSha)" = "$(git rev-parse HEAD^)"
+          test "$(git diff --name-only HEAD^ HEAD)" = Package.swift
+          gh run download "$run_id" -n swift-release -D prepared
+          cmp Package.swift prepared/Package.swift
+          python3 .github/scripts/swift-release.py verify "$TAG" prepared/FeaturedCore.xcframework.zip
 
-      - name: Create or update GitHub Release and upload XCFramework
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify release asset before publication
         run: |
-          # Create the release if it doesn't already exist (idempotent)
-          gh release create "${{ github.ref_name }}" \
-            --title "${{ github.ref_name }}" \
-            --generate-notes \
-            2>/dev/null || true
-          gh release upload "${{ github.ref_name }}" \
-            core/build/xcframeworks/FeaturedCore.xcframework.zip \
-            --clobber
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft --title "$TAG" --generate-notes
+          fi
+          asset=FeaturedCore.xcframework.zip
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fx "$asset"; then
+            gh release upload "$TAG" "prepared/$asset"
+          fi
+          gh release download "$TAG" --pattern "$asset" --dir downloaded
+          python3 .github/scripts/swift-release.py verify "$TAG" "downloaded/$asset"
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]]; then
+            gh release edit "$TAG" --draft=false
+          fi
 
-      - name: Update Package.swift checksum and URL
-        env:
-          TAG: ${{ github.ref_name }}
-          CHECKSUM: ${{ steps.checksum.outputs.CHECKSUM }}
+      - name: Resolve exact version in a fresh SwiftPM consumer
         run: |
-          ASSET_URL="https://github.com/AndroidBroadcast/Featured/releases/download/${TAG}/FeaturedCore.xcframework.zip"
-          sed -i '' \
-            -e "s|url: \".*FeaturedCore.xcframework.zip\"|url: \"${ASSET_URL}\"|" \
-            -e "s|checksum: \"[0-9a-f]*\"|checksum: \"${CHECKSUM}\"|" \
-            Package.swift
-
-      - name: Commit updated Package.swift
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Package.swift
-          git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git commit -m "chore: update Package.swift checksum for ${{ github.ref_name }}"
-          # Fetch latest main first to reduce push conflicts
-          git fetch origin main
-          git push origin HEAD:main
+          mkdir -p "$RUNNER_TEMP/consumer/Sources/Consumer"
+          cd "$RUNNER_TEMP/consumer"
+          touch Sources/Consumer/Consumer.swift
+          cat > Package.swift <<MANIFEST
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(name: "Consumer", platforms: [.iOS(.v16)],
+              dependencies: [.package(url: "https://github.com/$GITHUB_REPOSITORY.git", exact: "${TAG#v}")],
+              targets: [.target(name: "Consumer", dependencies: [.product(name: "FeaturedCore", package: "Featured")])])
+          MANIFEST
+          swift package resolve
+          test -d "$(find .build/artifacts -name FeaturedCore.xcframework -print -quit)"

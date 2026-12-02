@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- SwiftPM release preparation now records the binary checksum before tagging. The release job verifies the uploaded archive and resolves the exact package version. (#325)
+
 - Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published
   `featured-appmetrica-provider` now requires OkHttp `4.12.0`, so those consumer runtime edges
   no longer resolve the vulnerable Guava and OkHttp/Okio coordinates. (#224)
