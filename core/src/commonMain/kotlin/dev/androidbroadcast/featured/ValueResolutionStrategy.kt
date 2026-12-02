@@ -58,7 +58,7 @@ package dev.androidbroadcast.featured
  *
  * The combined boolean, `true` or `false`, is `ConfigValue(enabled, ConfigValue.Source.UNKNOWN)`.
  * The strategy chooses [ConfigValue.Source.UNKNOWN]. The library does not stamp a combined
- * source. [ConfigValues.getValue] writes every non-[ConfigValue.Source.DEFAULT] source into the
+ * source. [ConfigValues.getValue] writes the resolved value and its source into the
  * snapshot, so [ConfigValues.getValueCached] sees [ConfigValue.Source.UNKNOWN] and the combined
  * value. [ConfigValues.observe] re-resolves through the same strategy, so a combined emission
  * is also [ConfigValue.Source.UNKNOWN]. A remote-only `true` must not be reported as
@@ -67,8 +67,7 @@ package dev.androidbroadcast.featured
  *
  * Any other key, and any non-boolean param, delegates to [Default] and returns that candidate
  * unchanged, keeping its source: [ConfigValue.Source.LOCAL], [ConfigValue.Source.REMOTE],
- * [ConfigValue.Source.REMOTE_DEFAULT], or [ConfigValue.Source.DEFAULT]. A `DEFAULT` result is
- * not written to the snapshot.
+ * [ConfigValue.Source.REMOTE_DEFAULT], or [ConfigValue.Source.DEFAULT]. A fallback also replaces the previous cached value.
  *
  * [resolve] receives [param], so the strategy does not have to be global. Prefer this per-param
  * form when one [ConfigValues] holds mixed flags. The other existing option is a separate

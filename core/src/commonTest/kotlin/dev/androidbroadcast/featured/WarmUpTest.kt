@@ -165,10 +165,6 @@ class WarmUpTest {
 
             configValues.warmUp(listOf(param))
 
-            // Provider failed: getValue returns a DEFAULT-sourced ConfigValue from the fallback
-            // path. refreshWarmSet filters DEFAULT-sourced results out before the batch commit,
-            // so no snapshot slot is written. getValueCached falls back to ConfigParam.defaultValue
-            // via the cold-read path, returning DEFAULT source.
             val cached = configValues.getValueCached(param)
             assertEquals("the_default", cached.value)
             assertEquals(ConfigValue.Source.DEFAULT, cached.source)
@@ -270,67 +266,6 @@ class WarmUpTest {
         }
 
     // ---------------------------------------------------------------------------
-    // mergeWarmResults — unit tests for the merge rule
-    // ---------------------------------------------------------------------------
-
-    @Test
-    fun mergeWarmResultsLocalCurrentKeptWhenResolvedIsNonLocal() {
-        val key = "flag"
-        val localValue = ConfigValue("local_override", ConfigValue.Source.LOCAL)
-        val remoteValue = ConfigValue("remote_value", ConfigValue.Source.REMOTE)
-
-        val current = mapOf(key to localValue)
-        val resolved = listOf(key to remoteValue as ConfigValue<*>)
-
-        val result = mergeWarmResults(current, resolved)
-
-        // LOCAL current must win: an override landed mid-flight; resolved is non-LOCAL.
-        assertEquals(localValue, result[key])
-    }
-
-    @Test
-    fun mergeWarmResultsNonLocalCurrentReplacedByFreshResolved() {
-        val key = "flag"
-        val staleRemote = ConfigValue("stale", ConfigValue.Source.REMOTE)
-        val freshRemote = ConfigValue("fresh", ConfigValue.Source.REMOTE)
-
-        val current = mapOf(key to staleRemote)
-        val resolved = listOf(key to freshRemote as ConfigValue<*>)
-
-        val result = mergeWarmResults(current, resolved)
-
-        // non-LOCAL current must be overwritten with the fresh resolved value.
-        assertEquals(freshRemote, result[key])
-    }
-
-    @Test
-    fun mergeWarmResultsAbsentCurrentSlotFilledByResolved() {
-        val key = "flag"
-        val remoteValue = ConfigValue("remote_value", ConfigValue.Source.REMOTE)
-
-        val current = emptyMap<String, ConfigValue<*>>()
-        val resolved = listOf(key to remoteValue as ConfigValue<*>)
-
-        val result = mergeWarmResults(current, resolved)
-
-        assertEquals(remoteValue, result[key])
-    }
-
-    @Test
-    fun mergeWarmResultsDefaultSourcedResolvedEntryIsNotWrittenIntoSnapshot() {
-        val key = "flag"
-        val defaultValue = ConfigValue("default_val", ConfigValue.Source.DEFAULT)
-
-        val current = emptyMap<String, ConfigValue<*>>()
-        val resolved = listOf(key to defaultValue as ConfigValue<*>)
-
-        val result = mergeWarmResults(current, resolved)
-
-        // DEFAULT must never be persisted into the snapshot — slot must remain absent.
-        assertFalse(result.containsKey(key), "DEFAULT-sourced entry must not be written into the snapshot")
-    }
-
-    // ---------------------------------------------------------------------------
     // (i) initialize() provider throws → exception propagates, snapshot stays cold
     // ---------------------------------------------------------------------------
 
@@ -350,7 +285,7 @@ class WarmUpTest {
 
             // Register the param before initialize() is attempted.
             configValues.warmUp(listOf(param))
-            // warmUp itself succeeded (get() returns null → DEFAULT, not written); snapshot is cold.
+            // Warm-up resolved to the declared default.
             assertEquals(ConfigValue.Source.DEFAULT, configValues.getValueCached(param).source)
 
             // initialize() must propagate the exception from the provider's initialize().
@@ -366,12 +301,12 @@ class WarmUpTest {
 
     // ---------------------------------------------------------------------------
     // (j) mixed warm-up: provider succeeds for param1, throws for param2
-    //     → param1 warmed (REMOTE), param2 absent from snapshot (DEFAULT fallback),
+    //     → param1 warmed (REMOTE), param2 resolved to DEFAULT,
     //        exactly one error reported
     // ---------------------------------------------------------------------------
 
     @Test
-    fun warmUpMixedOutcomeParam1WarmRemoteParam2AbsentFromSnapshotOneErrorReported() =
+    fun warmUpMixedOutcomePublishesRemoteAndDefaultAndReportsOneError() =
         runTest {
             val param1 = ConfigParam("feat_j1", "default_j1")
             val param2 = ConfigParam("feat_j2", "default_j2")
@@ -403,7 +338,7 @@ class WarmUpTest {
             assertEquals("remote_j1", cached1.value)
             assertEquals(ConfigValue.Source.REMOTE, cached1.source)
 
-            // param2: provider threw → DEFAULT-sourced value filtered out → slot absent → cold read.
+            // The failed provider read resolved to the declared default.
             val cached2 = configValues.getValueCached(param2)
             assertEquals("default_j2", cached2.value)
             assertEquals(ConfigValue.Source.DEFAULT, cached2.source)

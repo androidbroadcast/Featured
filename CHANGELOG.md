@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A session owner can perform one remote fetch and call `ConfigValues.refresh()` on peer containers to update their observers and warmed getters. (#338)
+
 - Android-only `featured-appmetrica-provider` reads remote flags through Varioqub. Maven Central
   publication waits for the release process. (#204)
 - Sample verification path for a disabled local flag, not a library behavior change.
@@ -67,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   because 9.4.1 requires Gradle 9.6.0.
 
 ### Fixed
+
+- Cached reads converge to the provider result when a flag disappears. Warm-up publishes one complete batch and preserves concurrent slot writes. Incompatible handwritten descriptors report the scoped key and conflicting types. (#322, #327, #330)
 
 - Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published
   `featured-appmetrica-provider` now requires OkHttp `4.12.0`, so those consumer runtime edges
