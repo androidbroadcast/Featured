@@ -111,14 +111,36 @@ git push origin main
 
 `main` has no branch ruleset restrictions — a direct push of a merge commit is allowed.
 
-### Step 3 — Tag `main` and push the tag
+### Step 3 — Prepare the Swift binary and tag its manifest
+
+Run **Prepare Swift release** on `main` at the merge commit. It builds the XCFramework once and saves its exact bytes alongside the generated manifest. Download the successful run's artifact and commit only that manifest as the next commit on `main`. The tag job checks the parent SHA and the run ID before publishing.
 
 ```bash
+gh workflow run prepare-swift-release.yml --ref main
+# Use the ID of the successful run for this exact main commit.
+# Keep this versioned directory in durable release storage until publication succeeds.
+archive_dir="$HOME/featured-release-archives/v1.0.0-$RUN_ID"
+gh run download "$RUN_ID" -n swift-release -D "$archive_dir"
+cp "$archive_dir/Package.swift" .
+git add Package.swift
+git commit -m "Prepare Swift package for v1.0.0" -m "Swift-Release-Run: $RUN_ID"
+git push origin main
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
 The tag must start with `v` followed by a semver string (e.g., `v1.0.0`, `v1.2.3-rc1`). Pushing the tag triggers the automated pipeline described below.
+
+A retry reuses and verifies the asset on the draft or published release even after the
+Actions preparation run expires. If the Actions archive expires before the first upload,
+check out the exact tag, restore the saved zip to the draft, then rerun the failed
+XCFramework publication job. The restore command verifies the tagged manifest and the
+downloaded asset. Publication and the fresh SwiftPM consumer check run in CI.
+
+```bash
+git checkout --detach v1.0.0
+TAG=v1.0.0 bash .github/scripts/publish-swift-asset.sh --restore "$archive_dir/FeaturedCore.xcframework.zip"
+```
 
 ### What the Workflow Does
 
@@ -128,22 +150,20 @@ Pushing a `v*` tag triggers the following automated pipeline:
 |------|-------------|
 | **Publish to Maven Central** | Runs on `ubuntu-latest`; signs all artifacts with GPG and uploads the deployment bundle to Sonatype Central Portal as `USER_MANAGED` — the deployment must be promoted to release manually in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Those markers are what make `plugins { id("dev.androidbroadcast.featured") version "…" }` resolve: the Plugin Portal redirects marker lookups to Maven Central and does not serve a plugin until Gradle approves the plugin id. |
 | **Publish plugin to the Plugin Portal** | Runs `publishPlugins` so the plugin can appear in the Portal catalog after approval. This does not replace the Maven Central markers. A green Portal job does not mean `plugins {}` resolves. |
-| **Build XCFramework** | Runs on `macos-latest`; assembles `FeaturedCore.xcframework.zip` |
-| **Create GitHub Release** | Creates a GitHub Release for the tag with auto-generated release notes and attaches the XCFramework zip |
-| **Update `Package.swift`** | Computes the XCFramework checksum and commits an updated `Package.swift` directly to `main` |
+| **Verify and publish XCFramework** | Checks the prepared archive against the tagged manifest, verifies the downloaded GitHub Release asset before publishing the draft, and resolves the exact version in a fresh SwiftPM consumer. Existing assets must match the manifest checksum. |
 
 SNAPSHOT versions can be published manually via `workflow_dispatch` on the Actions tab (branch-push SNAPSHOT publishing is disabled — the Central Portal namespace does not have SNAPSHOT deployment enabled).
 
 ### Step 4 — Back-merge `main` into `develop`
 
-After the tag is pushed and the workflow has committed the updated `Package.swift` to `main`, open a PR from `main` into `develop`. This PR should:
+After the tag is pushed and the Swift release job has passed, open a PR from `main` into `develop`. This PR should:
 
 - Bump `VERSION_NAME` in `gradle.properties` to the next development version (e.g., `1.1.0-SNAPSHOT`).
-- Include the `Package.swift` update committed by the workflow bot.
+- Include the `Package.swift` update from the tagged commit.
 
 Merge this PR as a **squash merge** to keep `develop` linear.
 
-This back-merge does not introduce history divergence: because Step 2 used a real merge commit, all `develop` commits are already ancestors of `main`. The back-merge PR only carries the version bump and the bot-generated `Package.swift` change — it is not "returning" lost history.
+This back-merge does not introduce history divergence: because Step 2 used a real merge commit, all `develop` commits are already ancestors of `main`. The back-merge PR only carries the version bump and the prepared `Package.swift` change — it is not "returning" lost history.
 
 ### Required GitHub Secrets
 

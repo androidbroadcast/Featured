@@ -1,0 +1,27 @@
+name: Prepare Swift release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew --no-daemon :core:zipXCFramework
+      - name: Prepare tagged manifest
+        run: |
+          version=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+          python3 .github/scripts/swift-release.py prepare "v$version" core/build/xcframeworks/FeaturedCore.xcframework.zip
+          mkdir swift-release
+          cp Package.swift core/build/xcframeworks/FeaturedCore.xcframework.zip swift-release/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swift-release
+          path: swift-release/
+          if-no-files-found: error

@@ -158,7 +158,7 @@ Build the Swift sample with the Xcode command above; its build phase invokes `:s
 - Use `generation { }` for package/visibility defaults and per-section overrides. Set custom `className` only in `localFlags`/`remoteFlags`, not in the module-wide generation block. Keep custom package/class pairs unique across modules.
 - Keep expiry verification date-sensitive: `verifyExpiredFlags` runs before code/optimization generators, warns by default, and supports `ExpiredFlagsMode.ERROR`. Do not cache away date-based checks.
 
-For local artifact testing, root `./gradlew publishToMavenLocal` also forwards to the included plugin build. For distribution, use `:core:zipXCFramework` and the release process in `CONTRIBUTING.md`; `Package.swift` is a binary distribution manifest whose URL/checksum are managed by publishing CI.
+For local artifact testing, root `./gradlew publishToMavenLocal` also forwards to the included plugin build. For distribution, use `:core:zipXCFramework` and the release process in `CONTRIBUTING.md`; `Package.swift` is a binary distribution manifest whose URL/checksum must match the staged ZIP before tagging.
 
 ## Known pitfalls
 
@@ -171,7 +171,7 @@ For local artifact testing, root `./gradlew publishToMavenLocal` also forwards t
 - Keep nested checkouts/worktrees outside the checkout used for formatting. Root Spotless targets all `**/*.kt` and `**/*.kts`, excludes build directories, and can scan ignored/untracked nested repositories.
 - Kotlin/Native targets are `iosArm64` (device) and `iosSimulatorArm64` (Apple Silicon simulator). Do not add `iosX64`; the published XCFramework has no Intel-simulator slice. The sample Xcode project excludes simulator `x86_64` so a generic simulator build does not request that slice.
 - Preserve the out-of-process Kotlin/Native compiler configuration in `gradle.properties`; concurrent framework links otherwise share the Gradle daemon's heap.
-- Treat `iosApp/Configuration/FeatureFlags.generated.xcconfig` as a checked-in placeholder, not live generated output. Generate from the actual producer module; its embedded example paths are not the sample's Gradle paths.
+- Before opening a clean Release build in Xcode, run `./gradlew :sample:feature-checkout:generateXcconfig`. The app’s Release.xcconfig directly includes the producer output.
 - Publish both Gradle plugin marker artifacts to Maven Central. `plugins { id(...) version }` resolves through the Plugin Portal, which 303-redirects unlisted plugins to Central. Portal `publishPlugins` is only the catalog listing and can succeed while the plugin stays unresolvable until Gradle approves the id. Do not disable the marker Maven Central tasks.
 
 ## PR and Git instructions

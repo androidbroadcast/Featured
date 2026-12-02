@@ -87,6 +87,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Verify tagged Swift package and binary checksums
+        run: bash .github/scripts/test-swift-release.sh
+
       - name: Run Kotlin/Native simulator tests
         run: ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
 
@@ -123,12 +126,5 @@ jobs:
             :providers:datastore:linkDebugFrameworkIosSimulatorArm64 \
             :providers:datastore:linkDebugFrameworkIosArm64
 
-      - name: Build Xcode project
-        # generic/platform avoids "simulator not found" failures on runners
-        # where specific iOS runtime versions are not pre-installed
-        run: |
-          xcodebuild build \
-            -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO
+      - name: Test sample Combine bridge and Release flag stripping
+        run: bash .github/scripts/test-sample-ios.sh

@@ -64,62 +64,30 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: macos-latest
     permissions:
-      contents: write  # Required to upload release assets and update Package.swift
-
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 2
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
+      - name: Obtain and verify the exact release archive
+        run: bash .github/scripts/publish-swift-asset.sh
 
-      - uses: gradle/actions/setup-gradle@v6
-
-      - name: Build XCFramework
-        run: ./gradlew --no-daemon :core:zipXCFramework
-
-      - name: Compute checksum
-        id: checksum
+      - name: Resolve exact version in a fresh SwiftPM consumer
         run: |
-          CHECKSUM=$(swift package compute-checksum core/build/xcframeworks/FeaturedCore.xcframework.zip)
-          echo "CHECKSUM=${CHECKSUM}" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Create or update GitHub Release and upload XCFramework
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # Create the release if it doesn't already exist (idempotent)
-          gh release create "${{ github.ref_name }}" \
-            --title "${{ github.ref_name }}" \
-            --generate-notes \
-            2>/dev/null || true
-          gh release upload "${{ github.ref_name }}" \
-            core/build/xcframeworks/FeaturedCore.xcframework.zip \
-            --clobber
-
-      - name: Update Package.swift checksum and URL
-        env:
-          TAG: ${{ github.ref_name }}
-          CHECKSUM: ${{ steps.checksum.outputs.CHECKSUM }}
-        run: |
-          ASSET_URL="https://github.com/AndroidBroadcast/Featured/releases/download/${TAG}/FeaturedCore.xcframework.zip"
-          sed -i '' \
-            -e "s|url: \".*FeaturedCore.xcframework.zip\"|url: \"${ASSET_URL}\"|" \
-            -e "s|checksum: \"[0-9a-f]*\"|checksum: \"${CHECKSUM}\"|" \
-            Package.swift
-
-      - name: Commit updated Package.swift
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Package.swift
-          git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git commit -m "chore: update Package.swift checksum for ${{ github.ref_name }}"
-          # Fetch latest main first to reduce push conflicts
-          git fetch origin main
-          git push origin HEAD:main
+          mkdir -p "$RUNNER_TEMP/consumer/Sources/Consumer"
+          cd "$RUNNER_TEMP/consumer"
+          touch Sources/Consumer/Consumer.swift
+          cat > Package.swift <<MANIFEST
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(name: "Consumer", platforms: [.iOS(.v16)],
+              dependencies: [.package(url: "https://github.com/$GITHUB_REPOSITORY.git", exact: "${TAG#v}")],
+              targets: [.target(name: "Consumer", dependencies: [.product(name: "FeaturedCore", package: "Featured")])])
+          MANIFEST
+          swift package resolve
+          test -d "$(find .build/artifacts -name FeaturedCore.xcframework -print -quit)"

@@ -2,7 +2,7 @@
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 //
 // This file is auto-managed: the `url` and `checksum` fields are updated automatically
-// by the publish CI workflow when a new release is tagged.
+// during release preparation before the version tag is created.
 
 import PackageDescription
 

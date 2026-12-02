@@ -51,20 +51,19 @@ No source rewrite of the checkout UI.
 
 1. `./gradlew :sample:feature-checkout:generateXcconfig`
 2. Read `sample/feature-checkout/build/featured/FeatureFlags.generated.xcconfig`. Its `SWIFT_ACTIVE_COMPILATION_CONDITIONS` line includes `DISABLE_NEW_CHECKOUT`.
-3. Release, using the repository Xcode command plus the generated tokens and a fixed derived-data path:
+3. Release, using the repository Xcode command with the generated checkout configuration and a fixed derived-data path:
 
 ```bash
 xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -configuration Release \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath iosApp/build \
-  CODE_SIGNING_ALLOWED=NO \
-  SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) <tokens from the generated line>'
+  CODE_SIGNING_ALLOWED=NO
 ```
 
 4. Debug control, same command with `-configuration Debug` and without `DISABLE_NEW_CHECKOUT`.
 
-Do not use `:shared:generateXcconfig` or `:sample:shared:generateXcconfig`. Do not treat the checked-in `iosApp/Configuration/FeatureFlags.generated.xcconfig` as generated output. Release still includes `Config.xcconfig`, so the generated tokens are applied on the `xcodebuild` command line.
+Generate the checkout producer’s output before invoking Xcode. The Release configuration includes both `Config.xcconfig` and the producer output.
 
 The Xcode build phase already runs `:sample:shared:embedAndSignAppleFrameworkForXcode`. The runbook does not add another framework task.
 
@@ -181,7 +180,6 @@ Issue #213 is closed from that page, not from this spec and not from a library t
 - A page that says the Android or Desktop artifact does not prove stripping.
 - `packageDistributionForCurrentOS`, `minifyRelease`, or a hand-run R8 process outside `:sample:desktop:proguardReleaseJars`.
 - `:shared:generateXcconfig` or `:sample:shared:generateXcconfig`.
-- The checked-in `iosApp/Configuration/FeatureFlags.generated.xcconfig` as the generated token source.
 
 ## Acceptance criteria
 

@@ -1,0 +1,2 @@
+#include "Config.xcconfig"
+#include "../../sample/feature-checkout/build/featured/FeatureFlags.generated.xcconfig"

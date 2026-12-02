@@ -72,10 +72,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The iOS sample tests its Combine publisher in XCTest and uses the checkout producer’s generated Swift conditions for Release builds. (#341, #342)
+- SwiftPM release preparation now records the binary checksum before tagging. The release job verifies the uploaded archive and resolves the exact package version. (#325)
 - Cached reads converge to the provider result when a flag disappears. Warm-up publishes one complete batch and preserves concurrent slot writes. Incompatible handwritten descriptors report the scoped key and conflicting types. (#322, #327, #330)
 - The debug inspector distinguishes same-key rows by scope, labels base defaults, and makes remote flags read-only. Test fixtures can now seed remote values by public key, including fallback reads from an ANY descriptor.
 - Gradle generation preserves string defaults and metadata across producer and registry source generation. Remote accessors that collide with a local getter in the same package gain a `_remote` suffix. The registry reports incompatible types for a shared scoped key with both module names. (#328, #329, #330)
 - Android consumers can minify fractional Float and Double defaults. R8 return assumptions are limited to supported types and simple string literals. (#323)
+
 
 - On iOS, the default provider-error logger safely logs the stack trace and lets reads fall back when a provider throws. (#321)
 

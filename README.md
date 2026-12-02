@@ -10,7 +10,7 @@ Featured is a type-safe, reactive feature-flag and configuration management libr
 
 - **Type-safe flags** — declared in the Gradle DSL, accessed via generated typed extensions on `ConfigValues`. No string keys, no unchecked casts.
 - **Dead-code elimination in release builds** — Android release R8 assumes a local flag's release effective default (the `defaultFor("release", ...)` override if one exists, otherwise the base `default`). A debug build-type default is not that constant. The Gradle plugin emits R8 `-assumevalues` rules from that release value, and an xcconfig with `DISABLE_<FLAG>` Swift compilation conditions from the base default, so the respective compilers strip disabled branches.
-- **Reactive** — every value is observable via `Flow`; Compose and SwiftUI/Combine integrations included.
+- **Reactive** — every value is observable via `Flow`; Compose adapters ship with the library. The [iOS sample](iosApp/iosApp/FeatureFlags.swift) defines the SwiftUI and Combine helpers, including `FeatureFlags.publisher(for:)`, against `FeaturedSampleApp`. SwiftPM ships the `FeaturedCore` framework with the Kotlin configuration APIs.
 - **Multiple providers** — DataStore, SharedPreferences, NSUserDefaults, JavaPreferences, Firebase Remote Config, ConfigCat, or a custom one.
 - **Debug UI** — a ready-made Compose screen for overriding flags at runtime.
 
@@ -169,3 +169,8 @@ See [SECURITY.md](SECURITY.md).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+
+### Swift package v1.2.0
+
+The immutable v1.2.0 SwiftPM tag references the v1.1.1 binary. To use the v1.2.0 framework, download `FeaturedCore.xcframework.zip` from the [v1.2.0 release](https://github.com/AndroidBroadcast/Featured/releases/tag/v1.2.0), verify its SHA-256 is `a3a6237f766bc884bde21742429c60b9e6695a6af01c78b651be5a0802e826d2`, and add the extracted framework to your Xcode target in place of the package product. For subsequent releases, use an exact version whose tagged manifest references the matching asset.
