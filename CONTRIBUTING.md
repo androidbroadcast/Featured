@@ -15,23 +15,18 @@ cd Featured
 ## Running Tests
 
 ```bash
-# Run all tests
-./gradlew test
+# JVM/Android, Kotlin Multiplatform JVM, and included Gradle plugin tests
+./gradlew test jvmTest :featured-gradle-plugin:test
 
-# Run tests for a specific module
-./gradlew :core:test
-./gradlew :sharedpreferences-provider:test
-./gradlew :datastore-provider:test
+# Targeted JVM and Android examples
+./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.ConfigValuesTest'
+./gradlew :providers:sharedpreferences:testDebugUnitTest :providers:datastore:jvmTest
 
-# Run a single test class
-./gradlew :core:test --tests "dev.androidbroadcast.featured.ConfigValuesTest"
+# Core line coverage (minimum 90%)
+./gradlew :core:koverVerify :core:koverHtmlReport
 
-# Code coverage (core module requires ≥90% line coverage)
-./gradlew :core:koverVerify
-./gradlew :core:koverHtmlReport
-
-# Android instrumentation tests (requires a connected device or emulator)
-./gradlew :core:connectedAndroidTest
+# Kotlin/Native tests on macOS with an Apple Silicon iOS simulator
+./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
 ```
 
 ## Code Style
