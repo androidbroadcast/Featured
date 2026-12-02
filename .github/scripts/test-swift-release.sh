@@ -20,3 +20,36 @@ if "${verify[@]}" verify v9.8.6 FeaturedCore.xcframework.zip; then exit 1; fi
 echo changed >> binary
 zip -q -FS FeaturedCore.xcframework.zip binary
 if "${verify[@]}" verify v9.8.7 FeaturedCore.xcframework.zip; then exit 1; fi
+
+# Exercise draft publication and retries without contacting GitHub or creating a release.
+export TAG=v9.8.7
+mkdir -p .github/scripts prepared
+cp "$root/.github/scripts/swift-release.py" .github/scripts/
+cp FeaturedCore.xcframework.zip prepared/
+"${verify[@]}" prepare "$TAG" prepared/FeaturedCore.xcframework.zip
+export mock_release="$fixture/mock-release"
+gh() {
+  [[ $1 == release ]] || return 1
+  case "$2" in
+    view)
+      [[ -d "$mock_release" ]] || return 1
+      case "${5:-}" in
+        assets) if [[ -f "$mock_release/FeaturedCore.xcframework.zip" ]]; then echo FeaturedCore.xcframework.zip; fi ;;
+        isDraft) cat "$mock_release/draft" ;;
+      esac ;;
+    create) [[ "$4 $5" == '--verify-tag --draft' ]] && mkdir "$mock_release" && echo true > "$mock_release/draft" ;;
+    upload) [[ ! -e "$mock_release/${4##*/}" ]] && cp "$4" "$mock_release/" ;;
+    download) cp "$mock_release/$5" "$7/" ;;
+    edit) [[ "$4" == '--draft=false' ]] && echo false > "$mock_release/draft" ;;
+    *) return 1 ;;
+  esac
+}
+export -f gh
+publish=(bash "$root/.github/scripts/publish-swift-asset.sh")
+"${publish[@]}"
+test "$(cat "$mock_release/draft")" = false
+"${publish[@]}"
+echo true > "$mock_release/draft"
+echo corrupted >> "$mock_release/FeaturedCore.xcframework.zip"
+if "${publish[@]}"; then exit 1; fi
+test "$(cat "$mock_release/draft")" = true

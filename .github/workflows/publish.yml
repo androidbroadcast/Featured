@@ -87,20 +87,7 @@ jobs:
           python3 .github/scripts/swift-release.py verify "$TAG" prepared/FeaturedCore.xcframework.zip
 
       - name: Verify release asset before publication
-        run: |
-          set -euo pipefail
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --draft --title "$TAG" --generate-notes
-          fi
-          asset=FeaturedCore.xcframework.zip
-          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fx "$asset"; then
-            gh release upload "$TAG" "prepared/$asset"
-          fi
-          gh release download "$TAG" --pattern "$asset" --dir downloaded
-          python3 .github/scripts/swift-release.py verify "$TAG" "downloaded/$asset"
-          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]]; then
-            gh release edit "$TAG" --draft=false
-          fi
+        run: bash .github/scripts/publish-swift-asset.sh
 
       - name: Resolve exact version in a fresh SwiftPM consumer
         run: |
