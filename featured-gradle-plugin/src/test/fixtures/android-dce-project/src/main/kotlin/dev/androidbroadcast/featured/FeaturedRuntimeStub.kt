@@ -75,15 +75,7 @@ class ConfigValues {
     fun <T : Any> getValueCached(param: ConfigParam<T>): ConfigValue<T> = opaqueValue(param)
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T : Any> opaqueValue(param: ConfigParam<T>): ConfigValue<T> {
-        val value =
-            if (param.defaultValue is Boolean && readUnknownBoolean()) {
-                true as T
-            } else {
-                param.defaultValue
-            }
-        return ConfigValue(value)
-    }
+    private fun <T : Any> opaqueValue(param: ConfigParam<T>): ConfigValue<T> = ConfigValue(readUnknownValue(param.key) as T)
 
-    private external fun readUnknownBoolean(): Boolean
+    private external fun readUnknownValue(key: String): Any
 }

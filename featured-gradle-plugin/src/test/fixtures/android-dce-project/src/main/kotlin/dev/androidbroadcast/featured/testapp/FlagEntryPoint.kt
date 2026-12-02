@@ -4,6 +4,9 @@ import android.app.Activity
 import android.os.Bundle
 import dev.androidbroadcast.featured.ConfigValues
 import dev.androidbroadcast.featured.generated.GeneratedLocalFlagsRoot
+import dev.androidbroadcast.featured.generated.getAttempts
+import dev.androidbroadcast.featured.generated.getLabel
+import dev.androidbroadcast.featured.generated.getTimeout
 import dev.androidbroadcast.featured.generated.isDarkModeEnabled
 
 /** Reachable only from the disabled branch of the local flag. Must not survive release R8. */
@@ -56,7 +59,9 @@ class FlagActivity : Activity() {
         val values = ConfigValues()
         title =
             (
-                if (values.isDarkModeEnabled()) {
+                if (values.isDarkModeEnabled() || values.getAttempts() != 2 || values.getTimeout() != 30L ||
+                    values.getLabel() != "active"
+                ) {
                     DeadFeature().label()
                 } else {
                     LiveFeature().label()

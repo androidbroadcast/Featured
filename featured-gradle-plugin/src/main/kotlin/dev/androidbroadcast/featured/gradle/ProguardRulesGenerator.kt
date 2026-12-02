@@ -18,7 +18,7 @@ package dev.androidbroadcast.featured.gradle
  * Only **local** flags are covered — remote flag values are resolved at runtime and
  * cannot be assumed at build time.
  *
- * Supported return types: `boolean`, `int`, `long`, `float`, `double`, `java.lang.String`.
+ * Supported return types: `boolean`, `int`, `long`, `java.lang.String`.
  *
  * **Enum flags are intentionally excluded** — their runtime values are resolved from providers
  * and cannot be assumed at build time (see issue #162). [jvmType] returns `null` for any
@@ -70,8 +70,6 @@ public object ProguardRulesGenerator {
             "Boolean" -> "boolean"
             "Int" -> "int"
             "Long" -> "long"
-            "Float" -> "float"
-            "Double" -> "double"
             "String" -> "java.lang.String"
             else -> null
         }
@@ -83,8 +81,6 @@ public object ProguardRulesGenerator {
             // already quoted (e.g. `"hello"`)
 
             "Long" -> entry.defaultValue.trimEnd('L', 'l')
-
-            "Float" -> entry.defaultValue.trimEnd('f', 'F')
 
             else -> entry.defaultValue
         }

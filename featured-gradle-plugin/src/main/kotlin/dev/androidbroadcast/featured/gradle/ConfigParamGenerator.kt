@@ -136,8 +136,8 @@ public object ConfigParamGenerator {
                 add("key = \"$key\"")
                 add("defaultValue = ${formatDefault()}")
                 add("scope = $scope")
-                if (description != null) add("description = \"$description\"")
-                if (category != null) add("category = \"$category\"")
+                if (description != null) add("description = \"${escapeKotlinString(description)}\"")
+                if (category != null) add("category = \"${escapeKotlinString(category)}\"")
                 if (isEnum) add("enumConstants = kotlin.enums.enumEntries<$type>()")
             }
         return "ConfigParam<$typeArg>(${namedArgs.joinToString(", ")})"

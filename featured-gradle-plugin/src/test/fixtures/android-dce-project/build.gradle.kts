@@ -25,6 +25,11 @@ android {
 
 featured {
     localFlags {
+        float("fraction", default = 0.25f) { defaultFor("release", 0.5f) }
+        double("ratio", default = 0.75)
+        int("attempts", default = 2)
+        long("timeout", default = 30L)
+        string("label", default = "active")
         boolean("dark_mode", default = false) {
             discard("dev.androidbroadcast.featured.testapp.DeadFeature")
         }

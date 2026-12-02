@@ -66,3 +66,25 @@ internal fun LocalFlagEntry.extensionFunctionName(): String {
     val capitalized = propertyName.capitalized()
     return if (type == "Boolean") "is${capitalized}Enabled" else "get$capitalized"
 }
+
+/**
+ * Escapes a bare string value so it is safe to embed inside a Kotlin double-quoted string literal.
+ *
+ * Escape order matters: `\` must be processed first to avoid double-escaping characters
+ * introduced by subsequent replacements.
+ *
+ * - `\`  → `\\`        (backslash)
+ * - `"`  → `\"`        (double-quote)
+ * - `$`  → `${'$'}`    (prevents Kotlin string-template interpolation in the generated source)
+ * - `\n` → `\\n`       (newline)
+ * - `\r` → `\\r`       (carriage return)
+ * - `\t` → `\\t`       (tab)
+ */
+internal fun escapeKotlinString(value: String): String =
+    value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("$", "\${'\$'}")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
