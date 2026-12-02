@@ -5,6 +5,7 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
+import dev.androidbroadcast.featured.ConfigValues
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -38,7 +39,7 @@ class FirebaseConfigValueProviderTest {
             every { mockValue.asString() } returns "remote_value"
             every { remoteConfig.getValue("feature_flag") } returns mockValue
 
-            val result = requireNotNull(provider.get(param))
+            val result = ConfigValues(remoteProvider = provider).getValue(param)
 
             assertEquals(ConfigValue.Source.REMOTE, result.source)
             assertEquals("remote_value", result.value)
@@ -53,9 +54,9 @@ class FirebaseConfigValueProviderTest {
             every { mockValue.asString() } returns "default_value"
             every { remoteConfig.getValue("feature_flag") } returns mockValue
 
-            val result = requireNotNull(provider.get(param))
+            val result = ConfigValues(remoteProvider = provider).getValue(param)
 
-            assertEquals(ConfigValue.Source.REMOTE_DEFAULT, result.source)
+            assertEquals(ConfigValue("default_value", ConfigValue.Source.REMOTE_DEFAULT), result)
         }
 
     @Test
@@ -67,9 +68,9 @@ class FirebaseConfigValueProviderTest {
             every { mockValue.asString() } returns ""
             every { remoteConfig.getValue("feature_flag") } returns mockValue
 
-            val result = requireNotNull(provider.get(param))
+            val result = ConfigValues(remoteProvider = provider).getValue(param)
 
-            assertEquals(ConfigValue.Source.DEFAULT, result.source)
+            assertEquals(ConfigValue("", ConfigValue.Source.DEFAULT), result)
         }
 
     // --- Type conversions ---

@@ -1,11 +1,12 @@
 package dev.androidbroadcast.featured.gradle
 
+import kotlinx.serialization.json.Json
 import org.gradle.api.file.RegularFileProperty
 
 /**
  * Reads the flag report produced by [ResolveFlagsTask] and returns the parsed entries.
  *
- * Supported formats (pipe-delimited, for backward compatibility during migration):
+ * JSON array rows preserve embedded delimiters and line breaks. Pipe-delimited rows support these layouts:
  * - 4-field (legacy): `key|defaultValue|type|moduleName`
  * - 6-field (legacy): `key|defaultValue|type|moduleName|propertyName|ownerName`
  * - 7-field: `key|defaultValue|type|moduleName|propertyName|ownerName|flagType`
@@ -24,7 +25,7 @@ internal fun RegularFileProperty.parseLocalFlagEntries(): List<LocalFlagEntry> {
 }
 
 private fun parseLine(line: String): LocalFlagEntry? {
-    val parts = line.split("|")
+    val parts = decodeFlagFields(line)
     return when (parts.size) {
         4 -> {
             LocalFlagEntry(
@@ -76,3 +77,14 @@ private fun parseLine(line: String): LocalFlagEntry? {
         }
     }
 }
+
+// Retain the readable legacy report when every field fits on a single pipe-delimited line.
+internal fun encodeFlagFields(vararg fields: String): String =
+    if (fields.any { it.contains('|') || it.contains('\n') || it.contains('\r') } || fields.first().startsWith("[")) {
+        Json.encodeToString(fields.toList())
+    } else {
+        fields.joinToString("|")
+    }
+
+internal fun decodeFlagFields(record: String): List<String> =
+    if (record.startsWith("[")) Json.decodeFromString<List<String>>(record) else record.split("|")

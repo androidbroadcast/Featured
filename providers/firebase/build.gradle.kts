@@ -122,11 +122,8 @@ kover {
             verify {
                 onCheck = true
 
-                // Firebase SDK requires a real Firebase project or a Firebase emulator
-                // for meaningful unit tests. Threshold is intentionally kept at 0 until
-                // integration tests are added. See issue #45.
                 rule {
-                    minBound(0)
+                    minBound(95)
                 }
             }
         }

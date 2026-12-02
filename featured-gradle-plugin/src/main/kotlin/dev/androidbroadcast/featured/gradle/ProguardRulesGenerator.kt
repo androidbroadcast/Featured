@@ -18,13 +18,15 @@ package dev.androidbroadcast.featured.gradle
  * Only **local** flags are covered — remote flag values are resolved at runtime and
  * cannot be assumed at build time.
  *
- * Supported return types: `boolean`, `int`, `long`, `float`, `double`, `java.lang.String`.
+ * Supported return types: `boolean`, `int`, `long`, `java.lang.String`.
  *
  * **Enum flags are intentionally excluded** — their runtime values are resolved from providers
  * and cannot be assumed at build time (see issue #162). [jvmType] returns `null` for any
  * unrecognised type (including enum FQNs), which causes those entries to be filtered out.
  */
 public object ProguardRulesGenerator {
+    // R8 string assumptions accept simple quoted literals; Kotlin escaping is a different grammar.
+    private val R8_STRING_LITERAL = Regex("\"[A-Za-z0-9 _./:-]*\"")
     private const val CONFIG_VALUES_TYPE = "dev.androidbroadcast.featured.ConfigValues"
 
     /**
@@ -46,7 +48,11 @@ public object ProguardRulesGenerator {
         modulePath: String,
         packageName: String = ConfigParamGenerator.DEFAULT_PACKAGE,
     ): String {
-        val localEntries = entries.filter { it.isLocal && jvmType(it.type) != null }
+        val localEntries =
+            entries.filter {
+                it.isLocal && jvmType(it.type) != null &&
+                    (it.type != "String" || R8_STRING_LITERAL.matches(it.defaultValue))
+            }
         if (localEntries.isEmpty()) return ""
 
         val className = "$packageName.${ExtensionFunctionGenerator.localFileName(modulePath).removeSuffix(".kt")}Kt"
@@ -70,8 +76,6 @@ public object ProguardRulesGenerator {
             "Boolean" -> "boolean"
             "Int" -> "int"
             "Long" -> "long"
-            "Float" -> "float"
-            "Double" -> "double"
             "String" -> "java.lang.String"
             else -> null
         }
@@ -83,8 +87,6 @@ public object ProguardRulesGenerator {
             // already quoted (e.g. `"hello"`)
 
             "Long" -> entry.defaultValue.trimEnd('L', 'l')
-
-            "Float" -> entry.defaultValue.trimEnd('f', 'F')
 
             else -> entry.defaultValue
         }

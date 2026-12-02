@@ -11,12 +11,13 @@ import org.gradle.api.tasks.TaskAction
 
 /**
  * Gradle task that reads the `featured { }` DSL extension and serialises all declared
- * flags to a pipe-delimited text file consumed by downstream generation tasks.
+ * flags to a line-based report consumed by downstream generation tasks.
  *
  * Each output line has the format:
  * `key|defaultValue|type|moduleName|propertyName|flagType|description|category|expiresAt`
  *
- * where `propertyName` is the camelCase conversion of `key` (e.g. `dark_mode` → `darkMode`).
+ * A row with embedded pipes or line breaks uses a JSON array with the same field order.
+ * The `propertyName` is the camelCase conversion of `key` (e.g. `dark_mode` → `darkMode`).
  *
  * Downstream tasks ([GenerateProguardRulesTask], [GenerateConfigParamTask], etc.)
  * declare [outputFile] as their `@InputFile` to
@@ -63,9 +64,17 @@ public abstract class ResolveFlagsTask : DefaultTask() {
         out.parentFile?.mkdirs()
         out.writeText(
             entries.joinToString("\n") { e ->
-                "${e.key}|${e.defaultValue}|${e.type}|${e.moduleName}" +
-                    "|${e.propertyName}|${e.flagType}" +
-                    "|${e.description.orEmpty()}|${e.category.orEmpty()}|${e.expiresAt.orEmpty()}"
+                encodeFlagFields(
+                    e.key,
+                    e.defaultValue,
+                    e.type,
+                    e.moduleName,
+                    e.propertyName,
+                    e.flagType,
+                    e.description.orEmpty(),
+                    e.category.orEmpty(),
+                    e.expiresAt.orEmpty(),
+                )
             },
         )
 
@@ -80,7 +89,7 @@ public abstract class ResolveFlagsTask : DefaultTask() {
         module: String,
         flagType: String,
     ): LocalFlagEntry {
-        val parts = descriptor.split("|")
+        val parts = decodeFlagFields(descriptor)
         val key = parts[0]
         return LocalFlagEntry(
             key = key,

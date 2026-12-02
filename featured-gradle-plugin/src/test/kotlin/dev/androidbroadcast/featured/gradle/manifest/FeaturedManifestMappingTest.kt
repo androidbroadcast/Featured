@@ -187,31 +187,6 @@ class FeaturedManifestMappingTest {
         assertEquals("тёмнаяТема", descriptor.propertyName)
     }
 
-    // ── Pipe separator in String default value ─────────────────────────────────
-
-    @Test
-    fun `pipe character in String default value is a known parser limitation`() {
-        // NOTE: ScanResultParser splits lines by '|' — strings whose value contains '|' break
-        // the pipe-delimited format and inflate the field count past the supported sizes
-        // (4 / 6 / 7 / 9). Lines that do not match a known field count are silently dropped
-        // (parseLine returns null).
-        //
-        // FlagContainer.string() wraps the default in escaped quotes when serialising, so the
-        // raw line for `string("my_flag", default = "a|b")` looks like:
-        //   my_flag|"a|b"|String|:app|myFlag|local|||
-        // which splits into 10 parts instead of the expected 9 — the parser silently drops it.
-        //
-        // This test documents the limitation; a future minor PR may add `require('|' !in default)`
-        // to FlagContainer.string() to fail fast at configuration time instead of silently.
-        val rawLine = "my_flag|\"a|b\"|String|:app|myFlag|local|||"
-        val parts = rawLine.split("|")
-        assertEquals(
-            10,
-            parts.size,
-            "A '|' inside defaultValue inflates the field count past 9; parser will return null and silently drop the entry",
-        )
-    }
-
     // ── Same key in local and remote ───────────────────────────────────────────
 
     @Test

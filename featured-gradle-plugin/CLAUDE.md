@@ -64,6 +64,16 @@ Product flavors are not a selector. JVM, KMP, and iOS keep the base default.
   of `false` does not satisfy it), and on remote flags (a runtime-resolved value is never pinned
   at build time). Covers **code only** — resource shrinking is not verified.
 
+When a local and remote getter would have identical signatures in the same package,
+the local getter keeps its name and the remote getter adds `_remote`. For example,
+local and remote Int flags named `audit_count` generate `getAuditCount()` and
+`getAuditCount_remote()`. Distinct generation packages keep both original names.
+
+R8 accepts integer return assumptions for Boolean, Int and Long flags. Float and
+Double accessors keep their runtime resolution, including the build-type default.
+Aggregated declarations sharing a scope and key must have the same value type,
+including the fully qualified enum class for enum flags.
+
 ## Tasks registered per module
 
 | Task | Output |
