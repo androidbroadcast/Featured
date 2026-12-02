@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Cached reads converge to the provider result when a flag disappears. Warm-up publishes one complete batch and preserves concurrent slot writes. Incompatible handwritten descriptors report the scoped key and conflicting types. (#322, #327, #330)
+- On iOS, the default provider-error logger safely logs the stack trace and lets reads fall back when a provider throws. (#321)
 
 - Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published
   `featured-appmetrica-provider` now requires OkHttp `4.12.0`, so those consumer runtime edges
