@@ -71,19 +71,9 @@ class ProguardRulesGeneratorTest {
     }
 
     @Test
-    fun `generates float rule with float suffix stripped`() {
-        val entries = listOf(entry("threshold", "0.5f", "Float"))
-        val rules = ProguardRulesGenerator.generate(entries, modulePath)
-        assertContains(rules, "float getThreshold")
-        assertContains(rules, "return 0.5")
-    }
-
-    @Test
-    fun `generates double rule`() {
-        val entries = listOf(entry("ratio", "1.5", "Double"))
-        val rules = ProguardRulesGenerator.generate(entries, modulePath)
-        assertContains(rules, "double getRatio")
-        assertContains(rules, "return 1.5")
+    fun `floating point literals do not generate unsupported R8 rules`() {
+        val entries = listOf(entry("threshold", "0.5f", "Float"), entry("ratio", "1.5", "Double"))
+        assertTrue(ProguardRulesGenerator.generate(entries, modulePath).isBlank())
     }
 
     @Test

@@ -9,6 +9,7 @@ plugins {
 kotlin {
     explicitApi()
     jvmToolchain(17)
+    sourceSets.test { kotlin.srcDir("../test-contracts") }
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }

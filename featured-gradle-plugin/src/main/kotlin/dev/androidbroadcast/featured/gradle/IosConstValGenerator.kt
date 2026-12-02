@@ -78,7 +78,7 @@ public object IosConstValGenerator {
     private fun actualDeclaration(entry: LocalFlagEntry): String {
         val literal =
             if (entry.type == "String") {
-                "\"${entry.defaultValue}\""
+                entry.kotlinStringDefault()
             } else {
                 entry.defaultValue
             }

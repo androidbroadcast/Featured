@@ -39,6 +39,7 @@ import org.objectweb.asm.Opcodes.PUTSTATIC
 import org.objectweb.asm.Opcodes.RETURN
 import org.objectweb.asm.Opcodes.V1_8
 import java.io.File
+import java.net.URLClassLoader
 import java.util.zip.ZipFile
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,8 +49,8 @@ import kotlin.test.assertTrue
 /**
  * Closes the release-stripping loop the synthetic shrinker tests leave open.
  *
- * The Android fixture compiles the plugin-generated accessor. Its stub boolean is a native
- * call, so R8 cannot fold it. A class reached only through that stub must survive. A class
+ * The Android fixture compiles the plugin-generated accessor. Its stub reads Android
+ * intent extras, so R8 cannot fold it. A class reached only through that stub must survive. A class
  * reached only through the generated accessor must disappear, which is what shows the
  * `-assumevalues` rule — not the stub — did the stripping. `discard()` fails the build if
  * that class is kept. A second R8 run uses the compiled method's real JVM name.
@@ -74,6 +75,7 @@ class ReleaseDceGuaranteeTest {
         val accessor = parseAssumeValues(rules).single { it.methodName == "isDarkModeEnabled" }
         val classFile = findClassFile(projectDir, accessor.classInternalName)
         assertMethodPresent(classFile.readBytes(), accessor)
+        assertReleaseFractionalValues(classFile, accessor)
 
         val apk = findReleaseApk(projectDir)
         val mapping = projectDir.resolve("build/outputs/mapping/release/mapping.txt")
@@ -98,6 +100,10 @@ class ReleaseDceGuaranteeTest {
             dexContains(apk, UNRULED_FEATURE_INTERNAL),
             "UnruledFeature must remain. Its absence would mean the stub was folded, not the plugin rule.",
         )
+
+        for (marker in listOf("fraction-release-default", "fraction-provider-value", "ratio-release-default", "ratio-provider-value")) {
+            assertTrue(dexContains(apk, marker), "The release APK must retain the floating-point outcome '$marker'")
+        }
 
         val folded = runR8OnCompiledAccessor(classFile.readBytes(), accessor, includeAssumeValues = true)
         assertFalse(jarContains(folded, IF_ONLY_INTERNAL))
@@ -489,6 +495,29 @@ class ReleaseDceGuaranteeTest {
                 )
             }.toList()
             .ifEmpty { error("No boolean assumevalues rule in:\n$rules") }
+    }
+
+    /** Execute the release variant's actual class files before checking both live paths in its DEX. */
+    private fun assertReleaseFractionalValues(
+        classFile: File,
+        accessor: AssumeValuesRule,
+    ) {
+        val classesRoot = File(classFile.absolutePath.removeSuffix(accessor.classInternalName + ".class"))
+        URLClassLoader(arrayOf(classesRoot.toURI().toURL()), javaClass.classLoader).use { loader ->
+            val runtime = loader.loadClass("dev.androidbroadcast.featured.ConfigValues")
+            val generated = loader.loadClass(accessor.className)
+            val fraction = generated.getMethod("getFraction", runtime)
+            val ratio = generated.getMethod("getRatio", runtime)
+
+            fun read(provider: (String) -> Any?): Pair<Any, Any> {
+                val values = runtime.getConstructor(Function1::class.java).newInstance(provider)
+                return fraction.invoke(null, values) to ratio.invoke(null, values)
+            }
+
+            assertEquals(0.5f to 0.75, read { null })
+            val overrides = mapOf<String, Any>("fraction" to 0.125f, "ratio" to 0.375)
+            assertEquals(0.125f to 0.375, read(overrides::get))
+        }
     }
 
     private fun findClassFile(

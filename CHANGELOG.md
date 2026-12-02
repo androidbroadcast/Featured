@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking in 2.0:** local persistence uses scoped keys. Existing bare-key overrides stay in storage; applications choose which values to migrate before startup. See the [1.2.0 upgrade guide](docs/upgrade-from-1.2.md). (#324)
+
 - Documentation clarification, no API change: `ValueResolutionStrategy` guidance now shows how to
   enable a selected boolean flag only when both the local value and the remote value are
   explicitly `true` (`localValue?.value == true && remoteValue?.value == true`). The combined
@@ -69,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The debug inspector distinguishes same-key rows by scope, labels base defaults, and makes remote flags read-only. Test fixtures can now seed remote values by public key, including fallback reads from an ANY descriptor.
+- Gradle generation preserves string defaults and metadata across producer and registry source generation. Remote accessors that collide with a local getter in the same package gain a `_remote` suffix. The registry reports incompatible types for a shared scoped key with both module names. (#328, #329, #330)
+- Android consumers can minify fractional Float and Double defaults. R8 return assumptions are limited to supported types and simple string literals. (#323)
 
 - On iOS, the default provider-error logger safely logs the stack trace and lets reads fall back when a provider throws. (#321)
 

@@ -1,5 +1,6 @@
 package dev.androidbroadcast.featured.gradle.aggregation
 
+import dev.androidbroadcast.featured.gradle.escapeKotlinString
 import dev.androidbroadcast.featured.gradle.manifest.FeaturedManifest
 import dev.androidbroadcast.featured.gradle.manifest.FlagDescriptor
 import dev.androidbroadcast.featured.gradle.manifest.FlagKind
@@ -121,28 +122,6 @@ private fun ValueType.toKotlinTypeName(enumTypeFqn: String?): String =
             }
         }
     }
-
-/**
- * Escapes a bare string value so it is safe to embed inside a Kotlin double-quoted string literal.
- *
- * Escape order matters: `\` must be processed first to avoid double-escaping characters
- * introduced by subsequent replacements.
- *
- * - `\`  → `\\`        (backslash)
- * - `"`  → `\"`        (double-quote)
- * - `$`  → `${'$'}`    (prevents Kotlin string-template interpolation in the generated source)
- * - `\n` → `\\n`       (newline)
- * - `\r` → `\\r`       (carriage return)
- * - `\t` → `\\t`       (tab)
- */
-private fun escapeKotlinString(value: String): String =
-    value
-        .replace("\\", "\\\\")
-        .replace("\"", "\\\"")
-        .replace("$", "\${'\$'}")
-        .replace("\n", "\\n")
-        .replace("\r", "\\r")
-        .replace("\t", "\\t")
 
 /**
  * Produces the Kotlin literal for `defaultValue = ...` in the generated `ConfigParam` call.

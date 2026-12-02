@@ -26,40 +26,59 @@ Featured is a type-safe, reactive feature-flag and configuration management libr
 
 ## Quick example
 
+This standalone Kotlin/JVM example uses JDK 17 and the published **1.2.0** artifacts.
+
 ```kotlin
-// build.gradle.kts — declare the flag
+// settings.gradle.kts
+pluginManagement { repositories { mavenCentral(); google(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { mavenCentral(); google() } }
+rootProject.name = "checkout"
+```
+
+```kotlin
+// build.gradle.kts
 plugins {
-    id("dev.androidbroadcast.featured") version "<version>"
+    kotlin("jvm") version "2.3.21"
+    id("dev.androidbroadcast.featured") version "1.2.0"
 }
 
 dependencies {
-    implementation(platform("dev.androidbroadcast.featured:featured-bom:<version>"))
+    implementation(platform("dev.androidbroadcast.featured:featured-bom:1.2.0"))
     implementation("dev.androidbroadcast.featured:featured-core")
-    implementation("dev.androidbroadcast.featured:featured-datastore-provider")
+    implementation("dev.androidbroadcast.featured:featured-javaprefs-provider")
 }
 
-featured {
-    localFlags {
-        boolean("new_checkout", default = false) {
-            description = "Enable the new checkout flow"
-        }
-    }
+featured { localFlags { boolean("new_checkout", default = false) } }
+
+// 1.2.0 needs this explicit link from compilation to the generator.
+kotlin.sourceSets.named("main") {
+    kotlin.srcDir(tasks.named("generateConfigParam").map { it.outputs.files.singleFile })
 }
 ```
 
 ```kotlin
-// Application.kt — wire up ConfigValues once
-val dataStore = PreferenceDataStoreFactory.create { context.dataStoreFile("feature_flags.preferences_pb") }
+// src/main/kotlin/Checkout.kt
+import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.generated.GeneratedLocalFlagsRoot
+import dev.androidbroadcast.featured.generated.isNewCheckoutEnabled
+import dev.androidbroadcast.featured.javaprefs.JavaPreferencesConfigValueProvider
 
-val configValues = ConfigValues(
-    localProvider = DataStoreConfigValueProvider(dataStore),
-)
+suspend fun checkoutEnabledAtStartup(): Boolean {
+    val values = ConfigValues(localProvider = JavaPreferencesConfigValueProvider())
+    values.initialize()
+    values.warmUp(listOf(GeneratedLocalFlagsRoot.newCheckout))
+    return values.isNewCheckoutEnabled()
+}
 ```
 
-```kotlin
-// Read the generated extension anywhere
-val isEnabled: Boolean = configValues.isNewCheckoutEnabled()
-```
+Call the suspend startup function before displaying UI that depends on the synchronous getter.
+A cold getter returns the declared default even when the previous session persisted an override.
+The generated object suffix is `Root` in this single-project build and follows the module path
+in a multi-project build.
+
+The **2.0.0-SNAPSHOT development build** wires generated code into Kotlin/JVM, KMP and Android
+compilations automatically. Omit the `kotlin.sourceSets.named("main")` block when using that
+plugin. To resolve the development artifacts, use the [checkout-backed composite settings](verification/upgrade-from-1.2/current/settings.gradle.kts) and [consumer build](verification/upgrade-from-1.2/current/build.gradle.kts). The settings include this checkout's plugin build and substitute its runtime projects for Maven dependencies. Snapshot publication is disabled. Scoped storage changes how existing overrides resolve. See the [1.2.0 upgrade guide](docs/upgrade-from-1.2.md).
 
 ## Customizing generated code
 
@@ -128,6 +147,7 @@ Full documentation lives in the [Wiki](https://github.com/AndroidBroadcast/Featu
 - [Getting Started](https://github.com/AndroidBroadcast/Featured/wiki/Getting-Started)
 - [Installation](https://github.com/AndroidBroadcast/Featured/wiki/Installation)
 - [Providers](https://github.com/AndroidBroadcast/Featured/wiki/Providers)
+- [Remote provider values and defaults](docs/remote-provider-values.md)
 - [Release Optimization (DCE)](https://github.com/AndroidBroadcast/Featured/wiki/Release-Optimization) — how flags get stripped from release binaries
 - [Sample flag-stripping runbook](docs/flag-stripping-runbook.md) — commands that show a disabled local flag absent from the sample apps
 - [iOS Usage](https://github.com/AndroidBroadcast/Featured/wiki/iOS-Usage)
