@@ -11,10 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withContext
 import java.util.prefs.Preferences
 import kotlin.coroutines.CoroutineContext
@@ -41,7 +40,7 @@ public class JavaPreferencesConfigValueProvider(
     context: CoroutineContext = EmptyCoroutineContext,
 ) : LocalConfigValueProvider {
     private val coroutineContext: CoroutineContext = Dispatchers.IO + context
-    private val changedKeysFlow = MutableSharedFlow<String>(extraBufferCapacity = Int.MAX_VALUE)
+    private val changedKeysFlow = MutableSharedFlow<String?>(extraBufferCapacity = Int.MAX_VALUE)
     private val converters = TypeConverters()
 
     @Suppress("UNCHECKED_CAST")
@@ -150,6 +149,7 @@ public class JavaPreferencesConfigValueProvider(
         withContext(coroutineContext) {
             node.clear()
             node.flush()
+            changedKeysFlow.tryEmit(null)
         }
 
     /**
@@ -158,24 +158,18 @@ public class JavaPreferencesConfigValueProvider(
      * [ConfigValue.Source.DEFAULT] wrapping [ConfigParam.defaultValue] otherwise.
      */
     override fun <T : Any> observe(param: ConfigParam<T>): Flow<ConfigValue<T>> =
-        flow {
-            emit(get(param) ?: ConfigValue(param.defaultValue, ConfigValue.Source.DEFAULT))
-            emitAll(
-                changedKeysFlow
-                    .filter { it == param.localStorageKey() }
-                    .map {
-                        // Keep the observe stream alive on storage/converter errors; the error is
-                        // reported by the consumer's re-resolve via ConfigValues.getValue.
-                        try {
-                            get(param) ?: ConfigValue(param.defaultValue, ConfigValue.Source.DEFAULT)
-                        } catch (ce: CancellationException) {
-                            throw ce
-                        } catch (_: Throwable) {
-                            ConfigValue(param.defaultValue, ConfigValue.Source.DEFAULT)
-                        }
-                    },
-            )
-        }.distinctUntilChanged()
+        changedKeysFlow
+            .onSubscription { emit(null) }
+            .filter { it == null || it == param.localStorageKey() }
+            .map {
+                try {
+                    get(param) ?: ConfigValue(param.defaultValue, ConfigValue.Source.DEFAULT)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    ConfigValue(param.defaultValue, ConfigValue.Source.DEFAULT)
+                }
+            }.distinctUntilChanged()
 }
 
 /**

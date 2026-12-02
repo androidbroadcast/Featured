@@ -6,6 +6,7 @@ import com.yandex.varioqub.config.OnFetchCompleteListener
 import com.yandex.varioqub.config.VarioqubApi
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
+import dev.androidbroadcast.featured.ConfigValues
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -50,7 +51,7 @@ class AppMetricaConfigValueProviderTest {
             val param = ConfigParam("feature_flag", "declared-default")
             val sdkValue = stub("feature_flag", "remote_value", varioqubSource("SOURCE_SERVER"))
 
-            val result = provider.get(param)
+            val result = ConfigValues(remoteProvider = provider).getValue(param)
 
             assertEquals(ConfigValue.Source.REMOTE, result.source)
             assertEquals(sdkValue.asString(), result.value)
@@ -67,7 +68,7 @@ class AppMetricaConfigValueProviderTest {
             val param = ConfigParam("feature_flag", "declared-default")
             stub("feature_flag", "inapp", varioqubSource("SOURCE_INAPP_DEFAULT"))
 
-            val result = provider.get(param)
+            val result = ConfigValues(remoteProvider = provider).getValue(param)
 
             assertEquals(ConfigValue.Source.REMOTE_DEFAULT, result.source)
             assertEquals("inapp", result.value)
@@ -80,7 +81,7 @@ class AppMetricaConfigValueProviderTest {
             val param = ConfigParam("feature_flag", "declared-default")
             val sdkValue = stub("feature_flag", "sdk-value", varioqubSource("SOURCE_DEFAULT"))
 
-            val result = provider.get(param)
+            val result = ConfigValues(remoteProvider = provider).getValue(param)
 
             assertNotNull(result)
             assertEquals(ConfigValue.Source.DEFAULT, result.source)
