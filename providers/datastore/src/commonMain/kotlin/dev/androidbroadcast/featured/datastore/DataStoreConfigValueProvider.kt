@@ -14,6 +14,7 @@ import dev.androidbroadcast.featured.ConfigValue
 import dev.androidbroadcast.featured.LocalConfigValueProvider
 import dev.androidbroadcast.featured.TypeConverter
 import dev.androidbroadcast.featured.TypeConverters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -171,7 +172,13 @@ public class DataStoreConfigValueProvider(
             dataStore.data
                 .map { preferences ->
                     preferences[stringPreferencesKey(param.localStorageKey())]?.let { raw ->
-                        ConfigValue(value = converter.fromString(raw), source = ConfigValue.Source.LOCAL)
+                        try {
+                            ConfigValue(value = converter.fromString(raw), source = ConfigValue.Source.LOCAL)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            ConfigValue(param.defaultValue, ConfigValue.Source.DEFAULT)
+                        }
                     } ?: ConfigValue(value = param.defaultValue, source = ConfigValue.Source.DEFAULT)
                 }.distinctUntilChanged()
         } else {
