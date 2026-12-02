@@ -67,8 +67,7 @@ Android public signatures are dump-and-checked by `checkAndroidApi`. The modules
 
 - A breaking Android signature (removed, renamed, or a signature that requires a call-site update) still requires a `MAJOR` bump.
 - An additive Android signature still requires a `MINOR` bump and a baseline update (`updateAndroidApi`). CI does not run that task.
-- A change that does not appear in a gated Android dump does not fail this gate and does not require a major bump.
-- A behavioral break with unchanged signatures is still a breaking Android change under the policy above. This gate does not detect it.
+- Review behavioral compatibility separately. A change to the meaning of a persisted Android override requires a major bump even when every public signature stays identical. The [2.0 storage upgrade](docs/upgrade-from-1.2.md) is one example.
 
 ## API Stability and Breaking Changes
 
