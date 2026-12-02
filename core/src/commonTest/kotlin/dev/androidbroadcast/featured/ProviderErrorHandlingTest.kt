@@ -45,7 +45,7 @@ class ProviderErrorHandlingTest {
     @Test
     fun getValueDoesNotThrowWhenRemoteProviderFails() =
         runTest {
-            val configValues = ConfigValues(remoteProvider = ThrowingRemoteProvider())
+            val configValues = ConfigValues(remoteProvider = ThrowingRemoteProvider(RuntimeException("failure at 50%: %@ %s")))
             val result = configValues.getValue(testParam)
             assertEquals("default_value", result.value)
             assertEquals(ConfigValue.Source.DEFAULT, result.source)
