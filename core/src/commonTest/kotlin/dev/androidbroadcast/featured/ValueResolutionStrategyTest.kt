@@ -130,7 +130,7 @@ class ValueResolutionStrategyTest {
         }
 
     @Test
-    fun `Default strategy falls back to remote then default and does not cache the default`() =
+    fun `Default strategy falls back to remote then default and caches the resolved value`() =
         runTest {
             val local = InMemoryConfigValueProvider()
             val remote = MapRemoteProvider(mapOf("title" to "remote_title"))
@@ -143,7 +143,6 @@ class ValueResolutionStrategyTest {
             val fromDefault = configValues.getValue(boolParam)
             assertEquals(false, fromDefault.value)
             assertEquals(ConfigValue.Source.DEFAULT, fromDefault.source)
-            // Pure default is not written through to the snapshot.
             assertEquals(ConfigValue.Source.DEFAULT, configValues.getValueCached(boolParam).source)
         }
 
@@ -203,7 +202,7 @@ class ValueResolutionStrategyTest {
         }
 
     @Test
-    fun `strategy returning the default candidate does not warm the snapshot`() =
+    fun `snapshot preserves the default selected by the strategy`() =
         runTest {
             val alwaysDefault =
                 object : ValueResolutionStrategy {

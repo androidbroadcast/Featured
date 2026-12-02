@@ -21,9 +21,9 @@ package dev.androidbroadcast.featured
  *   before the strategy is invoked. A provider that was not called produces no error.
  * - [defaultValue] is never `null`: it wraps [ConfigParam.defaultValue] with
  *   [ConfigValue.Source.DEFAULT] and is always a safe result.
- * - A result with [ConfigValue.Source.DEFAULT] is **not** written to the [ConfigValues] sync
- *   snapshot (the same rule the library applies to its own default fallback); any other result
- *   is written through and becomes visible to `ConfigValues.getValueCached`.
+ * - A completed resolution publishes its value and source to [ConfigValues.getValueCached].
+ *   A [ConfigValue.Source.DEFAULT] result replaces the previous cached result for that slot.
+ *   A concurrent newer resolution keeps its place in the snapshot.
  * - Exceptions thrown by [resolve] are **not** caught by [ConfigValues] — the strategy is
  *   consumer code (same trust model as the `onProviderError` handler) and a throwing strategy
  *   is a programming error that should surface, not be masked.
@@ -58,7 +58,7 @@ package dev.androidbroadcast.featured
  *
  * The combined boolean, `true` or `false`, is `ConfigValue(enabled, ConfigValue.Source.UNKNOWN)`.
  * The strategy chooses [ConfigValue.Source.UNKNOWN]. The library does not stamp a combined
- * source. [ConfigValues.getValue] writes every non-[ConfigValue.Source.DEFAULT] source into the
+ * source. [ConfigValues.getValue] writes the resolved value and its source into the
  * snapshot, so [ConfigValues.getValueCached] sees [ConfigValue.Source.UNKNOWN] and the combined
  * value. [ConfigValues.observe] re-resolves through the same strategy, so a combined emission
  * is also [ConfigValue.Source.UNKNOWN]. A remote-only `true` must not be reported as
@@ -67,8 +67,7 @@ package dev.androidbroadcast.featured
  *
  * Any other key, and any non-boolean param, delegates to [Default] and returns that candidate
  * unchanged, keeping its source: [ConfigValue.Source.LOCAL], [ConfigValue.Source.REMOTE],
- * [ConfigValue.Source.REMOTE_DEFAULT], or [ConfigValue.Source.DEFAULT]. A `DEFAULT` result is
- * not written to the snapshot.
+ * [ConfigValue.Source.REMOTE_DEFAULT], or [ConfigValue.Source.DEFAULT]. A fallback also replaces the previous cached value.
  *
  * [resolve] receives [param], so the strategy does not have to be global. Prefer this per-param
  * form when one [ConfigValues] holds mixed flags. The other existing option is a separate

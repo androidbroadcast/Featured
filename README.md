@@ -140,6 +140,11 @@ are `internal` to their module — cross-module flag listing flows exclusively t
 plugin. The single source of truth for stored overrides is the shared `LocalConfigValueProvider`,
 so writes from any instance propagate to every other one through its reactive `observe` flow.
 
+If features also share a remote provider, have the session owner call `checkoutConfig.fetch()`
+once and then `refresh()` on each other container using that provider. Each refresh re-reads
+its warmed flags and notifies its active observers using the already activated data. Register
+each feature’s synchronous flags with `warmUp` at startup.
+
 ## Documentation
 
 Full documentation lives in the [Wiki](https://github.com/AndroidBroadcast/Featured/wiki):

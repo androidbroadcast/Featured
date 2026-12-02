@@ -162,9 +162,9 @@ For local artifact testing, root `./gradlew publishToMavenLocal` also forwards t
 
 ## Known pitfalls
 
-- Warm each container's synchronous snapshot before depending on generated getters: call `initialize()` for cached remote state, then `warmUp(params)`. A cold `getValueCached` returns the declared default without provider I/O; fetch/initialize automatically refresh only registered warm parameters.
+- Warm each container's synchronous snapshot before depending on generated getters: call `initialize()` for cached remote state, then `warmUp(params)`. A cold `getValueCached` returns the declared default without provider I/O; fetch/initialize automatically refresh only registered warm parameters. With a shared remote, fetch once and call refresh() on each peer container to update its warmed snapshot and observers.
 - Write through `ConfigValues.override` when the caller's synchronous cache must update immediately. Direct provider writes reach active observers but do not synchronously update every container's snapshot.
-- Do not assume `clearOverrides()` clears cached values. It clears provider storage; use `resetOverride(param)` for each known parameter when synchronous reads must immediately reflect removal, including fallback to DEFAULT.
+- Do not assume `clearOverrides()` clears cached values. It clears provider storage. Re-resolve affected parameters with `getValue` or `warmUp` to publish the effective value and source, including DEFAULT.
 - On Android, call `defaultLocalProvider(context)` for persistent DataStore storage. The no-argument Android overload is deprecated and returns in-memory storage.
 - Register `enumConverter<E>()` with persistent local providers before using enum flags. Generating an enum descriptor alone does not configure serialization.
 - Avoid broad `-keep`/`@Keep` rules on code expected to disappear: they can retain unreachable classes despite correctly folded flag branches.

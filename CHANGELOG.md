@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A session owner can perform one remote fetch and call `ConfigValues.refresh()` on peer containers to update their observers and warmed getters. (#338)
+
 - Android-only `featured-appmetrica-provider` reads remote flags through Varioqub. Maven Central
   publication waits for the release process. (#204)
 - Sample verification path for a disabled local flag, not a library behavior change.
@@ -70,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cached reads converge to the provider result when a flag disappears. Warm-up publishes one complete batch and preserves concurrent slot writes. Incompatible handwritten descriptors report the scoped key and conflicting types. (#322, #327, #330)
 - The debug inspector distinguishes same-key rows by scope, labels base defaults, and makes remote flags read-only. Test fixtures can now seed remote values by public key, including fallback reads from an ANY descriptor.
 - Gradle generation preserves string defaults and metadata across producer and registry source generation. Remote accessors that collide with a local getter in the same package gain a `_remote` suffix. The registry reports incompatible types for a shared scoped key with both module names. (#328, #329, #330)
 - Android consumers can minify fractional Float and Double defaults. R8 return assumptions are limited to supported types and simple string literals. (#323)
