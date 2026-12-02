@@ -4,6 +4,11 @@ import android.app.Activity
 import android.os.Bundle
 import dev.androidbroadcast.featured.ConfigValues
 import dev.androidbroadcast.featured.generated.GeneratedLocalFlagsRoot
+import dev.androidbroadcast.featured.generated.getAttempts
+import dev.androidbroadcast.featured.generated.getFraction
+import dev.androidbroadcast.featured.generated.getLabel
+import dev.androidbroadcast.featured.generated.getRatio
+import dev.androidbroadcast.featured.generated.getTimeout
 import dev.androidbroadcast.featured.generated.isDarkModeEnabled
 
 /** Reachable only from the disabled branch of the local flag. Must not survive release R8. */
@@ -53,10 +58,12 @@ class UnruledFeature {
 class FlagActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val values = ConfigValues()
+        val values = ConfigValues { key -> intent.extras?.get(key) }
         title =
             (
-                if (values.isDarkModeEnabled()) {
+                if (values.isDarkModeEnabled() || values.getAttempts() != 2 || values.getTimeout() != 30L ||
+                    values.getLabel() != "active"
+                ) {
                     DeadFeature().label()
                 } else {
                     LiveFeature().label()
@@ -68,7 +75,8 @@ class FlagActivity : Activity() {
                 } else {
                     "plain"
                 }
-            )
+            ) +
+            fractionalState(values)
     }
 }
 
@@ -78,3 +86,10 @@ class FlagActivity : Activity() {
  * [UnruledFeature].
  */
 private fun ConfigValues.readUnruledFlag(): Boolean = getValueCached(GeneratedLocalFlagsRoot.darkMode).value
+
+/** Both outcomes for each fractional flag must remain reachable in optimized code. */
+internal fun fractionalState(values: ConfigValues): String {
+    val fraction = if (values.getFraction() == 0.5f) "fraction-release-default" else "fraction-provider-value"
+    val ratio = if (values.getRatio() == 0.75) "ratio-release-default" else "ratio-provider-value"
+    return fraction + ratio
+}

@@ -9,7 +9,3 @@ public fun ConfigValues.promoBannerEnabledFlow(): Flow<Boolean> =
     observe(GeneratedRemoteFlagsSampleFeaturePromotions.promoBannerEnabled).map {
         it.value
     }
-
-public suspend fun ConfigValues.setPromoBannerEnabled(value: Boolean) {
-    override(GeneratedRemoteFlagsSampleFeaturePromotions.promoBannerEnabled, value)
-}

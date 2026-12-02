@@ -4,19 +4,27 @@
 package dev.androidbroadcast.featured
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.atomics.update
 
 /**
@@ -121,7 +129,7 @@ public class ConfigValues(
         }
     }
 
-    private val fetchSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val refreshRevision = MutableStateFlow(0L)
 
     /**
      * In-memory snapshot of the most recently resolved [ConfigValue] per storage slot.
@@ -136,7 +144,60 @@ public class ConfigValues(
      * Written via copy-on-write using [AtomicReference.update]; reads via [AtomicReference.load]
      * are always consistent snapshots. Thread-safe on all KMP targets.
      */
-    private val snapshot = AtomicReference<Map<String, ConfigValue<*>>>(emptyMap())
+    private class SnapshotEntry(
+        val param: ConfigParam<*>,
+        val value: ConfigValue<*>? = null,
+        val revision: Long = 0,
+    ) {
+        fun checkType(requested: ConfigParam<*>) {
+            require(param.valueType == requested.valueType) {
+                "Conflicting types for ${requested.localStorageKey()}: ${param.valueType} and ${requested.valueType}"
+            }
+        }
+    }
+
+    private val resolutionRevision = AtomicLong(0L)
+    private val snapshot = AtomicReference<Map<String, SnapshotEntry>>(emptyMap())
+
+    // The lock protects mutation bookkeeping and the final snapshot publication only.
+    // Provider calls and strategy evaluation always run outside it.
+    private class LocalMutation(
+        val slot: String?,
+        var changes: Long = 0,
+    )
+
+    private val mutationLock = Mutex()
+    private val activeMutations = mutableSetOf<LocalMutation>()
+
+    private fun LocalMutation.overlaps(other: LocalMutation): Boolean = slot == null || other.slot == null || slot == other.slot
+
+    private suspend fun duringLocalMutation(
+        slot: String?,
+        operation: suspend (LocalMutation) -> Unit,
+    ) {
+        val mutation = LocalMutation(slot)
+        mutationLock.withLock {
+            for (other in activeMutations) {
+                if (mutation.overlaps(other)) {
+                    other.changes++
+                    mutation.changes++
+                }
+            }
+            activeMutations.add(mutation)
+        }
+        try {
+            operation(mutation)
+        } finally {
+            withContext(NonCancellable) {
+                mutationLock.withLock {
+                    activeMutations.remove(mutation)
+                    for (other in activeMutations) {
+                        if (mutation.overlaps(other)) other.changes++
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * Registry of params explicitly registered for automatic snapshot refresh, keyed by
@@ -174,12 +235,34 @@ public class ConfigValues(
         }
     }
 
-    /** Writes [configValue] into the snapshot under [param]'s storage slot (copy-on-write). */
-    private fun <T : Any> writeSnapshot(
-        param: ConfigParam<T>,
-        configValue: ConfigValue<T>,
-    ) {
-        snapshot.update { current -> current + (param.localStorageKey() to configValue) }
+    /** Claim slot types before suspending on a mutation or registering a batch for refresh.
+     * A reservation has no resolved value and remains a cold slot for synchronous readers.
+     */
+    private fun reserveSlots(params: Collection<ConfigParam<*>>) {
+        snapshot.update { current ->
+            var additions: MutableMap<String, SnapshotEntry>? = null
+            for (param in params) {
+                val key = param.localStorageKey()
+                val entry = (additions ?: current)[key]
+                if (entry == null) {
+                    val slots = additions ?: current.toMutableMap().also { additions = it }
+                    slots[key] = SnapshotEntry(param)
+                } else {
+                    entry.checkType(param)
+                }
+            }
+            additions ?: current
+        }
+    }
+
+    /** An older provider read can finish after a newer read or mutation of the same slot. */
+    private fun publish(entry: SnapshotEntry) {
+        val key = entry.param.localStorageKey()
+        snapshot.update { current ->
+            val previous = current[key]
+            previous?.checkType(entry.param)
+            if (previous == null || previous.revision <= entry.revision) current + (key to entry) else current
+        }
     }
 
     /**
@@ -205,14 +288,10 @@ public class ConfigValues(
      *   has not been populated for this parameter yet.
      */
     public fun <T : Any> getValueCached(param: ConfigParam<T>): ConfigValue<T> {
-        val cached = snapshot.load()[param.localStorageKey()]
-        @Suppress("UNCHECKED_CAST") // safe: written by writeSnapshot<T> which enforces T at write time
-        return if (cached != null) {
-            cached as ConfigValue<T>
-        } else {
-            // cold-read before cache is warm returns DEFAULT
-            defaultConfigValue(param)
-        }
+        val entry = snapshot.load()[param.localStorageKey()] ?: return defaultConfigValue(param)
+        entry.checkType(param)
+        @Suppress("UNCHECKED_CAST") // The descriptor type matches the writer's descriptor.
+        return (entry.value as ConfigValue<T>?) ?: defaultConfigValue(param)
     }
 
     /**
@@ -263,21 +342,14 @@ public class ConfigValues(
      * @return The resolved [ConfigValue], never `null`.
      */
     public suspend fun <T : Any> getValue(param: ConfigParam<T>): ConfigValue<T> {
+        val revision = resolutionRevision.incrementAndFetch()
+        snapshot.load()[param.localStorageKey()]?.checkType(param)
         val resolved = resolveForScope(param)
-        // Do not write DEFAULT into the snapshot: a later override / fetch should still win.
-        if (resolved.source != ConfigValue.Source.DEFAULT) {
-            writeSnapshot(param, resolved)
-        }
+        publish(SnapshotEntry(param, resolved, revision))
         return resolved
     }
 
-    /**
-     * Supplies the candidates [param]'s scope allows, then asks [resolutionStrategy] to pick.
-     *
-     * A skipped side is not called and is passed as null. [knownLocal] is the value [override]
-     * just wrote. It is a candidate only when the local side is read, so an override of a
-     * [FlagScope.REMOTE] param does not become `localValue`.
-     */
+    /** Supplies the candidates allowed by the scope to the resolution strategy. */
     private suspend fun <T : Any> resolveForScope(
         param: ConfigParam<T>,
         knownLocal: ConfigValue<T>? = null,
@@ -292,12 +364,17 @@ public class ConfigValues(
                 FlagScope.LOCAL -> null
                 FlagScope.REMOTE, FlagScope.ANY -> readRemote(param)
             }
-        return resolutionStrategy.resolve(
-            param = param,
-            localValue = localValue,
-            remoteValue = remoteValue,
-            defaultValue = defaultConfigValue(param),
-        )
+        val resolved =
+            resolutionStrategy.resolve(
+                param = param,
+                localValue = localValue,
+                remoteValue = remoteValue,
+                defaultValue = defaultConfigValue(param),
+            )
+        require(param.valueType.isInstance(resolved.value)) {
+            "Unexpected value type for ${param.localStorageKey()}: expected ${param.valueType}, got ${resolved.value::class}"
+        }
+        return resolved
     }
 
     /**
@@ -318,15 +395,31 @@ public class ConfigValues(
         value: T,
     ) {
         if (localProvider == null) return
-        localProvider.set(param, value)
-        val resolved =
-            resolveForScope(
-                param = param,
-                knownLocal = ConfigValue(value, ConfigValue.Source.LOCAL),
-            )
-        // Unconditional write (unlike getValue): the override must converge the snapshot even
-        // when the strategy resolves to the default — same rule as resetOverride.
-        writeSnapshot(param, resolved)
+        reserveSlots(listOf(param))
+        duringLocalMutation(param.localStorageKey()) { mutation ->
+            localProvider.set(param, value)
+            resolveAfterMutation(param, mutation, ConfigValue(value, ConfigValue.Source.LOCAL))
+        }
+    }
+
+    private suspend fun <T : Any> resolveAfterMutation(
+        param: ConfigParam<T>,
+        mutation: LocalMutation,
+        written: ConfigValue<T>? = null,
+    ) {
+        while (true) {
+            val changes = mutationLock.withLock { mutation.changes }
+            val revision = resolutionRevision.incrementAndFetch()
+            // With an overlapping mutation, set() may have suspended before or after its
+            // storage write. Only the provider can tell us which value is now stored.
+            val resolved = resolveForScope(param, written.takeIf { changes == 0L })
+            mutationLock.withLock {
+                if (changes == mutation.changes) {
+                    publish(SnapshotEntry(param, resolved, revision))
+                    return
+                }
+            }
+        }
     }
 
     /**
@@ -341,14 +434,11 @@ public class ConfigValues(
      * @param param The configuration parameter whose local override should be cleared.
      */
     public suspend fun <T : Any> resetOverride(param: ConfigParam<T>) {
-        localProvider?.resetOverride(param)
-        // Re-resolve via the full priority chain and write through so the snapshot converges
-        // to remote/default rather than staying at the stale LOCAL value.
-        // Explicit writeSnapshot is required because getValue intentionally does not write
-        // DEFAULT into the snapshot (see getValue implementation). Without this write, a
-        // previously overridden slot would remain stale even when both providers return null.
-        val resolved = getValue(param)
-        writeSnapshot(param, resolved)
+        reserveSlots(listOf(param))
+        duringLocalMutation(param.localStorageKey()) { mutation ->
+            localProvider?.resetOverride(param)
+            resolveAfterMutation(param, mutation)
+        }
     }
 
     /**
@@ -362,7 +452,8 @@ public class ConfigValues(
      * with the fact that [ConfigValues] does not maintain a registry of all known params.
      */
     public suspend fun clearOverrides() {
-        localProvider?.clear()
+        val provider = localProvider ?: return
+        duringLocalMutation(null) { provider.clear() }
     }
 
     /**
@@ -392,6 +483,7 @@ public class ConfigValues(
      *   `GeneratedFeaturedRegistry.all` for a full application warm-up.
      */
     public suspend fun warmUp(params: Collection<ConfigParam<*>>) {
+        reserveSlots(params)
         warmSet.update { current -> current + params.associateBy { it.localStorageKey() } }
         refreshWarmSet(params)
     }
@@ -402,23 +494,32 @@ public class ConfigValues(
      *
      * Empty [params] is a no-op — the [coroutineScope] is skipped entirely to avoid overhead.
      *
-     * The raw resolved list (including DEFAULT-sourced entries) is passed directly to
-     * [mergeWarmResults], which is responsible for filtering out DEFAULT-sourced entries before
-     * writing them into the snapshot.
+     * A resolution that started after the batch keeps its newer entry, including an override
+     * that resolves to the same value or a default supplied by a custom strategy.
      */
     private suspend fun refreshWarmSet(params: Collection<ConfigParam<*>>) {
         if (params.isEmpty()) return
-        coroutineScope {
-            val resolved =
+        val revision = resolutionRevision.incrementAndFetch()
+        val before = snapshot.load()
+        val entries =
+            coroutineScope {
                 params
                     .map { param ->
                         async {
-                            @Suppress("UNCHECKED_CAST")
-                            val typedParam = param as ConfigParam<Any>
-                            param.localStorageKey() to getValue(typedParam)
+                            before[param.localStorageKey()]?.checkType(param)
+                            SnapshotEntry(param, resolveForScope(param), revision)
                         }
                     }.awaitAll()
-            snapshot.update { current -> mergeWarmResults(current, resolved) }
+            }
+        snapshot.update { current ->
+            current.toMutableMap().apply {
+                for (entry in entries) {
+                    val key = entry.param.localStorageKey()
+                    val previous = current[key]
+                    previous?.checkType(entry.param)
+                    if (previous == null || previous.revision <= revision) put(key, entry)
+                }
+            }
         }
     }
 
@@ -459,10 +560,9 @@ public class ConfigValues(
      * Any active [observe] flows will re-emit the updated value for the observed parameter.
      * Has no effect when no remote provider is configured.
      *
-     * After the fetch and [fetchSignal] emission, all params previously registered via [warmUp]
-     * are refreshed in parallel and written to the snapshot in a single atomic batch update.
-     * Observers receive the [fetchSignal] before the warm-set refresh completes — their
-     * individual [getValue] calls race with this refresh and either result is correct.
+     * Once the network operation succeeds, [refresh] updates the warmed snapshot and signals
+     * observers of this container. In an application sharing the same remote provider across
+     * containers, call [fetch] on one of them and [refresh] on the others.
      *
      * **Latency note:** this function returns after the warm-set refresh completes. Latency
      * grows proportionally to the number of registered params times the provider's per-param
@@ -472,8 +572,16 @@ public class ConfigValues(
     public suspend fun fetch() {
         if (remoteProvider == null) return
         remoteProvider.fetch(true)
-        fetchSignal.emit(Unit)
+        refresh()
+    }
+
+    /** Re-resolves warmed values and signals active observers using already available provider data.
+     * Call this after a different container fetches or activates their shared remote provider.
+     * No additional network fetch is performed.
+     */
+    public suspend fun refresh() {
         refreshWarmSet(warmSet.load().values)
+        refreshRevision.update { it + 1 }
     }
 
     /**
@@ -523,9 +631,10 @@ public class ConfigValues(
                     true
                 }
                 ?: emptyFlow()
-        val remoteTrigger: Flow<Unit> = fetchSignal
 
         return flow {
+            val initialRevision = refreshRevision.value
+            val remoteTrigger = refreshRevision.filter { it != initialRevision }.map { }
             emit(getValue(param))
             merge(localTrigger, remoteTrigger).collect {
                 emit(getValue(param))
@@ -535,52 +644,4 @@ public class ConfigValues(
 
     /** Companion object used as a receiver for extension factories (e.g. ConfigValues.fake). */
     public companion object
-}
-
-/**
- * Merges a batch of freshly resolved warm-set entries into the current snapshot, applying two
- * rules:
- *
- * 1. **DEFAULT-drop rule:** entries whose resolved value has [ConfigValue.Source.DEFAULT] are
- *    silently dropped and never written into the snapshot. This is consistent with
- *    [ConfigValues.getValue], which also never writes DEFAULT into the snapshot, so a later
- *    override or fetch can still win.
- *
- * 2. **LOCAL-protection rule:** if the current snapshot already holds a LOCAL-sourced value for
- *    a key and the incoming resolved value is **not** LOCAL-sourced, the current value wins.
- *    This protects against the race where a [ConfigValues.override] call (writing LOCAL into the
- *    snapshot) lands after the warm-refresh batch read its providers but before the batch commits.
- *    Without this rule the batch commit would silently clobber that override. The provider
- *    remains the source of truth and the next refresh or [ConfigValues.getValue] call self-heals.
- *
- * For every other combination (current is non-LOCAL, or resolved is LOCAL, or the slot is
- * absent) the resolved value wins, so fresh provider data always propagates correctly.
- *
- * Callers pass the raw resolved list — no pre-filtering is required.
- *
- * @param current The snapshot map at the moment the atomic update fires.
- * @param resolved Raw resolved entries from the latest provider pass (may include DEFAULT-sourced).
- * @return A new map reflecting the merged state.
- */
-internal fun mergeWarmResults(
-    current: Map<String, ConfigValue<*>>,
-    resolved: List<Pair<String, ConfigValue<*>>>,
-): Map<String, ConfigValue<*>> {
-    if (resolved.isEmpty()) return current
-    val result = current.toMutableMap()
-    resolved.forEach { (key, resolvedValue) ->
-        // DEFAULT-drop rule: never write DEFAULT into the snapshot.
-        if (resolvedValue.source == ConfigValue.Source.DEFAULT) return@forEach
-        val currentValue = current[key]
-        // LOCAL-protection rule: keep the current snapshot value when an override landed
-        // mid-flight — current slot is LOCAL and the incoming resolved value is non-LOCAL.
-        val keepCurrent =
-            currentValue != null &&
-                currentValue.source == ConfigValue.Source.LOCAL &&
-                resolvedValue.source != ConfigValue.Source.LOCAL
-        if (!keepCurrent) {
-            result[key] = resolvedValue
-        }
-    }
-    return result
 }

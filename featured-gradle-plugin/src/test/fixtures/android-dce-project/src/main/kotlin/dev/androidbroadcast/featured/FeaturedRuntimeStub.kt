@@ -64,26 +64,19 @@ class ConfigValue<T : Any>(
     val value: T,
 )
 
-class ConfigValues {
+class ConfigValues(
+    private val provider: (String) -> Any? = { null },
+) {
     /**
      * Must not return a value R8 can see as a constant. The generated accessor is
      * `getValueCached(param).value`. Returning `param.defaultValue` here lets R8 fold the
      * flag without the plugin's `-assumevalues` rule, so a passing `discard()` proves nothing.
      * Fault-injection tests replace this delegation with `ConfigValue(param.defaultValue)`.
-     * The native call is opaque, so the boolean is unknown unless the rule pins it.
+     * The Activity supplies values from intent extras, which remain unknown to R8.
      */
     fun <T : Any> getValueCached(param: ConfigParam<T>): ConfigValue<T> = opaqueValue(param)
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T : Any> opaqueValue(param: ConfigParam<T>): ConfigValue<T> {
-        val value =
-            if (param.defaultValue is Boolean && readUnknownBoolean()) {
-                true as T
-            } else {
-                param.defaultValue
-            }
-        return ConfigValue(value)
-    }
-
-    private external fun readUnknownBoolean(): Boolean
+    private fun <T : Any> opaqueValue(param: ConfigParam<T>): ConfigValue<T> =
+        ConfigValue((provider(param.key) as T?) ?: param.defaultValue)
 }

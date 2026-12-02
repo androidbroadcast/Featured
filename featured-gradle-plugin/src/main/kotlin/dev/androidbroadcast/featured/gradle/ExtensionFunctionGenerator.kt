@@ -93,6 +93,14 @@ public object ExtensionFunctionGenerator {
                 objectName = ConfigParamGenerator.remoteObjectName(modulePath, remote.objectName),
                 codegen = remote,
                 needsConfigValue = true,
+                localNames =
+                    if (local.packageName ==
+                        remote.packageName
+                    ) {
+                        localEntries.map { it.extensionFunctionName() }.toSet()
+                    } else {
+                        emptySet()
+                    },
             )
         return localSource to remoteSource
     }
@@ -102,6 +110,7 @@ public object ExtensionFunctionGenerator {
         objectName: String,
         codegen: ObjectCodegen,
         needsConfigValue: Boolean,
+        localNames: Set<String> = emptySet(),
     ): String {
         if (entries.isEmpty()) return ""
         return buildString {
@@ -114,7 +123,7 @@ public object ExtensionFunctionGenerator {
             appendLine("import ${codegen.packageName}.$objectName")
             appendLine()
             entries.forEach { entry ->
-                appendLine(entry.toExtensionFunction(objectName, codegen.visibility.keyword))
+                appendLine(entry.toExtensionFunction(objectName, codegen.visibility.keyword, localNames))
             }
         }.trimEnd() + "\n"
     }
@@ -122,6 +131,7 @@ public object ExtensionFunctionGenerator {
     private fun LocalFlagEntry.toExtensionFunction(
         objectName: String,
         visibilityKeyword: String,
+        localNames: Set<String>,
     ): String =
         if (isLocal) {
             val funcName = extensionFunctionName()
@@ -129,7 +139,8 @@ public object ExtensionFunctionGenerator {
         } else {
             // Remote flags always use get… regardless of type — the return is ConfigValue<T>,
             // so callers can inspect the value source.
-            val funcName = "get${propertyName.capitalized()}"
+            val baseName = "get${propertyName.capitalized()}"
+            val funcName = if (baseName in localNames) "${baseName}_remote" else baseName
             "$visibilityKeyword fun ConfigValues.$funcName(): ConfigValue<$type> = getValueCached($objectName.$propertyName)\n"
         }
 }

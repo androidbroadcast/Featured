@@ -3,6 +3,7 @@ package dev.androidbroadcast.featured.gradle.aggregation
 import dev.androidbroadcast.featured.gradle.PACKAGE_NAME_REGEX
 import dev.androidbroadcast.featured.gradle.manifest.FeaturedManifest
 import dev.androidbroadcast.featured.gradle.manifest.FeaturedManifestJson
+import dev.androidbroadcast.featured.gradle.manifest.FlagKind
 import dev.androidbroadcast.featured.gradle.manifest.ValueType
 import kotlinx.serialization.decodeFromString
 import org.gradle.api.DefaultTask
@@ -40,7 +41,7 @@ private val DOUBLE_LITERAL_REGEX = Regex("-?\\d+(\\.\\d+)?([eE]-?\\d+)?")
  * Registered by [FeaturedApplicationPlugin] under the name `generateFeaturedRegistry`.
  *
  * Duplicate public names are not rejected. A local flag and a remote flag may share a name.
- * The same scope and key remains last-write-wins at runtime.
+ * Declarations sharing a scope and key must agree on their type.
  */
 @CacheableTask
 internal abstract class GenerateFeaturedRegistryTask : DefaultTask() {
@@ -96,7 +97,7 @@ internal abstract class GenerateFeaturedRegistryTask : DefaultTask() {
                     }
                 }
 
-        validateUniqueKeys(manifests)
+        validateScopedTypes(manifests)
         validateFlagDescriptorIntegrity(manifests)
 
         val source =
@@ -116,18 +117,18 @@ internal abstract class GenerateFeaturedRegistryTask : DefaultTask() {
     }
 }
 
-/**
- * Duplicate public names are not an error.
- *
- * A flag in `localFlags` and a flag in `remoteFlags` may share a key. The registry emits both,
- * each with the scope of its [dev.androidbroadcast.featured.gradle.manifest.FlagKind]. The same
- * scope and key stays last-write-wins in the snapshot and warm-set, including across modules.
- * This function remains so the registry task's validation step has an explicit no-op rather than
- * a silent deletion of the check.
- */
-@Suppress("UnusedParameter")
-internal fun validateUniqueKeys(manifests: List<FeaturedManifest>) {
-    // Names are not unique across containers. Isolation is FlagScope, not a DSL error.
+/** Same-scope aliases share storage and must agree on their value type. */
+internal fun validateScopedTypes(manifests: List<FeaturedManifest>) {
+    val slots = mutableMapOf<Pair<FlagKind, String>, Pair<String, String>>()
+    for (manifest in manifests.sortedBy { it.modulePath }) {
+        for (flag in manifest.flags) {
+            val type = if (flag.valueType == ValueType.ENUM) "ENUM(${flag.enumTypeFqn})" else flag.valueType.name
+            val previous = slots.putIfAbsent(flag.kind to flag.key, type to manifest.modulePath)
+            require(previous == null || previous.first == type) {
+                "Incompatible types for ${flag.kind}:${flag.key}: ${previous?.first} in ${previous?.second} and $type in ${manifest.modulePath}."
+            }
+        }
+    }
 }
 
 /**
