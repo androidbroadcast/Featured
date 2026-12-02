@@ -70,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On iOS, the default provider-error logger safely logs the stack trace and lets reads fall back when a provider throws. (#321)
+
 - Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published
   `featured-appmetrica-provider` now requires OkHttp `4.12.0`, so those consumer runtime edges
   no longer resolve the vulnerable Guava and OkHttp/Okio coordinates. (#224)
