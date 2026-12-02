@@ -4,6 +4,7 @@
 package dev.androidbroadcast.featured
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -18,6 +19,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.incrementAndFetch
@@ -154,6 +158,46 @@ public class ConfigValues(
 
     private val resolutionRevision = AtomicLong(0L)
     private val snapshot = AtomicReference<Map<String, SnapshotEntry>>(emptyMap())
+
+    // The lock protects mutation bookkeeping and the final snapshot publication only.
+    // Provider calls and strategy evaluation always run outside it.
+    private class LocalMutation(
+        val slot: String?,
+        var changes: Long = 0,
+    )
+
+    private val mutationLock = Mutex()
+    private val activeMutations = mutableSetOf<LocalMutation>()
+
+    private fun LocalMutation.overlaps(other: LocalMutation): Boolean = slot == null || other.slot == null || slot == other.slot
+
+    private suspend fun duringLocalMutation(
+        slot: String?,
+        operation: suspend (LocalMutation) -> Unit,
+    ) {
+        val mutation = LocalMutation(slot)
+        mutationLock.withLock {
+            for (other in activeMutations) {
+                if (mutation.overlaps(other)) {
+                    other.changes++
+                    mutation.changes++
+                }
+            }
+            activeMutations.add(mutation)
+        }
+        try {
+            operation(mutation)
+        } finally {
+            withContext(NonCancellable) {
+                mutationLock.withLock {
+                    activeMutations.remove(mutation)
+                    for (other in activeMutations) {
+                        if (mutation.overlaps(other)) other.changes++
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * Registry of params explicitly registered for automatic snapshot refresh, keyed by
@@ -306,11 +350,14 @@ public class ConfigValues(
     }
 
     /** Supplies the candidates allowed by the scope to the resolution strategy. */
-    private suspend fun <T : Any> resolveForScope(param: ConfigParam<T>): ConfigValue<T> {
+    private suspend fun <T : Any> resolveForScope(
+        param: ConfigParam<T>,
+        knownLocal: ConfigValue<T>? = null,
+    ): ConfigValue<T> {
         val localValue =
             when (param.scope) {
                 FlagScope.REMOTE -> null
-                FlagScope.LOCAL, FlagScope.ANY -> readLocal(param)
+                FlagScope.LOCAL, FlagScope.ANY -> knownLocal ?: readLocal(param)
             }
         val remoteValue =
             when (param.scope) {
@@ -349,10 +396,30 @@ public class ConfigValues(
     ) {
         if (localProvider == null) return
         reserveSlots(listOf(param))
-        localProvider.set(param, value)
-        // A provider can suspend after committing a write. Resolve what is stored now so a
-        // concurrent override or reset that completed during that suspension remains effective.
-        getValue(param)
+        duringLocalMutation(param.localStorageKey()) { mutation ->
+            localProvider.set(param, value)
+            resolveAfterMutation(param, mutation, ConfigValue(value, ConfigValue.Source.LOCAL))
+        }
+    }
+
+    private suspend fun <T : Any> resolveAfterMutation(
+        param: ConfigParam<T>,
+        mutation: LocalMutation,
+        written: ConfigValue<T>? = null,
+    ) {
+        while (true) {
+            val changes = mutationLock.withLock { mutation.changes }
+            val revision = resolutionRevision.incrementAndFetch()
+            // With an overlapping mutation, set() may have suspended before or after its
+            // storage write. Only the provider can tell us which value is now stored.
+            val resolved = resolveForScope(param, written.takeIf { changes == 0L })
+            mutationLock.withLock {
+                if (changes == mutation.changes) {
+                    publish(SnapshotEntry(param, resolved, revision))
+                    return
+                }
+            }
+        }
     }
 
     /**
@@ -368,8 +435,10 @@ public class ConfigValues(
      */
     public suspend fun <T : Any> resetOverride(param: ConfigParam<T>) {
         reserveSlots(listOf(param))
-        localProvider?.resetOverride(param)
-        getValue(param)
+        duringLocalMutation(param.localStorageKey()) { mutation ->
+            localProvider?.resetOverride(param)
+            resolveAfterMutation(param, mutation)
+        }
     }
 
     /**
@@ -383,7 +452,8 @@ public class ConfigValues(
      * with the fact that [ConfigValues] does not maintain a registry of all known params.
      */
     public suspend fun clearOverrides() {
-        localProvider?.clear()
+        val provider = localProvider ?: return
+        duringLocalMutation(null) { provider.clear() }
     }
 
     /**

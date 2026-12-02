@@ -151,6 +151,64 @@ class SnapshotRefreshTest {
         }
 
     @Test
+    fun successfulUncontendedOverrideUsesWrittenValueWithoutReadingLocalStorage() =
+        runTest {
+            val storage = InMemoryConfigValueProvider()
+            val errors = mutableListOf<Throwable>()
+            val local =
+                object : LocalConfigValueProvider by storage {
+                    override suspend fun <T : Any> get(param: ConfigParam<T>): ConfigValue<T>? = error("unavailable after a successful set")
+                }
+            val values = ConfigValues(localProvider = local, onProviderError = errors::add)
+            values.override(first, true)
+            assertEquals(ConfigValue(true, ConfigValue.Source.LOCAL), values.getValueCached(first))
+            assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun clearWhileResolvingAnOverrideRereadsCurrentStorage() =
+        runTest {
+            val remote =
+                Remote().apply {
+                    active = null
+                    blockedKey = first.key
+                }
+            val values = ConfigValues(InMemoryConfigValueProvider(), remote)
+            val writing = launch { values.override(first, true) }
+            remote.started.await()
+            values.clearOverrides()
+            remote.resume.complete(Unit)
+            writing.join()
+            assertEquals(fallback, values.getValueCached(first))
+        }
+
+    @Test
+    fun delayedSetThatActuallyWritesAfterClearPublishesItsValue() =
+        runTest {
+            val storage = InMemoryConfigValueProvider()
+            val started = CompletableDeferred<Unit>()
+            val resume = CompletableDeferred<Unit>()
+            val delayed =
+                object : LocalConfigValueProvider by storage {
+                    override suspend fun <T : Any> set(
+                        param: ConfigParam<T>,
+                        value: T,
+                    ) {
+                        started.complete(Unit)
+                        resume.await()
+                        storage.set(param, value)
+                    }
+                }
+            val values = ConfigValues(localProvider = delayed)
+            val writing = launch { values.override(first, true) }
+            started.await()
+            values.clearOverrides()
+            resume.complete(Unit)
+            writing.join()
+            assertEquals(ConfigValue(true, ConfigValue.Source.LOCAL), values.getValueCached(first))
+        }
+
+    @Test
     fun cancelledWarmUpPublishesNothing() =
         runTest {
             val remote = Remote()
