@@ -74,19 +74,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Retrieve archive prepared from the release source
-        run: |
-          set -euo pipefail
-          run_id=$(git log -1 --format='%(trailers:key=Swift-Release-Run,valueonly)')
-          [[ "$run_id" =~ ^[0-9]+$ ]]
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq '.path')" = '.github/workflows/prepare-swift-release.yml'
-          test "$(gh run view "$run_id" --json headSha --jq .headSha)" = "$(git rev-parse HEAD^)"
-          test "$(git diff --name-only HEAD^ HEAD)" = Package.swift
-          gh run download "$run_id" -n swift-release -D prepared
-          cmp Package.swift prepared/Package.swift
-          python3 .github/scripts/swift-release.py verify "$TAG" prepared/FeaturedCore.xcframework.zip
-
-      - name: Verify release asset before publication
+      - name: Obtain and verify the exact release archive
         run: bash .github/scripts/publish-swift-asset.sh
 
       - name: Resolve exact version in a fresh SwiftPM consumer

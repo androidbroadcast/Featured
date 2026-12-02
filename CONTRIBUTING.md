@@ -124,8 +124,10 @@ Run **Prepare Swift release** on `main` at the merge commit. It builds the XCFra
 ```bash
 gh workflow run prepare-swift-release.yml --ref main
 # Use the ID of the successful run for this exact main commit.
-gh run download "$RUN_ID" -n swift-release -D /tmp/featured-release
-cp /tmp/featured-release/Package.swift .
+# Keep this versioned directory in durable release storage until publication succeeds.
+archive_dir="$HOME/featured-release-archives/v1.0.0-$RUN_ID"
+gh run download "$RUN_ID" -n swift-release -D "$archive_dir"
+cp "$archive_dir/Package.swift" .
 git add Package.swift
 git commit -m "Prepare Swift package for v1.0.0" -m "Swift-Release-Run: $RUN_ID"
 git push origin main
@@ -134,6 +136,17 @@ git push origin v1.0.0
 ```
 
 The tag must start with `v` followed by a semver string (e.g., `v1.0.0`, `v1.2.3-rc1`). Pushing the tag triggers the automated pipeline described below.
+
+A retry reuses and verifies the asset on the draft or published release even after the
+Actions preparation run expires. If the Actions archive expires before the first upload,
+check out the exact tag, restore the saved zip to the draft, then rerun the failed
+XCFramework publication job. The restore command verifies the tagged manifest and the
+downloaded asset. Publication and the fresh SwiftPM consumer check run in CI.
+
+```bash
+git checkout --detach v1.0.0
+TAG=v1.0.0 bash .github/scripts/publish-swift-asset.sh --restore "$archive_dir/FeaturedCore.xcframework.zip"
+```
 
 ### What the Workflow Does
 

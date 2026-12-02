@@ -5,30 +5,51 @@ root=$(git rev-parse --show-toplevel)
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 cd "$fixture"
-git init -q
+git init -q -b main
+git config user.name test
+git config user.email test@example.com
 cp "$root/Package.swift" .
-echo fixture > binary
-zip -q FeaturedCore.xcframework.zip binary
-verify=(python3 "$root/.github/scripts/swift-release.py")
-"${verify[@]}" prepare v9.8.7 FeaturedCore.xcframework.zip
-git add Package.swift
-git -c user.name=test -c user.email=test@example.com commit -qm fixture
-git tag v9.8.7
-git checkout -q --detach v9.8.7
-"${verify[@]}" verify v9.8.7 FeaturedCore.xcframework.zip
-if "${verify[@]}" verify v9.8.6 FeaturedCore.xcframework.zip; then exit 1; fi
-echo changed >> binary
-zip -q -FS FeaturedCore.xcframework.zip binary
-if "${verify[@]}" verify v9.8.7 FeaturedCore.xcframework.zip; then exit 1; fi
-
-# Exercise draft publication and retries without contacting GitHub or creating a release.
-export TAG=v9.8.7
-mkdir -p .github/scripts prepared
+mkdir -p .github/scripts
 cp "$root/.github/scripts/swift-release.py" .github/scripts/
-cp FeaturedCore.xcframework.zip prepared/
-"${verify[@]}" prepare "$TAG" prepared/FeaturedCore.xcframework.zip
-export mock_release="$fixture/mock-release"
+git add .
+git commit -qm 'Previous release'
+git checkout -qb develop
+echo 'new library version' > library
+git add library
+git commit -qm 'Prepare version on develop'
+git checkout -q main
+git merge -q --no-ff develop -m 'Merge develop for release'
+source_sha=$(git rev-parse HEAD)
+export source_sha
+export TAG=v9.8.7 GITHUB_REPOSITORY=example/Featured
+asset=FeaturedCore.xcframework.zip
+echo fixture > binary
+zip -q "$asset" binary
+verify=(python3 .github/scripts/swift-release.py)
+"${verify[@]}" prepare "$TAG" "$asset"
+git add Package.swift
+git commit -qm 'Prepare package' -m 'Swift-Release-Run: 42'
+git tag "$TAG"
+git checkout -q --detach "$TAG"
+"${verify[@]}" verify "$TAG" "$asset"
+if "${verify[@]}" verify v9.8.6 "$asset"; then exit 1; fi
+
+export mock_release="$fixture/mock-release" mock_artifact="$fixture/artifact"
+mkdir -p "$mock_artifact" backup
+cp "$asset" Package.swift "$mock_artifact/"
+cp "$asset" backup/
 gh() {
+  if [[ $1 == api || $1 == run ]]; then
+    echo "$*" >> "$fixture/actions-calls"
+    [[ -d "$mock_artifact" ]] || return 1
+    case "$1 $2" in
+      "api repos/example/Featured/actions/runs/42") echo '.github/workflows/prepare-swift-release.yml' ;;
+      'run view') [[ $3 == 42 ]] && echo "$source_sha" ;;
+      'run download') [[ $3 == 42 && $5 == swift-release ]] && mkdir -p "$7" && cp "$mock_artifact/"* "$7/" ;;
+      *) return 1 ;;
+    esac
+    return
+  fi
   [[ $1 == release ]] || return 1
   case "$2" in
     view)
@@ -44,12 +65,35 @@ gh() {
     *) return 1 ;;
   esac
 }
+export fixture
 export -f gh
 publish=(bash "$root/.github/scripts/publish-swift-asset.sh")
+# Reject a preparation from another revision, then publish the correct bytes.
+if source_sha=wrong "${publish[@]}"; then exit 1; fi
+test ! -f "$mock_release/$asset"
 "${publish[@]}"
 test "$(cat "$mock_release/draft")" = false
+
+# The Actions run and artifact disappear. Both public and draft retries use the release asset.
+mv "$mock_artifact" "$fixture/expired"
+: > "$fixture/actions-calls"
 "${publish[@]}"
 echo true > "$mock_release/draft"
-echo corrupted >> "$mock_release/FeaturedCore.xcframework.zip"
+"${publish[@]}"
+test "$(cat "$mock_release/draft")" = false
+echo true > "$mock_release/draft"
+echo corrupted >> "$mock_release/$asset"
 if "${publish[@]}"; then exit 1; fi
 test "$(cat "$mock_release/draft")" = true
+test ! -s "$fixture/actions-calls"
+
+# If expiration precedes the first upload, restore the exact original bytes.
+mv "$mock_release" "$fixture/old-release"
+if "${publish[@]}"; then exit 1; fi
+test ! -f "$mock_release/$asset"
+if "${publish[@]}" --restore "$fixture/old-release/$asset"; then exit 1; fi
+test ! -f "$mock_release/$asset"
+"${publish[@]}" --restore "$fixture/backup/$asset"
+test "$(cat "$mock_release/draft")" = true
+"${publish[@]}"
+test "$(cat "$mock_release/draft")" = false
