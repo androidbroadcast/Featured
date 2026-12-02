@@ -128,6 +128,7 @@ Full documentation lives in the [Wiki](https://github.com/AndroidBroadcast/Featu
 - [Getting Started](https://github.com/AndroidBroadcast/Featured/wiki/Getting-Started)
 - [Installation](https://github.com/AndroidBroadcast/Featured/wiki/Installation)
 - [Providers](https://github.com/AndroidBroadcast/Featured/wiki/Providers)
+- [Remote provider values and defaults](docs/remote-provider-values.md)
 - [Release Optimization (DCE)](https://github.com/AndroidBroadcast/Featured/wiki/Release-Optimization) — how flags get stripped from release binaries
 - [Sample flag-stripping runbook](docs/flag-stripping-runbook.md) — commands that show a disabled local flag absent from the sample apps
 - [iOS Usage](https://github.com/AndroidBroadcast/Featured/wiki/iOS-Usage)

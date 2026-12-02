@@ -54,6 +54,7 @@ kotlin {
 
         @Suppress("unused")
         val commonTest by getting {
+            kotlin.srcDir("../test-contracts")
             dependencies {
                 implementation(libs.kotlin.test)
                 implementation(libs.kotlinx.coroutines.test)

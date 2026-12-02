@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
 import dev.androidbroadcast.featured.TypeConverter
+import dev.androidbroadcast.featured.contracts.assertClearUpdatesObserver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.util.UUID
@@ -275,4 +276,7 @@ class JavaPreferencesConfigValueProviderTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun clearUpdatesExistingObserver() = runTest { assertClearUpdatesObserver(provider) }
 }
