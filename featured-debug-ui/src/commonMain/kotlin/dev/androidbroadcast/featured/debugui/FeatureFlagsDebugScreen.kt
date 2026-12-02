@@ -655,10 +655,6 @@ private fun FlagItemCard(
                 )
             }
 
-            if (!item.canEdit) {
-                Text("Read-only value: ${item.currentValue}")
-            }
-            Text("Base default: ${item.defaultValue}. Android build-type defaults may differ.")
             if (item.canEdit && item.isOverridden) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Row(
@@ -666,6 +662,11 @@ private fun FlagItemCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        text = "Base default: ${item.defaultValue}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
                     TextButton(onClick = onResetToDefault) {
                         Text(
                             text = "Reset",
@@ -673,7 +674,13 @@ private fun FlagItemCard(
                         )
                     }
                 }
+            } else {
+                Text("Base default: ${item.defaultValue}")
             }
+            if (!item.canEdit) {
+                Text("Read-only value: ${item.currentValue}")
+            }
+            Text("Android build-type defaults may differ.")
         }
     }
 }
