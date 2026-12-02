@@ -8,6 +8,7 @@ import dev.androidbroadcast.featured.gradle.manifest.ValueType
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class FeaturedAggregationDuplicateKeyTest {
     private fun booleanFlag(
@@ -20,6 +21,26 @@ class FeaturedAggregationDuplicateKeyTest {
         valueType = ValueType.BOOLEAN,
         defaultValue = "false",
     )
+
+    @Test
+    fun `incompatible primitive and enum aliases identify both producers`() {
+        val flag = booleanFlag("shared")
+        val enum = flag.copy(valueType = ValueType.ENUM, enumTypeFqn = "a.Mode")
+        for (other in listOf(flag, enum.copy(enumTypeFqn = "b.Mode"))) {
+            val error =
+                assertFailsWith<IllegalArgumentException> {
+                    validateScopedTypes(
+                        listOf(
+                            FeaturedManifest(SCHEMA_VERSION, ":a", listOf(enum)),
+                            FeaturedManifest(SCHEMA_VERSION, ":b", listOf(other)),
+                        ),
+                    )
+                }
+            for (detail in listOf("LOCAL:shared", ":a", ":b", "a.Mode", other.enumTypeFqn ?: "BOOLEAN")) {
+                assertContains(error.message.orEmpty(), detail)
+            }
+        }
+    }
 
     @Test
     fun `no error for unique keys across modules`() {
@@ -37,7 +58,7 @@ class FeaturedAggregationDuplicateKeyTest {
                 ),
             )
         // Should not throw
-        validateUniqueKeys(manifests)
+        validateScopedTypes(manifests)
     }
 
     @Test
@@ -55,7 +76,7 @@ class FeaturedAggregationDuplicateKeyTest {
                     flags = listOf(booleanFlag("dark_mode")),
                 ),
             )
-        validateUniqueKeys(manifests)
+        validateScopedTypes(manifests)
         val source =
             GeneratedFeaturedRegistryGenerator.generate(
                 manifests = manifests,
@@ -78,7 +99,7 @@ class FeaturedAggregationDuplicateKeyTest {
                         ),
                 ),
             )
-        validateUniqueKeys(manifests)
+        validateScopedTypes(manifests)
         val source =
             GeneratedFeaturedRegistryGenerator.generate(
                 manifests = manifests,
@@ -110,7 +131,7 @@ class FeaturedAggregationDuplicateKeyTest {
                     flags = listOf(booleanFlag("shared_flag")),
                 ),
             )
-        validateUniqueKeys(manifests)
+        validateScopedTypes(manifests)
         val source =
             GeneratedFeaturedRegistryGenerator.generate(
                 manifests = manifests,

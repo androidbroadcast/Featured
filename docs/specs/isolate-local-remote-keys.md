@@ -30,7 +30,7 @@ That null is the strategy input, including the call made from `override` and `re
 
 `override` of a local flag writes only that local flag's slot. Resolution of that flag passes `remoteValue = null`, so a remote value cannot become the local flag's result.
 
-Two flags of the same scope and the same key remain last-write-wins. Isolation is only across containers. Duplicate names are not rejected in the DSL, the generator, or at runtime.
+Two flags of the same scope, key and type remain last-write-wins. Aggregation rejects incompatible types for the same scoped key and names both producers. A local and a remote flag may have different types. When their accessors would have identical signatures in the same package, the remote getter adds `_remote`, for example `getAuditCount_remote()`.
 
 The public `key` does not change. Remote providers, including Firebase and ConfigCat, still look up `"FEATURE_X"`. The remote provider never sees the composite key.
 
@@ -107,7 +107,7 @@ iOS and JVM remain preview. A new public property and enum are additive on Andro
 
 These sentences in `AGENTS.md` are no longer true as written. The implementation updates them. It does not leave the contradiction in the repository contract.
 
-- Runtime: "Treat flag keys as shared storage/cache identities." The shared identity becomes scope plus key. Across scopes, the same public key is two slots and may have different types. Within one scope, the same key is still one slot, last-write-wins, including across aggregated modules. This slice does not add a uniqueness check.
+- Runtime: "Treat flag keys as shared storage/cache identities." The shared identity becomes scope plus key. Across scopes, the same public key is two slots and may have different types. Within one scope, type-compatible aliases share one slot, including across aggregated modules.
 - Runtime: "The default precedence is local override, then remote, then declared default. `ValueResolutionStrategy` can replace selection policy after both providers have been read." That precedence and that "both providers" read stay true only for `ANY`. For `LOCAL`, the remote provider is not read and `remoteValue` is null. For `REMOTE`, the local provider is not read and `localValue` is null. The strategy is still a pure selection function. It is not rewritten.
 - Provider: an absent provider read is still null, and `ConfigValues` still performs fallback. A skipped side is not read and is not turned into a stored override. Read-path errors, cancellation, and strategy exceptions keep the current boundary. A provider that was not called produces no `onProviderError`.
 - Aggregation: manifests stay declarative. `kind` is already `LOCAL` or `REMOTE`. No new aggregation mechanism.

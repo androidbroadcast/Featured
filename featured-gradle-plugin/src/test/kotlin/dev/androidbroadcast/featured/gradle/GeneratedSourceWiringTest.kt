@@ -1,5 +1,7 @@
 package dev.androidbroadcast.featured.gradle
 
+import dev.androidbroadcast.featured.gradle.manifest.FeaturedManifest
+import dev.androidbroadcast.featured.gradle.manifest.FeaturedManifestJson
 import dev.androidbroadcast.featured.gradle.manifest.androidSdkDirOrNull
 import dev.androidbroadcast.featured.gradle.manifest.copyManifestFixture
 import org.gradle.testkit.runner.BuildResult
@@ -10,6 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -49,11 +52,20 @@ class GeneratedSourceWiringTest {
 
         val result =
             gradleRunner(projectDir)
-                .withArguments("compileKotlin", "--stacktrace", "--no-build-cache")
+                .withArguments("verifyGeneratedFlags", "generateFeaturedManifest", "--stacktrace", "--no-build-cache")
                 .build()
 
         assertGeneratedSourceTaskRan(result, ":$GENERATE_CONFIG_PARAM_TASK_NAME")
         assertTaskSucceeded(result, ":compileKotlin")
+        val manifest =
+            FeaturedManifestJson.decodeFromString<FeaturedManifest>(
+                projectDir.resolve("build/featured/featured-manifest.json").readText(),
+            )
+        val flag = manifest.flags.single { it.key == "dark_mode" }
+        val text = "Use \"Beta\" | \$5\nC:\\path"
+        assertEquals(text, manifest.flags.single { it.key == "checkout_label" }.defaultValue)
+        assertEquals(text, flag.description)
+        assertEquals(text, flag.category)
     }
 
     // ── KMP ─────────────────────────────────────────────────────────────────
