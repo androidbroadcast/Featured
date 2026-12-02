@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
       - run: >-
-          ./gradlew test
+          ./gradlew test jvmTest
           :featured-shrinker-tests:test
           :featured-gradle-plugin:test
           :core:koverVerify
@@ -89,6 +89,17 @@ jobs:
 
       - name: Verify tagged Swift package and binary checksums
         run: bash .github/scripts/test-swift-release.sh
+
+      - name: Run Kotlin/Native simulator tests
+        run: ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-test-results
+          path: |
+            core/build/test-results/iosSimulatorArm64Test/
+            providers/nsuserdefaults/build/test-results/iosSimulatorArm64Test/
 
       - name: Verify Swift flag stripping
         run: ./gradlew :featured-swift-dce-tests:test -PrequireSwiftDce=true
