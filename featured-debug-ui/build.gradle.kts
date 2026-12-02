@@ -51,6 +51,7 @@ kotlin {
         }
 
         commonTest.dependencies {
+            implementation(projects.featuredTesting)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }

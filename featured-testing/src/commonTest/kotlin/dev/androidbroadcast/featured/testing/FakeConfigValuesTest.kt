@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
 import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.FlagScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,6 +14,27 @@ private val StringFlag = ConfigParam("string_flag", "default")
 private val IntFlag = ConfigParam("int_flag", 0)
 
 class FakeConfigValuesTest {
+    @Test
+    fun remoteSeedUsesPublicKeyForCompatibleRemoteAndAnyDescriptors() =
+        runTest {
+            val remote = ConfigParam("promo", false, FlagScope.REMOTE)
+            val any = ConfigParam("promo", false)
+            val local = ConfigParam("promo", 7, FlagScope.LOCAL)
+            val text = ConfigParam("promo", "fallback")
+            val values = fakeConfigValues { set(remote, true) }
+            val seeded = ConfigValue(true, ConfigValue.Source.REMOTE)
+            assertEquals(seeded, values.getValue(remote))
+            assertEquals(seeded, values.getValue(any))
+            assertEquals(ConfigValue(7, ConfigValue.Source.DEFAULT), values.getValue(local))
+            val independent = fakeConfigValues { set(remote, true) }
+            assertEquals(ConfigValue("fallback", ConfigValue.Source.DEFAULT), independent.getValue(text))
+            values.override(any, false)
+            assertEquals(ConfigValue(false, ConfigValue.Source.LOCAL), values.getValue(any))
+            assertEquals(seeded, values.getValue(remote))
+            values.resetOverride(any)
+            assertEquals(seeded, values.getValue(any))
+        }
+
     @Test
     fun `fakeConfigValues returns default value when param not set`() =
         runTest {
