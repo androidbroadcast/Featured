@@ -32,12 +32,15 @@ public class FakeConfigValuesScope internal constructor() {
 
     internal suspend fun applyTo(
         local: InMemoryConfigValueProvider,
-        remote: InMemoryConfigValueProvider,
+        remote: MutableMap<String, Any>,
     ) {
         @Suppress("UNCHECKED_CAST")
         overrides.forEach { (param, value) ->
-            val provider = if (param.scope == FlagScope.REMOTE) remote else local
-            provider.set(param as ConfigParam<Any>, value)
+            if (param.scope == FlagScope.REMOTE) {
+                remote[param.key] = value
+            } else {
+                local.set(param as ConfigParam<Any>, value)
+            }
         }
     }
 }
@@ -64,7 +67,7 @@ public class FakeConfigValuesScope internal constructor() {
  */
 public suspend fun fakeConfigValues(block: FakeConfigValuesScope.() -> Unit = {}): ConfigValues {
     val local = InMemoryConfigValueProvider()
-    val remote = InMemoryConfigValueProvider()
+    val remote = mutableMapOf<String, Any>()
     FakeConfigValuesScope().apply(block).applyTo(local, remote)
     return ConfigValues(
         localProvider = local,
@@ -72,8 +75,12 @@ public suspend fun fakeConfigValues(block: FakeConfigValuesScope.() -> Unit = {}
             object : RemoteConfigValueProvider {
                 override suspend fun fetch(activate: Boolean) = Unit
 
-                override suspend fun <T : Any> get(param: ConfigParam<T>): ConfigValue<T>? =
-                    remote.get(param)?.copy(source = ConfigValue.Source.REMOTE)
+                override suspend fun <T : Any> get(param: ConfigParam<T>): ConfigValue<T>? {
+                    val value = remote[param.key] ?: return null
+                    if (!param.valueType.isInstance(value)) return null
+                    @Suppress("UNCHECKED_CAST")
+                    return ConfigValue(value as T, ConfigValue.Source.REMOTE)
+                }
             },
     )
 }

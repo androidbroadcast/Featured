@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The debug inspector distinguishes same-key rows by scope, labels base defaults, and makes remote flags read-only. Test fixtures can now seed remote values by public key, including fallback reads from an ANY descriptor.
+
 - On iOS, the default provider-error logger safely logs the stack trace and lets reads fall back when a provider throws. (#321)
 
 - Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published

@@ -10,18 +10,18 @@ iteration, phase, nanoseconds, provider reads and allocated bytes on the test th
 
 Measured on macOS 27.0.1 arm64 with JetBrains Runtime 17.0.9 and a single-threaded
 coroutine test dispatcher. Each iteration starts with a fresh container over a seeded
-in-memory local provider. Warm-up reads all parameters. Initialization starts the same
+in-memory benchmark provider. Its counter increments at the map lookup shared by explicit reads, initial observations and change-triggered observations. Warm-up reads all parameters. Initialization starts the same
 state collector as the screen and drains pending observer work. Update writes one flag
 and drains all notifications. The measurements exclude Compose rendering, disk and
 network latency. Medians use five measured iterations after one discarded iteration.
 
 | Flags | Phase | Milliseconds | Provider reads | Allocated bytes |
 |---:|---|---:|---:|---:|
-| 100 | warm | 0.87 | 100 | 407,072 |
-| 100 | init | 4.75 | 400 | 3,419,168 |
-| 100 | update | 0.40 | 2 | 77,952 |
-| 1000 | warm | 8.65 | 1000 | 25,904,592 |
-| 1000 | init | 67.11 | 4000 | 252,029,072 |
-| 1000 | update | 2.75 | 2 | 1,055,744 |
+| 100 | warm | 0.79 | 100 | 407,192 |
+| 100 | init | 4.78 | 500 | 3,432,096 |
+| 100 | update | 0.36 | 3 | 66,936 |
+| 1000 | warm | 8.42 | 1000 | 25,904,592 |
+| 1000 | init | 65.62 | 5000 | 252,133,024 |
+| 1000 | update | 2.84 | 3 | 975,000 |
 
 At 1,000 flags, prioritize inspector initialization before optimizing single-flag updates. Reuse resolved observer emissions and avoid copying a full row map for unchanged rows in a follow-up. Compare that change against this baseline and the scoped-row regression tests.
