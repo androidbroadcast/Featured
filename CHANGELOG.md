@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking in 2.0:** local persistence uses scoped keys. Existing bare-key overrides stay in storage; applications choose which values to migrate before startup. See the [1.2.0 upgrade guide](docs/upgrade-from-1.2.md). (#324)
+
 - Documentation clarification, no API change: `ValueResolutionStrategy` guidance now shows how to
   enable a selected boolean flag only when both the local value and the remote value are
   explicitly `true` (`localValue?.value == true && remoteValue?.value == true`). The combined
