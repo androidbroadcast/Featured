@@ -2,6 +2,7 @@ package dev.androidbroadcast.featured.debugui
 
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
+import dev.androidbroadcast.featured.FlagScope
 
 /**
  * Represents a single feature flag entry shown in the debug UI.
@@ -18,7 +19,7 @@ public data class DebugFlagItem<T : Any>(
     public val overrideValue: T?,
     public val source: ConfigValue.Source = ConfigValue.Source.DEFAULT,
 ) {
-    /** The unique key that identifies this flag. */
+    /** The public flag key, shared by parameters with the same name across scopes. */
     public val key: String get() = param.key
 
     /** The default value declared on the param. */
@@ -33,3 +34,5 @@ public data class DebugFlagItem<T : Any>(
     /** Whether this flag currently has a local override applied. */
     public val isOverridden: Boolean get() = overrideValue != null
 }
+
+internal val DebugFlagItem<*>.canEdit: Boolean get() = param.scope != FlagScope.REMOTE

@@ -1,8 +1,11 @@
 package dev.androidbroadcast.featured.testing
 
 import dev.androidbroadcast.featured.ConfigParam
+import dev.androidbroadcast.featured.ConfigValue
 import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.FlagScope
 import dev.androidbroadcast.featured.InMemoryConfigValueProvider
+import dev.androidbroadcast.featured.RemoteConfigValueProvider
 
 /**
  * A builder scope used to configure initial overrides for [fakeConfigValues].
@@ -17,7 +20,8 @@ public class FakeConfigValuesScope internal constructor() {
      * Sets an initial override value for the given [param].
      *
      * The overridden value will be returned instead of [ConfigParam.defaultValue].
-     * Values can be changed mid-test via [ConfigValues.override].
+     * REMOTE params are seeded with source REMOTE. LOCAL and ANY receive local overrides.
+     * Local values can be changed mid-test via [ConfigValues.override].
      */
     public fun <T : Any> set(
         param: ConfigParam<T>,
@@ -26,9 +30,13 @@ public class FakeConfigValuesScope internal constructor() {
         overrides.add(param to value)
     }
 
-    internal suspend fun applyTo(provider: InMemoryConfigValueProvider) {
+    internal suspend fun applyTo(
+        local: InMemoryConfigValueProvider,
+        remote: InMemoryConfigValueProvider,
+    ) {
         @Suppress("UNCHECKED_CAST")
         overrides.forEach { (param, value) ->
+            val provider = if (param.scope == FlagScope.REMOTE) remote else local
             provider.set(param as ConfigParam<Any>, value)
         }
     }
@@ -38,7 +46,7 @@ public class FakeConfigValuesScope internal constructor() {
  * Creates a [ConfigValues] suitable for use in unit tests.
  *
  * Initial values for specific params are set via [block]. Unset params fall back to
- * [ConfigParam.defaultValue]. Values can be changed mid-test using [ConfigValues.override],
+ * [ConfigParam.defaultValue]. Local overrides can be changed mid-test using [ConfigValues.override],
  * which triggers reactive [ConfigValues.observe] updates.
  *
  * ```kotlin
@@ -50,16 +58,22 @@ public class FakeConfigValuesScope internal constructor() {
  * // Read initial value
  * val value = configValues.getValue(NewCheckoutFlag) // true
  *
- * // Simulate a remote change mid-test
+ * // Change a local override mid-test
  * configValues.override(NewCheckoutFlag, false)
  * ```
  */
-public suspend fun fakeConfigValues(block: FakeConfigValuesScope.() -> Unit = {}): ConfigValues =
-    ConfigValues(
-        localProvider =
-            InMemoryConfigValueProvider().also { provider ->
-                FakeConfigValuesScope()
-                    .apply(block)
-                    .applyTo(provider)
+public suspend fun fakeConfigValues(block: FakeConfigValuesScope.() -> Unit = {}): ConfigValues {
+    val local = InMemoryConfigValueProvider()
+    val remote = InMemoryConfigValueProvider()
+    FakeConfigValuesScope().apply(block).applyTo(local, remote)
+    return ConfigValues(
+        localProvider = local,
+        remoteProvider =
+            object : RemoteConfigValueProvider {
+                override suspend fun fetch(activate: Boolean) = Unit
+
+                override suspend fun <T : Any> get(param: ConfigParam<T>): ConfigValue<T>? =
+                    remote.get(param)?.copy(source = ConfigValue.Source.REMOTE)
             },
     )
+}

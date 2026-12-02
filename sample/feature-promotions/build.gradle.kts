@@ -30,6 +30,11 @@ kotlin {
     jvm()
 
     sourceSets {
+        commonTest.dependencies {
+            implementation(project(":featured-testing"))
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
         commonMain.dependencies {
             api(project(":core"))
             api(libs.kotlinx.coroutines.core)

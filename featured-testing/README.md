@@ -11,14 +11,13 @@ testImplementation("dev.androidbroadcast.featured:featured-testing")
 ```
 
 ```kotlin
-val flags = FakeConfigValues()
-flags.set(MyFlags.newCheckout, true)
-
+val flags = fakeConfigValues {
+    set(MyFlags.newCheckout, true)
+}
 val sut = MyViewModel(flags)
-// assert behaviour when flag is enabled
 ```
 
-## Key types
-
-- **`FakeConfigValues`** — in-memory `ConfigValues` with preset values
-- **`ConfigValuesFakeExtensions`** — convenience `set(param, value)` extensions on `FakeConfigValues`
+The suspend factories `fakeConfigValues` and `ConfigValues.fake` return a real
+`ConfigValues`. A seeded REMOTE flag resolves with source REMOTE. Seeding LOCAL or
+ANY sets a local override with source LOCAL. Unset flags resolve to their declared
+defaults. Call `override` or `resetOverride` to change local overrides during a test.

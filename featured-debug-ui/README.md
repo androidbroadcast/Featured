@@ -30,4 +30,11 @@ FeatureFlagsDebugScreen(
 )
 ```
 
-The screen displays all registry flags grouped by category, shows the current value and its source (DEFAULT / LOCAL / REMOTE), and allows overriding any flag value in-process. Overrides are applied via `ConfigValues.override()` and survive until the app process is restarted (or `clearOverrides()` is called).
+Rows display scope, public key, value and source. LOCAL and ANY flags support local
+overrides stored by the configured provider. REMOTE rows are read-only and display the
+remote provider result or the declared default when the provider has no value.
+
+The generated registry carries base defaults for every Android build type. When its
+source badge shows DEFAULT, the displayed value comes from that base default. An
+Android accessor can use a different build-type default. A stored local override
+appears with source LOCAL and the base default remains visible for reference.
