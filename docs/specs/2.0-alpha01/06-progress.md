@@ -9,7 +9,7 @@
 | Runtime, resolver, провайдеры, Firebase | Локально пройдено | core | :core:jvmTest :core:koverVerify пройдены, первая серия 5 тестов прошла на iOS Simulator |
 | Снимки, наблюдение и многопользовательские сценарии | Базовые проверки | RuntimeTest | R01–R04, R07, повтор захвата при смене слоя, закрытие подписки. R05 с диском далее |
 | Отдельные подмены и хранилище | Библиотека проверена | featured-overrides | :featured-overrides:jvmTest :featured-overrides:iosSimulatorArm64Test :featured-overrides:koverVerify, R05, A06, A08, A10. A07 процесс отдельно |
-| Compose, testing, JUnit 4 | KMP testing готов | featured-testing | :featured-testing:jvmTest :featured-testing:iosSimulatorArm64Test :featured-testing:koverVerify пройдены, U01–04 и A01–05, A09 на уровне runtime |
+| Compose, testing, JUnit 4 | Библиотеки проверены | featured-testing | :featured-testing:jvmTest :featured-testing:iosSimulatorArm64Test :featured-testing:koverVerify пройдены, U01–04 и A01–05, A09 на уровне runtime |
 | IR и проверка вариантов с плагином и без | Ожидает | | |
 | Maven Local, consumer, sample и документация | Ожидает | | |
 
@@ -40,3 +40,5 @@
 - Один FeaturedOverrides на приватный файл передаётся через DI всем сессиям. Поддерживается один процесс. Внутренний API core требует opt-in. :android-api-compat:test и :featured-overrides:updateAndroidApi прошли.
 
 - :featured-testing-junit4:test и :featured-testing-junit4:publishToMavenLocal пройдены. J01–06 проверены на JVM с вложенным Statement, восстановлением DI и реальным файлом. Activity ещё не проверена.
+
+- R08: :featured-compose:jvmTest :featured-compose:iosSimulatorArm64Test :featured-compose:koverVerify пройдены. Recomposer и SideEffect фиксируют первый кадр при переключении сессии и параметра, initial и null для группы.

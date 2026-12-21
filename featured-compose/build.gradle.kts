@@ -44,14 +44,14 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":core"))
-            implementation(compose.runtime)
+            api(project(":core"))
+            api(compose.runtime)
         }
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.turbine)
+            implementation(project(":featured-testing"))
         }
     }
 }

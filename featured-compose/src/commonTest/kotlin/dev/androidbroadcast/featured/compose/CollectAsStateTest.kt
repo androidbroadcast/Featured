@@ -1,159 +1,86 @@
+@file:OptIn(dev.androidbroadcast.featured.FeaturedInternalApi::class)
+
 package dev.androidbroadcast.featured.compose
 
-import app.cash.turbine.test
-import dev.androidbroadcast.featured.ConfigParam
-import dev.androidbroadcast.featured.ConfigValues
-import dev.androidbroadcast.featured.InMemoryConfigValueProvider
-import dev.androidbroadcast.featured.observeValue
-import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Composition
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import dev.androidbroadcast.featured.ConfigGroup
+import dev.androidbroadcast.featured.generatedParam
+import dev.androidbroadcast.featured.testing.TestSession
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Tests for [ConfigValues.collectAsState].
- *
- * [collectAsState] is a @Composable function that calls
- * `observeValue(param).collectAsState(initial = param.defaultValue)`.
- * Since Compose UI test infrastructure is not available in common unit tests,
- * these tests validate the contract of the underlying flow — the same flow
- * that [collectAsState] subscribes to — covering all required behaviours:
- *
- * - Initial value comes from [ConfigParam.defaultValue]
- * - State updates when a new value is emitted
- * - Flow cancellation is handled correctly
- * - All primitive types (Boolean, String, Int) are supported
- */
-class CollectAsStateTest {
-    // ── String ───────────────────────────────────────────────────────────────
-
-    private val stringParam = ConfigParam("string_flag", "default_string")
-    private val stringProvider = InMemoryConfigValueProvider()
-    private val stringConfigValues = ConfigValues(localProvider = stringProvider)
+internal class CollectAsStateTest {
+    private object Applier : AbstractApplier<Unit>(Unit) {
+        override fun insertBottomUp(index: Int, instance: Unit) {}
+        override fun insertTopDown(index: Int, instance: Unit) {}
+        override fun move(from: Int,to: Int,count: Int) {}
+        override fun remove(index: Int,count: Int) {}
+        override fun onClear() {}
+    }
 
     @Test
-    fun collectAsStateUsesDefaultValueWhenNoOverrideIsSet() =
-        runTest {
-            val value = stringConfigValues.observeValue(stringParam).first()
-
-            assertEquals(stringParam.defaultValue, value)
+    fun firstCommittedFrameBelongsToCurrentUserAndParameter() = runTest {
+        val limit = generatedParam("limit",20,remote="size")
+        val other = generatedParam("other",7)
+        val group = object : ConfigGroup<Int>({ it[limit] },{listOf(limit)}) {}
+        val alice = TestSession.create { remote { put("size","42") } }
+        val bob = TestSession.create { set(limit,6) }
+        val user = mutableStateOf(alice.featured.configValues)
+        val selected = mutableStateOf(limit)
+        val frames = mutableListOf<Triple<Int,Int?,Int>>()
+        val clock = BroadcastFrameClock()
+        val recomposer = Recomposer(coroutineContext + clock)
+        val runner = launch(clock) { recomposer.runRecomposeAndApplyChanges() }
+        val composition = Composition(Applier,recomposer)
+        var time = 0L
+        fun frame() {
+            testScheduler.runCurrent()
+            Snapshot.sendApplyNotifications()
+            testScheduler.runCurrent()
+            clock.sendFrame(++time)
+            testScheduler.runCurrent()
         }
-
-    @Test
-    fun collectAsStateReflectsUpdatedStringValue() =
-        runTest {
-            stringProvider.set(stringParam, "updated_string")
-
-            val value = stringConfigValues.observeValue(stringParam).first()
-
-            assertEquals("updated_string", value)
-        }
-
-    @Test
-    fun collectAsStateEmitsNewStringValueToActiveSubscriber() =
-        runTest {
-            stringProvider.set(stringParam, "first")
-
-            stringConfigValues.observeValue(stringParam).test {
-                assertEquals("first", awaitItem())
-
-                stringProvider.set(stringParam, "second")
-                assertEquals("second", awaitItem())
-
-                cancelAndIgnoreRemainingEvents()
+        try {
+            composition.setContent {
+                CompositionLocalProvider(LocalConfigValues provides user.value) {
+                    val values = LocalConfigValues.current
+                    val value = values.collectAsState(selected.value).value
+                    val nullable = values.collectAsState(group).value
+                    val seeded = values.collectAsState(group,-1).value
+                    SideEffect { frames += Triple(value,nullable,seeded) }
+                }
             }
+            assertEquals(Triple(42,null,-1),frames.first())
+            repeat(3) { frame() }
+            assertEquals(Triple(42,42,42),frames.last())
+            frames.clear()
+            user.value = bob.featured.configValues
+            repeat(3) { frame() }
+            assertEquals(Triple(6,null,-1),frames.first())
+            assertEquals(Triple(6,6,6),frames.last())
+            frames.clear()
+            selected.value = other
+            repeat(2) { frame() }
+            assertEquals(Triple(7,6,6),frames.first())
+            bob.set(limit,9)
+            repeat(2) { frame() }
+            assertEquals(Triple(7,9,9),frames.last())
+            assertEquals(0,alice.remote.fetchCount + alice.remote.refreshCount + bob.remote.refreshCount)
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+            runner.join()
+            alice.close()
+            bob.close()
         }
-
-    @Test
-    fun collectAsStateCancelsFlowCleanlyForStringParam() =
-        runTest {
-            stringProvider.set(stringParam, "initial")
-
-            var receivedCount = 0
-            stringConfigValues.observeValue(stringParam).test {
-                assertEquals("initial", awaitItem())
-                receivedCount++
-                cancelAndIgnoreRemainingEvents()
-            }
-
-            assertEquals(1, receivedCount)
-        }
-
-    // ── Int ──────────────────────────────────────────────────────────────────
-
-    private val intParam = ConfigParam("int_flag", 0)
-    private val intProvider = InMemoryConfigValueProvider()
-    private val intConfigValues = ConfigValues(localProvider = intProvider)
-
-    @Test
-    fun collectAsStateUsesDefaultIntValue() =
-        runTest {
-            val value = intConfigValues.observeValue(intParam).first()
-
-            assertEquals(intParam.defaultValue, value)
-        }
-
-    @Test
-    fun collectAsStateReflectsUpdatedIntValue() =
-        runTest {
-            intProvider.set(intParam, 42)
-
-            val value = intConfigValues.observeValue(intParam).first()
-
-            assertEquals(42, value)
-        }
-
-    @Test
-    fun collectAsStateEmitsNewIntValueToActiveSubscriber() =
-        runTest {
-            intProvider.set(intParam, 1)
-
-            intConfigValues.observeValue(intParam).test {
-                assertEquals(1, awaitItem())
-
-                intProvider.set(intParam, 2)
-                assertEquals(2, awaitItem())
-
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    // ── Boolean ───────────────────────────────────────────────────────────────
-
-    private val boolParam = ConfigParam("bool_flag", false)
-    private val boolProvider = InMemoryConfigValueProvider()
-    private val boolConfigValues = ConfigValues(localProvider = boolProvider)
-
-    @Test
-    fun collectAsStateUsesDefaultBooleanValue() =
-        runTest {
-            val value = boolConfigValues.observeValue(boolParam).first()
-
-            assertEquals(false, value)
-        }
-
-    @Test
-    fun collectAsStateReflectsUpdatedBooleanValue() =
-        runTest {
-            boolProvider.set(boolParam, true)
-
-            val value = boolConfigValues.observeValue(boolParam).first()
-
-            assertEquals(true, value)
-        }
-
-    @Test
-    fun collectAsStateEmitsNewBooleanValueToActiveSubscriber() =
-        runTest {
-            boolProvider.set(boolParam, false)
-
-            boolConfigValues.observeValue(boolParam).test {
-                assertEquals(false, awaitItem())
-
-                boolProvider.set(boolParam, true)
-                assertEquals(true, awaitItem())
-
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
+    }
 }

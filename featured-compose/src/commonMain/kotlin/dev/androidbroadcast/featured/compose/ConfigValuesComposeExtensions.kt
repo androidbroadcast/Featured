@@ -1,29 +1,32 @@
 package dev.androidbroadcast.featured.compose
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.androidbroadcast.featured.ConfigGroup
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValues
-import dev.androidbroadcast.featured.observeValue
 
-/**
- * Collects the current value for [param] from this [ConfigValues] as Compose [State].
- *
- * The returned [State] is initialised with [ConfigParam.defaultValue] and updates
- * automatically whenever the underlying [ConfigValues.observe] flow emits a new value.
- *
- * ```kotlin
- * @Composable
- * fun MyScreen(configValues: ConfigValues) {
- *     val isDarkMode by configValues.collectAsState(DarkModeParam)
- *     // recomposes whenever the flag changes
- * }
- * ```
- *
- * @param param The configuration parameter to observe.
- * @return A [State] whose value is always the latest resolved configuration value.
- */
+public val LocalConfigValues: ProvidableCompositionLocal<ConfigValues> = staticCompositionLocalOf {
+    error("Provide LocalConfigValues at the application root")
+}
+
+/** Recreate the state holder itself on an account or parameter switch. */
 @Composable
-public fun <T : Any> ConfigValues.collectAsState(param: ConfigParam<T>): State<T> =
-    observeValue(param).collectAsState(initial = param.defaultValue)
+public fun <T : Any> ConfigValues.collectAsState(param: ConfigParam<T>): State<T> = key(this,param) {
+    remember { observe(param) }.collectAsState(initial = remember { this[param] })
+}
+
+@Composable
+public fun <S : Any> ConfigValues.collectAsState(group: ConfigGroup<S>): State<S?> = key(this,group) {
+    remember { snapshots(group) }.collectAsState(initial = null)
+}
+
+@Composable
+public fun <S : Any> ConfigValues.collectAsState(group: ConfigGroup<S>, initial: S): State<S> = key(this,group) {
+    remember { snapshots(group) }.collectAsState(initial = initial)
+}
