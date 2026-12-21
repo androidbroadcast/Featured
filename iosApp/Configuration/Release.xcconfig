@@ -1,2 +1,2 @@
 #include "Config.xcconfig"
-#include "../../sample/feature-checkout/build/featured/FeatureFlags.generated.xcconfig"
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited)

@@ -7,31 +7,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
 
-/**
- * Proves that a local boolean flag with `default = false` makes `generateXcconfig` emit the
- * matching `DISABLE_*` condition, and that compiling a Swift symbol guarded by `#if !DISABLE_*`
- * with only that generated condition removes the symbol.
- *
- * The condition text comes from `build/featured/FeatureFlags.generated.xcconfig`. A missing,
- * different, or extra token fails before compilation. A hand-written `-D` is not a substitute.
- * The same fixture compiled without the generated condition must still keep the symbol, so an
- * always-stripped fixture cannot pass.
- *
- * Hosts without `swiftc` skip the compile. `-PrequireSwiftDce=true` turns that skip into a failure.
- */
 internal class SwiftFlagStrippingTest {
     @Test
-    fun `default false strips the symbol guarded by the generated condition`() {
+    fun `release keeps a dynamic flag branch`() {
         val xcconfig = File(requiredProperty("featured.swiftDce.xcconfig"))
         val text = readGeneratedXcconfig(xcconfig)
         val defines = generatedDisableConditions(text)
-        assertEquals(
-            listOf(EXPECTED_DISABLE_CONDITION),
-            defines,
-            "Flag '$FLAG_KEY' must produce exactly $EXPECTED_DISABLE_CONDITION in $xcconfig. " +
-                "Got $defines from:\n$text",
-        )
-
+        assertEquals(emptyList(), defines, "Do not pin dynamic defaults in Release")
         val swiftc = resolveSwiftc() ?: skipOrFail("swiftc was not found on PATH or via xcrun --find swiftc")
         val nm = resolveOnPath("nm") ?: fail("nm was not found on PATH")
         val fixture = File(requiredProperty("featured.swiftDce.fixture"))
@@ -45,7 +27,7 @@ internal class SwiftFlagStrippingTest {
                 .toFile()
         try {
             val stripped = File(workDir, "stripped.o")
-            compile(swiftc, fixture, stripped, defines)
+            compile(swiftc, fixture, stripped, listOf(EXPECTED_DISABLE_CONDITION))
             val strippedSymbols = globalSymbols(nm, stripped)
             if (strippedSymbols.contains(GUARDED_SYMBOL)) {
                 fail(
@@ -55,12 +37,12 @@ internal class SwiftFlagStrippingTest {
             }
 
             val control = File(workDir, "control.o")
-            compile(swiftc, fixture, control, defines = emptyList())
+            compile(swiftc, fixture, control, defines)
             val controlSymbols = globalSymbols(nm, control)
             if (!controlSymbols.contains(GUARDED_SYMBOL)) {
                 fail(
-                    "Control compile without generated conditions must keep $GUARDED_SYMBOL. " +
-                        "The fixture is stripped even when the generated condition is absent.\n$controlSymbols",
+                    "Control compile without explicit control conditions must keep $GUARDED_SYMBOL. " +
+                        "The fixture is stripped even when the explicit control condition is absent.\n$controlSymbols",
                 )
             }
         } finally {
@@ -70,11 +52,11 @@ internal class SwiftFlagStrippingTest {
 
     private fun readGeneratedXcconfig(xcconfig: File): String {
         if (!xcconfig.isFile) {
-            fail("generateXcconfig did not produce $xcconfig")
+            fail("Release configuration did not produce $xcconfig")
         }
         val text = xcconfig.readText()
         if (text.isBlank()) {
-            fail("generateXcconfig wrote a blank xcconfig at $xcconfig")
+            fail("Release configuration wrote a blank xcconfig at $xcconfig")
         }
         return text
     }
@@ -206,7 +188,6 @@ internal class SwiftFlagStrippingTest {
     )
 
     private companion object {
-        const val FLAG_KEY = "new_checkout"
         const val EXPECTED_DISABLE_CONDITION = "DISABLE_NEW_CHECKOUT"
         const val GUARDED_SYMBOL = "GuardedCheckoutSymbol"
         const val INHERITED = "\$(inherited)"

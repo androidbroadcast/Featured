@@ -5,7 +5,7 @@
 | Этап | Статус | Коммит или изменённые пути | Проверка и результат |
 |---|---|---|---|
 | Исходная сборка и перечень расхождений | Пройдено | 1f3b74f → 0f95a39 | :core:jvmTest 180 тестов, :featured-gradle-plugin:test, BUILD SUCCESSFUL 2m53s |
-| DSL, генерация, варианты, уникальность ключей | Ожидает | | |
+| DSL, генерация, варианты, уникальность ключей | Первое чтение | featured-gradle-plugin, sample | :sample:shared:jvmTest прошёл, :sample:android-app:verifyFeaturedKeysDebug обнаружил 8 деклараций. Матрица внешнего consumer далее |
 | Runtime, resolver, провайдеры, Firebase | Runtime готов, Firebase далее | core | :core:jvmTest :core:koverVerify пройдены, первая серия 5 тестов прошла на iOS Simulator |
 | Снимки, наблюдение и многопользовательские сценарии | Базовые проверки | RuntimeTest | R01–R04, R07, повтор захвата при смене слоя, закрытие подписки. R05 с диском далее |
 | Отдельные подмены и хранилище | Ожидает | | |

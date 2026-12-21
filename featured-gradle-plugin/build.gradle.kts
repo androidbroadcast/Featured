@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.kotlinJvm)
-    alias(libs.plugins.kotlinSerialization)
     `java-gradle-plugin`
     alias(libs.plugins.pluginPublish)
     alias(libs.plugins.mavenPublish)
@@ -28,7 +27,7 @@ gradlePlugin {
             id = "dev.androidbroadcast.featured.application"
             implementationClass = "dev.androidbroadcast.featured.gradle.FeaturedApplicationPlugin"
             displayName = "Featured Application Gradle Plugin"
-            description = "Featured aggregator plugin – merges per-module flag manifests into a single generated registry"
+            description = "Verify unique Featured declarations before packaging"
             tags.set(listOf("featured", "feature-flags", "configuration", "codegen", "kotlin-multiplatform"))
         }
     }
@@ -113,7 +112,6 @@ tasks.named("publishToMavenCentral") {
 val testPluginClasspath: Configuration by configurations.creating {
     isCanBeResolved = true
     isCanBeConsumed = false
-    isVisible = false
 }
 
 tasks.pluginUnderTestMetadata {
@@ -121,17 +119,16 @@ tasks.pluginUnderTestMetadata {
 }
 
 dependencies {
-    compileOnly("com.android.tools.build:gradle:9.1.0")
+    compileOnly("com.android.tools.build:gradle:${libs.versions.agp.get()}")
     // Kotlin Gradle plugin DSL (KotlinMultiplatformExtension / KotlinJvmProjectExtension), needed
     // at compile time to auto-wire generated sources. compileOnly — the consuming build supplies
     // it at runtime when it applies the Kotlin plugin, same pattern as AGP above.
     compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
-    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.asm)
     // Inject AGP into the TestKit subprocess via pluginUnderTestMetadata so that the Featured
-    // plugin can access AndroidComponentsExtension when wireProguardToVariants() is called.
-    testPluginClasspath("com.android.tools.build:gradle:9.1.0")
+    // plugin can access AndroidComponentsExtension when wiring variants.
+    testPluginClasspath("com.android.tools.build:gradle:${libs.versions.agp.get()}")
     testImplementation(gradleTestKit())
     testImplementation(libs.kotlin.testJunit)
-    testImplementation(libs.r8)
     testImplementation(libs.asm)
 }
