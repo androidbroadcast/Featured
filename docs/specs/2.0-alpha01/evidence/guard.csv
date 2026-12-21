@@ -1,0 +1,10 @@
+name,seconds,exit,config_cache,verify,index_exec,index_cache,kotlin_exec
+warm,2.081,0,miss,ran,50,0,0
+resolver,0.809,1,hit,FAILED,1,0,0
+recovered,0.926,0,hit,UP-TO-DATE,0,1,0
+aar,1.774,1,miss,FAILED,0,0,0
+valid,1.682,0,miss,UP-TO-DATE,0,0,0
+reuse,0.913,0,hit,UP-TO-DATE,0,0,0
+matrix,1.594,0,miss,ran,0,0,0
+empty-module,0.811,0,hit,ran,1,0,0
+module-restored,0.745,0,hit,FROM-CACHE,0,1,0

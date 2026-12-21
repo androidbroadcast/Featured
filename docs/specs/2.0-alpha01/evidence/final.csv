@@ -1,0 +1,11 @@
+name,seconds,exit,config_cache,verify,index_exec,index_cache,kotlin_exec
+warm,0.829,0,hit,UP-TO-DATE,0,0,0
+unique,1.272,0,hit,ran,1,0,2
+restored,0.798,0,hit,FROM-CACHE,0,1,0
+base,0.946,1,hit,FAILED,1,0,0
+remote,1.135,1,hit,FAILED,1,0,2
+qa,0.931,1,hit,FAILED,1,0,0
+prod-compatible,1.539,0,miss,ran,0,0,0
+force,1.488,1,miss,FAILED,1,0,0
+restore,0.891,0,hit,UP-TO-DATE,0,1,0
+build-cache,0.708,0,hit,FROM-CACHE,0,0,0
