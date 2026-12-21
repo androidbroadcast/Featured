@@ -49,6 +49,7 @@ include(":legacy-core")
 include(":featured-compose")
 include(":featured-debug-ui")
 include(":featured-testing")
+include(":featured-overrides")
 
 include(":featured-platform")
 include(":featured-bom")

@@ -1,0 +1,114 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("dev.androidbroadcast.featured.internal.android-api-compat")
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidKmpLibrary)
+    alias(libs.plugins.kover)
+    alias(libs.plugins.mavenPublish)
+}
+
+kotlin {
+    explicitApi()
+    jvmToolchain(17)
+
+    android {
+        namespace = "dev.androidbroadcast.featured.overrides"
+        compileSdk =
+            libs.versions.android.compileSdk
+                .get()
+                .toInt()
+        minSdk =
+            libs.versions.alpha.minSdk
+                .get()
+                .toInt()
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+
+    iosArm64()
+    iosSimulatorArm64()
+    jvm()
+
+    sourceSets {
+        commonMain.dependencies {
+            api(projects.core)
+            implementation(libs.okio)
+        }
+
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.turbine)
+        }
+    }
+}
+
+mavenPublishing {
+    publishToMavenCentral()
+    signAllPublications()
+    coordinates(
+        groupId = "dev.androidbroadcast.featured",
+        artifactId = "featured-overrides",
+    )
+    pom {
+        name.set("Featured Overrides")
+        description.set("Persistent test installation overrides for Featured")
+        inceptionYear.set("2024")
+        url.set("https://github.com/AndroidBroadcast/Featured")
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/licenses/MIT")
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("androidbroadcast")
+                name.set("Kirill Rozov")
+                url.set("https://github.com/androidbroadcast")
+            }
+        }
+        scm {
+            url.set("https://github.com/AndroidBroadcast/Featured")
+            connection.set("scm:git:git://github.com/AndroidBroadcast/Featured.git")
+            developerConnection.set("scm:git:ssh://git@github.com/AndroidBroadcast/Featured.git")
+        }
+    }
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                classes("*Tests")
+            }
+        }
+
+        total {
+            html {
+                onCheck = false
+            }
+
+            xml {
+                onCheck = false
+            }
+
+            log {
+                onCheck = true
+                header = "Code coverage summary for :featured-overrides module"
+                format = "Line coverage: <value>%"
+            }
+
+            verify {
+                onCheck = true
+
+                rule {
+                    minBound(80)
+                }
+            }
+        }
+    }
+}

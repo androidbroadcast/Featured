@@ -37,12 +37,14 @@ detekt = "1.23.8"
 configcat = "5.1.0"
 varioqub = "0.10.0"
 okhttp = "4.12.0"
+okio = "3.17.0"
 appmetrica = "8.6.0"
 lint = "32.2.1" # Must equal AGP version + 23.0.0 (e.g., AGP 9.2.1 → Lint 32.2.1)
 r8 = "9.1.31"
 asm = "9.10.1"
 
 [libraries]
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "core" }
 androidx-datastore-core = { module = "androidx.datastore:datastore-core", version.ref = "androidx-datastore" }

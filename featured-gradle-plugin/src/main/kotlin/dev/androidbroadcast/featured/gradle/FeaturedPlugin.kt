@@ -9,6 +9,11 @@ import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
+internal val featuredVersion: String by lazy {
+    checkNotNull(FeaturedPlugin::class.java.getResourceAsStream("/dev/androidbroadcast/featured/version.txt"))
+        .bufferedReader().use { it.readText().trim() }
+}
+
 public class FeaturedApplicationPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.pluginManager.apply(FeaturedPlugin::class.java)
@@ -58,6 +63,12 @@ public class FeaturedPlugin : Plugin<Project> {
         target.pluginManager.withPlugin("com.android.application") {
             target.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
                 android(variant)
+                if (variant.name in extension.storage.variants) {
+                    val scope = target.configurations.dependencyScope("featuredOverrides" + variant.name.replaceFirstChar { it.uppercase() })
+                    target.dependencies.add(scope.name, "dev.androidbroadcast.featured:featured-overrides:$featuredVersion")
+                    variant.compileConfiguration.extendsFrom(scope.get())
+                    variant.runtimeConfiguration.extendsFrom(scope.get())
+                }
                 verifyKeys(target,variant,extension)
             }
         }

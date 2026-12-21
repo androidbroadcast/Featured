@@ -1,0 +1,25 @@
+public final class dev/androidbroadcast/featured/overrides/FeaturedOverrides {
+	public fun <init> (Ldev/androidbroadcast/featured/overrides/OverrideStorage;)V
+}
+
+public final class dev/androidbroadcast/featured/overrides/FileOverrideStorage : dev/androidbroadcast/featured/overrides/OverrideStorage {
+	public fun <init> (Ljava/lang/String;)V
+	public fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun set (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/androidbroadcast/featured/overrides/OverrideStorage {
+	public abstract fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun set (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/overrides/OverridesKt {
+	public static final fun override (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun overrides (Ldev/androidbroadcast/featured/FeaturedBuilder;Ldev/androidbroadcast/featured/overrides/FeaturedOverrides;)V
+	public static final fun resetOverride (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/ConfigParam;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

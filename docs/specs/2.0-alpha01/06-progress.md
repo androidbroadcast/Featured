@@ -8,7 +8,7 @@
 | DSL, генерация, варианты, уникальность ключей | Первое чтение | featured-gradle-plugin, sample | :sample:shared:jvmTest прошёл, :sample:android-app:verifyFeaturedKeysDebug обнаружил 8 деклараций. Матрица внешнего consumer далее |
 | Runtime, resolver, провайдеры, Firebase | Локально пройдено | core | :core:jvmTest :core:koverVerify пройдены, первая серия 5 тестов прошла на iOS Simulator |
 | Снимки, наблюдение и многопользовательские сценарии | Базовые проверки | RuntimeTest | R01–R04, R07, повтор захвата при смене слоя, закрытие подписки. R05 с диском далее |
-| Отдельные подмены и хранилище | Ожидает | | |
+| Отдельные подмены и хранилище | Библиотека проверена | featured-overrides | :featured-overrides:jvmTest :featured-overrides:iosSimulatorArm64Test :featured-overrides:koverVerify, R05, A06, A08, A10. A07 процесс отдельно |
 | Compose, testing, JUnit 4 | Ожидает | | |
 | IR и проверка вариантов с плагином и без | Ожидает | | |
 | Maven Local, consumer, sample и документация | Ожидает | | |
@@ -36,3 +36,5 @@
 
 - :sample:shared:iosSimulatorArm64Test, :sample:feature-checkout:compileKotlinIosArm64, :featured-gradle-plugin:test и :featured-swift-dce-tests:test прошли. Проверена генерация для собственного target и сохранение динамического Swift-пути.
 - R09: :providers:firebase:testDebugUnitTest :providers:firebase:koverVerify пройдены, две проверки с MockK и JSON A/B, удаление listener. Сервер не вызывался. Первый :core:publishToMavenLocal и :featured-gradle-plugin:publishToMavenLocal создали 8 POM включая оба маркера. Финальная публикация после IR обязательна.
+
+- Один FeaturedOverrides на приватный файл передаётся через DI всем сессиям. Поддерживается один процесс. Внутренний API core требует opt-in. :android-api-compat:test и :featured-overrides:updateAndroidApi прошли.

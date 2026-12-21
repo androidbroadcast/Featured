@@ -12,6 +12,12 @@ kotlin {
     jvmToolchain(17)
 }
 
+tasks.processResources {
+    val coordinates = mapOf("version" to project.version.toString())
+    inputs.properties(coordinates)
+    filesMatching("dev/androidbroadcast/featured/version.txt") { expand(coordinates) }
+}
+
 gradlePlugin {
     website.set("https://github.com/AndroidBroadcast/Featured")
     vcsUrl.set("https://github.com/AndroidBroadcast/Featured")

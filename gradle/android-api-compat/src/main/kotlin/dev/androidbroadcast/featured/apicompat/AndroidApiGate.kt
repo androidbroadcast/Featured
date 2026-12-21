@@ -19,6 +19,7 @@ internal object AndroidApiGate {
             AndroidApiModule(":featured-compose", "featured-compose/api/android/featured-compose.api"),
             AndroidApiModule(":featured-debug-ui", "featured-debug-ui/api/android/featured-debug-ui.api"),
             AndroidApiModule(":featured-platform", "featured-platform/api/android/featured-platform.api"),
+            AndroidApiModule(":featured-overrides", "featured-overrides/api/android/featured-overrides.api"),
             AndroidApiModule(":featured-testing", "featured-testing/api/android/featured-testing.api"),
             AndroidApiModule(
                 ":providers:appmetrica",
