@@ -61,7 +61,7 @@ mavenPublishing {
     )
     pom {
         name.set("Featured Testing")
-        description.set("Testing utilities for Featured – FakeConfigValues and test DSL for KMP")
+        description.set("In-memory sessions and staged remote configuration for Featured")
         inceptionYear.set("2024")
         url.set("https://github.com/AndroidBroadcast/Featured")
         licenses {
@@ -88,11 +88,6 @@ mavenPublishing {
 
 kover {
     reports {
-        filters {
-            excludes {
-                classes("*Test*", "*Mock*", "*Fake*")
-            }
-        }
 
         total {
             html {
