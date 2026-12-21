@@ -26,7 +26,7 @@ kotlin {
                 .get()
                 .toInt()
         minSdk =
-            libs.versions.android.minSdk
+            libs.versions.alpha.minSdk
                 .get()
                 .toInt()
         compilerOptions {
@@ -50,7 +50,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.kotlinx.coroutines.core)
+            api(libs.kotlinx.coroutines.core)
         }
 
         @Suppress("unused")

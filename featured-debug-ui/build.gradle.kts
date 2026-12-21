@@ -43,7 +43,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(projects.core)
+            implementation(projects.legacyCore)
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)
@@ -51,7 +51,8 @@ kotlin {
         }
 
         commonTest.dependencies {
-            implementation(projects.featuredTesting)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.turbine)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }

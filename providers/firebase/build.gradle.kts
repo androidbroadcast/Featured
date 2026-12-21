@@ -15,7 +15,7 @@ android {
 
     defaultConfig {
         minSdk =
-            libs.versions.android.minSdk
+            libs.versions.alpha.minSdk
                 .get()
                 .toInt()
     }

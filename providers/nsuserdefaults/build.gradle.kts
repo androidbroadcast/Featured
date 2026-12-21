@@ -20,7 +20,7 @@ kotlin {
 
     sourceSets {
         iosMain.dependencies {
-            implementation(project(":core"))
+            implementation(project(":legacy-core"))
             implementation(libs.kotlinx.coroutines.core)
         }
 

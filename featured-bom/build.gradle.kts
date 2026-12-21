@@ -10,21 +10,9 @@ javaPlatform {
 dependencies {
     constraints {
         api(project(":core"))
-        api(project(":providers:datastore"))
         api(project(":providers:firebase"))
-        api(project(":providers:sharedpreferences"))
-        api(project(":providers:javaprefs"))
-        api(project(":providers:nsuserdefaults"))
-        api(project(":providers:appmetrica"))
-        api(project(":providers:configcat"))
-
         api(project(":featured-compose"))
-        api(project(":featured-debug-ui"))
         api(project(":featured-testing"))
-        api(project(":featured-lint-rules"))
-
-        api(project(":featured-platform"))
-        api(project(":featured-detekt-rules"))
     }
 }
 

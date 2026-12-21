@@ -19,7 +19,7 @@ kotlin {
                 .get()
                 .toInt()
         minSdk =
-            libs.versions.android.minSdk
+            libs.versions.alpha.minSdk
                 .get()
                 .toInt()
         compilerOptions {

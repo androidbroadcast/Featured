@@ -74,7 +74,7 @@ mavenPublishing {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":legacy-core"))
     implementation(libs.varioqub.config)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.core)
