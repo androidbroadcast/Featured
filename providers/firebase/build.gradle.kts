@@ -38,6 +38,12 @@ android {
     }
 }
 
+val fixtureDirectory = layout.projectDirectory.dir("../../docs/specs/2.0-alpha01/fixtures")
+tasks.withType<Test>().configureEach {
+    inputs.dir(fixtureDirectory)
+    systemProperty("featured.fixtures", fixtureDirectory.asFile.absolutePath)
+}
+
 mavenPublishing {
     publishToMavenCentral()
     signAllPublications()
@@ -73,12 +79,11 @@ mavenPublishing {
 }
 
 dependencies {
-    implementation(project(":core"))
+    api(project(":core"))
 
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.config)
-    implementation(libs.firebase.analytics)
-    implementation(libs.guava)
+    api(platform(libs.firebase.bom))
+    api(libs.firebase.config)
+    testImplementation(libs.kotlinx.serialization.json)
 
     implementation(libs.kotlinx.coroutines.playServices)
 

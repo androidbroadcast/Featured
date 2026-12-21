@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Исходная сборка и перечень расхождений | Пройдено | 1f3b74f → 0f95a39 | :core:jvmTest 180 тестов, :featured-gradle-plugin:test, BUILD SUCCESSFUL 2m53s |
 | DSL, генерация, варианты, уникальность ключей | Первое чтение | featured-gradle-plugin, sample | :sample:shared:jvmTest прошёл, :sample:android-app:verifyFeaturedKeysDebug обнаружил 8 деклараций. Матрица внешнего consumer далее |
-| Runtime, resolver, провайдеры, Firebase | Runtime готов, Firebase далее | core | :core:jvmTest :core:koverVerify пройдены, первая серия 5 тестов прошла на iOS Simulator |
+| Runtime, resolver, провайдеры, Firebase | Локально пройдено | core | :core:jvmTest :core:koverVerify пройдены, первая серия 5 тестов прошла на iOS Simulator |
 | Снимки, наблюдение и многопользовательские сценарии | Базовые проверки | RuntimeTest | R01–R04, R07, повтор захвата при смене слоя, закрытие подписки. R05 с диском далее |
 | Отдельные подмены и хранилище | Ожидает | | |
 | Compose, testing, JUnit 4 | Ожидает | | |
@@ -33,3 +33,6 @@
 - Вертикальный срез: публичная CheckoutFlags в :sample:feature-checkout, чтение из :sample:shared и Kotlin/JVM-теста. Для KMP генерируется общий API и внутренняя реализация на каждый target.
 
 - Kotlin 2.4.21 несовместим с SKIE 0.10.15 при конфигурации. SKIE 0.10.17 проверен на :legacy-core:jvmTest :featured-debug-ui:jvmTest. Первое покрытие core 89.80%, после теста повторного захвата прошёл порог 90%.
+
+- :sample:shared:iosSimulatorArm64Test, :sample:feature-checkout:compileKotlinIosArm64, :featured-gradle-plugin:test и :featured-swift-dce-tests:test прошли. Проверена генерация для собственного target и сохранение динамического Swift-пути.
+- R09: :providers:firebase:testDebugUnitTest :providers:firebase:koverVerify пройдены, две проверки с MockK и JSON A/B, удаление listener. Сервер не вызывался. Первый :core:publishToMavenLocal и :featured-gradle-plugin:publishToMavenLocal создали 8 POM включая оба маркера. Финальная публикация после IR обязательна.
