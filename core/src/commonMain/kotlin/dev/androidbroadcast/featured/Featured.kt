@@ -1,0 +1,157 @@
+@file:OptIn(FeaturedInternalApi::class)
+
+package dev.androidbroadcast.featured
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/** Each publication has a fresh identity, including a reset to an earlier value. */
+@FeaturedInternalApi
+public class Layer(values: Map<String, String>) {
+    internal val entries = values.toMap()
+}
+
+@FeaturedInternalApi
+public interface LayerBinding {
+    public val state: StateFlow<Layer>
+    public suspend fun prepare()
+}
+
+@FeaturedInternalApi
+public fun ConfigParam<*>.requireMutable() {
+    require(fixed == null) { "Cannot change forced parameter '$key'" }
+}
+
+public class FeaturedBuilder internal constructor() {
+    internal var remote: RemoteConfig? = null
+    internal var binding: LayerBinding? = null
+    public fun provider(provider: RemoteConfig) {
+        check(remote == null) { "Only one remote provider is allowed" }
+        remote = provider
+    }
+    @FeaturedInternalApi
+    public fun bind(layer: LayerBinding) {
+        check(binding == null) { "Only one layer is allowed" }
+        binding = layer
+    }
+}
+
+public class Featured private constructor(
+    private val provider: RemoteConfig?,
+    binding: LayerBinding?,
+    public val initializationError: Throwable?,
+) : AutoCloseable {
+    private val closed = MutableStateFlow(false)
+    public val configValues: ConfigValues = ConfigValues(provider, binding, closed, initializationError != null)
+    public val updates: Flow<PendingUpdate>
+        get() = (provider?.updates ?: unsupported("updates")).untilClosed(closed)
+
+    public suspend fun refresh(): UpdateResult = command { refresh() }
+    public suspend fun fetch(): UpdateResult = command { fetch() }
+    public suspend fun activate(): UpdateResult = command { activate() }
+
+    private suspend fun command(call: suspend RemoteConfig.() -> UpdateResult): UpdateResult {
+        check(!closed.value) { "Featured is closed" }
+        val remote = provider ?: unsupported("remote operations")
+        return try {
+            remote.call().also { if (it !is UpdateResult.Failure) configValues.recovered() }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (unsupported: UnsupportedOperationException) {
+            throw unsupported
+        } catch (error: Exception) {
+            UpdateResult.Failure(error)
+        }
+    }
+
+    override fun close() { closed.value = true }
+
+    public companion object {
+        public suspend fun create(configure: FeaturedBuilder.() -> Unit = {}): Featured {
+            val builder = FeaturedBuilder().apply(configure)
+            builder.binding?.prepare()
+            val error = try {
+                builder.remote?.initialize()
+                null
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                error
+            }
+            return Featured(builder.remote, builder.binding, error)
+        }
+    }
+}
+
+public class ConfigSnapshot internal constructor(private val frame: Frame) : ConfigReader {
+    override fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> = frame.resolve(param)
+}
+
+public class ConfigValues internal constructor(
+    private val provider: RemoteConfig?,
+    @property:FeaturedInternalApi public val binding: LayerBinding?,
+    private val closed: StateFlow<Boolean>,
+    failed: Boolean,
+) : ConfigReader {
+    private val initializationFailed = MutableStateFlow(failed)
+    internal fun recovered() { initializationFailed.value = false }
+
+    // Double collect: the remote read is the linearization point. A writer never
+    // republishes a Layer object, so a change and change back also causes a retry.
+    private fun capture(readRemote: Boolean = true): Frame {
+        val state = binding?.state
+        while (true) {
+            val before = state?.value
+            val remote = if (readRemote) provider?.active?.value else null
+            if (before === state?.value) return Frame(remote, before?.entries.orEmpty(), initializationFailed.value)
+        }
+    }
+
+    override fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> =
+        capture(param.fixed == null && param.remote != null && param.policy != Policy.DefaultOnly).resolve(param)
+
+    public suspend fun snapshot(): ConfigSnapshot {
+        val frame = capture()
+        if (frame.remote != null && frame.remote !is StableValues) unsupported("snapshot")
+        return ConfigSnapshot(frame)
+    }
+
+    public suspend fun <S : Any> snapshot(group: ConfigGroup<S>): S = group.project(snapshot())
+
+    private fun changes(remote: Boolean): Flow<Unit> =
+        combine(
+            if (remote) provider?.active ?: flowOf(null) else flowOf(null),
+            binding?.state ?: flowOf(null),
+        ) { _, _ -> Unit }.untilClosed(closed)
+
+    public fun <T : Any> observe(param: ConfigParam<T>): Flow<T> =
+        changes(param.fixed == null && param.remote != null && param.policy != Policy.DefaultOnly)
+            .map { get(param) }.distinctUntilChanged()
+
+    public fun <S : Any> snapshots(group: ConfigGroup<S>): Flow<S> =
+        changes(true).map { snapshot() }
+            .distinctUntilChanged { a, b -> group.fields().all { a[it] == b[it] } }
+            .map { group.project(it) }
+
+    @FeaturedInternalApi
+    public companion object {
+        public fun isolated(binding: LayerBinding): ConfigValues =
+            ConfigValues(null, binding, MutableStateFlow(false), false)
+    }
+}
+
+private fun <T> Flow<T>.untilClosed(closed: StateFlow<Boolean>): Flow<T> = channelFlow {
+    if (closed.value) return@channelFlow
+    val collector = launch { collect { send(it) } }
+    closed.first { it }
+    collector.cancel()
+}
