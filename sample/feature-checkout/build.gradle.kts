@@ -1,3 +1,5 @@
+import dev.androidbroadcast.featured.gradle.FeaturedVisibility
+import dev.androidbroadcast.featured.gradle.Resolver
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -22,11 +24,6 @@ kotlin {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
-        // AGP 9 KMP libraries do not export consumer ProGuard rules unless this is set.
-        // The featured plugin already adds the generated files; this publishes them to the app R8.
-        optimization {
-            consumerKeepRules.publish = true
-        }
     }
 
     iosArm64()
@@ -37,27 +34,34 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
-            api(libs.kotlinx.coroutines.core)
-            // CheckoutFlagsViewModel is in this module's public API surface.
-            api(libs.androidx.lifecycle.viewmodel)
         }
     }
 }
 
 featured {
-    localFlags {
-        boolean("new_checkout", default = false) {
-            description = "Enable the redesigned checkout flow"
-            category = "checkout"
-            discard("dev.androidbroadcast.featured.sample.checkout.NewCheckoutDisabledBranch")
+    packageName = "dev.androidbroadcast.featured.sample.checkout"
+    visibility = FeaturedVisibility.PUBLIC
+    flags("CheckoutFlags") {
+        "newCheckout"(key = "checkout.enabled", default = false) {
+            remoteKey("checkout_enabled")
+            resolver(Resolver.RemoteRequired)
         }
-        enum(
-            key = "checkout_variant",
-            typeFqn = "dev.androidbroadcast.featured.sample.checkout.CheckoutVariant",
-            default = "LEGACY",
-        ) {
-            description = "Controls which checkout flow variant is shown to the user"
-            category = "checkout"
+        "maxItems"(key = "checkout.limit", default = 20) {
+            remoteKey("size")
+            defaultFor(target("jvm"), 40)
+            defaultFor(target("android"), 30)
+            defaultFor(target("iosArm64"), 25)
+            defaultFor(target("iosSimulatorArm64"), 35)
+        }
+        "restricted"(key = "checkout.restricted", default = true) {
+            remoteKey("restricted")
+            forceFor(target("jvm"), false)
+        }
+        "timeout"(key = "checkout.timeout", default = 5000L) { remoteKey("timeout") }
+        "factor"(key = "checkout.factor", default = 1.25) { remoteKey("factor") }
+        "title"(key = "checkout.title", default = "Pay") {
+            getter = "checkoutTitle"
+            remoteKey("title")
         }
     }
 }
