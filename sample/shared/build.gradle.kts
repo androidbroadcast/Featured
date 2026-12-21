@@ -6,7 +6,10 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.skie)
+    id("dev.androidbroadcast.featured")
 }
+
+apply(from = "../local-artifacts.gradle.kts")
 
 kotlin {
     jvmToolchain(17)
@@ -59,4 +62,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
     }
+}
+
+featured {
+    compilerPlugin { enabled = !providers.gradleProperty("skipFeaturedIr").isPresent }
 }

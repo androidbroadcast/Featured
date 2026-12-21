@@ -44,6 +44,7 @@ r8 = "9.1.31"
 asm = "9.10.1"
 
 [libraries]
+kotlin-compiler = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "core" }

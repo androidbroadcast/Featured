@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+apply(from = "../local-artifacts.gradle.kts")
+
 android {
     namespace = "dev.androidbroadcast.featured.sample.app"
     compileSdk =

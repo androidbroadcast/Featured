@@ -8,6 +8,8 @@ plugins {
     id("dev.androidbroadcast.featured")
 }
 
+apply(from = "../local-artifacts.gradle.kts")
+
 kotlin {
     jvmToolchain(17)
 

@@ -23,6 +23,7 @@ public class FeaturedApplicationPlugin : Plugin<Project> {
 public class FeaturedPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         val extension = target.extensions.create("featured",FeaturedExtension::class.java)
+        target.pluginManager.apply(CompilerSupport::class.java)
         val contexts = mutableSetOf<Context>()
         val owner = target.path
         fun generate(context: Context? = null, common: Boolean = false): TaskProvider<GenerateConfigParamTask> {

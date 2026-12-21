@@ -10,7 +10,7 @@
 | Снимки, наблюдение и многопользовательские сценарии | Базовые проверки | RuntimeTest | R01–R04, R07, повтор захвата при смене слоя, закрытие подписки. R05 с диском далее |
 | Отдельные подмены и хранилище | Библиотека проверена | featured-overrides | :featured-overrides:jvmTest :featured-overrides:iosSimulatorArm64Test :featured-overrides:koverVerify, R05, A06, A08, A10. A07 процесс отдельно |
 | Compose, testing, JUnit 4 | Библиотеки проверены | featured-testing | :featured-testing:jvmTest :featured-testing:iosSimulatorArm64Test :featured-testing:koverVerify пройдены, U01–04 и A01–05, A09 на уровне runtime |
-| IR и проверка вариантов с плагином и без | Ожидает | | |
+| IR и проверка вариантов с плагином и без | JVM KMP проверен | featured-compiler-plugin, scripts/verify-ir.sh | :sample:shared:jvmTest с -PskipFeaturedIr и без него. javap показывает Function0.invoke в обоих, iconst_0 вместо isRestrictedEnabled только с IR. Динамический getter остаётся. Другие версии далее |
 | Maven Local, consumer, sample и документация | Ожидает | | |
 
 ## Возобновление сессии
