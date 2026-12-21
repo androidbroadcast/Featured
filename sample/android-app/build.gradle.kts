@@ -23,6 +23,7 @@ android {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -56,4 +57,13 @@ dependencies {
     implementation(project(":sample:shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
+    androidTestImplementation(project(":featured-testing-junit4"))
+    androidTestImplementation(libs.androidx.testExt.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.compose.ui.test)
+
+}
+
+featured {
+    overrides { enableFor("debug") }
 }

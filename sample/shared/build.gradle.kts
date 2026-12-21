@@ -36,6 +36,7 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "FeaturedSampleApp"
             isStatic = true
+            export(project(":core"))
             export(project(":sample:feature-checkout"))
             export(project(":sample:feature-promotions"))
             export(project(":sample:feature-ui"))
@@ -52,6 +53,7 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.components.resources)
             implementation(compose.components.uiToolingPreview)
+            implementation(project(":featured-compose"))
             api(project(":core"))
             api(project(":sample:feature-checkout"))
             api(project(":sample:feature-promotions"))

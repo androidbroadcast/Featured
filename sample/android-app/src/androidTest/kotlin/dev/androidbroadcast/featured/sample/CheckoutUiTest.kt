@@ -1,0 +1,58 @@
+package dev.androidbroadcast.featured.sample
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
+import dev.androidbroadcast.featured.testing.junit4.FeaturedRule
+import dev.androidbroadcast.featured.testing.junit4.TestEnvironment
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+private val environment = TestEnvironment { session ->
+    DebugGraph.firstFrame.set(null)
+    val previous = DebugGraph.session.getAndSet(session)
+    AutoCloseable { DebugGraph.session.set(previous) }
+}
+
+class CheckoutUiTest {
+    @get:Rule(order = 0)
+    val flags = FeaturedRule(environment) {
+        set(CheckoutFlags.newCheckout,true)
+        remote { put("size","20") }
+    }
+
+    @get:Rule(order = 1)
+    val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun firstFrameAndSessionUpdates() {
+        ui.onNodeWithTag("new-checkout").assertIsDisplayed()
+        assertEquals(true to 20, DebugGraph.firstFrame.get())
+        assertEquals(0,flags.remote.refreshCount + flags.remote.fetchCount)
+        runBlocking { flags.set(CheckoutFlags.maxItems,6) }
+        awaitLimit(6)
+        runBlocking { flags.reset(CheckoutFlags.maxItems); flags.reset(CheckoutFlags.newCheckout) }
+        awaitLimit(20)
+        ui.waitUntil(5000) { ui.onAllNodesWithTag("classic-checkout").fetchSemanticsNodes().isNotEmpty() }
+        flags.remote.respondWith(mapOf("size" to "42","checkout_enabled" to "true"))
+        ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
+        ui.onNodeWithTag("refresh").performClick()
+        awaitLimit(42)
+        ui.onNodeWithTag("new-checkout").assertIsDisplayed()
+        assertEquals(1,flags.remote.refreshCount)
+        ui.activityRule.scenario.recreate()
+        awaitLimit(42)
+        assertEquals(1,flags.remote.refreshCount)
+    }
+
+    private fun awaitLimit(limit: Int) {
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Limit: $limit").fetchSemanticsNodes().isNotEmpty() }
+    }
+}

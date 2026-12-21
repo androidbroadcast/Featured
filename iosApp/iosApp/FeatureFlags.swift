@@ -2,49 +2,13 @@ import Combine
 import Foundation
 import FeaturedSampleApp
 
-// MARK: - #if entry point pattern for Swift dead code elimination (DCE)
-//
-// For every @LocalFlag with defaultValue = false on the Kotlin side, the
-// featured-gradle-plugin generates a DISABLE_<FLAG_KEY> compilation condition
-// in FeatureFlags.generated.xcconfig (written to
-// <module>/build/featured/FeatureFlags.generated.xcconfig).
-//
-// Before invoking Xcode for Release, run `./gradlew :sample:feature-checkout:generateXcconfig`.
-// The sample's Release.xcconfig includes the generated checkout conditions.
-//
-// Usage at Swift entry points:
-//
-//   // View entry point guarded by @LocalFlag new_checkout (defaultValue = false)
-//   #if !DISABLE_NEW_CHECKOUT
-//   NewCheckoutButton()
-//   #endif
-//
-//   // Deeplink handler
-//   #if !DISABLE_NEW_CHECKOUT
-//   case .newCheckout: NewCheckoutCoordinator.start()
-//   #endif
-//
-// When the flag is defaultValue = false the compiler strips the guarded code
-// from the Release binary entirely, with zero runtime overhead.
-// See https://github.com/AndroidBroadcast/Featured/wiki/iOS-DCE-xcconfig for the full integration guide.
-
-/// A type-safe wrapper around a KMP CoreConfigParam.
-///
-/// Declare flags on the Kotlin side (in your shared module), then wrap them here:
-///
-///     // Kotlin (shared module):
-///     object AppFlags {
-///         val darkMode = ConfigParam<Boolean>(key = "dark_mode", defaultValue = false)
-///     }
-///
-///     // Swift:
-///     let darkModeFlag = FeatureFlag(param: AppFlags.shared.darkMode, defaultValue: false)
+/// Wrap a generated parameter exported by its owning Kotlin module.
 public struct FeatureFlag<T> {
-    let param: CoreConfigParam<AnyObject>?
+    let param: ConfigParam<AnyObject>?
     let defaultValue: T
     let cast: (Any) -> T
 
-    public init(param: CoreConfigParam<AnyObject>, defaultValue: T, cast: @escaping (Any) -> T) {
+    public init(param: ConfigParam<AnyObject>, defaultValue: T, cast: @escaping (Any) -> T) {
         self.param = param
         self.defaultValue = defaultValue
         self.cast = cast
@@ -63,37 +27,37 @@ public struct FeatureFlag<T> {
 /// Convenience initializers for common types, handling KMP primitive boxing.
 /// Safe casts (`as?`) are used throughout; on mismatch the defaultValue is returned.
 extension FeatureFlag where T == Bool {
-    public init(param: CoreConfigParam<AnyObject>, defaultValue: Bool) {
+    public init(param: ConfigParam<AnyObject>, defaultValue: Bool) {
         self.init(param: param, defaultValue: defaultValue) { ($0 as? NSNumber)?.boolValue ?? defaultValue }
     }
 }
 
 extension FeatureFlag where T == String {
-    public init(param: CoreConfigParam<AnyObject>, defaultValue: String) {
+    public init(param: ConfigParam<AnyObject>, defaultValue: String) {
         self.init(param: param, defaultValue: defaultValue) { ($0 as? String) ?? defaultValue }
     }
 }
 
 extension FeatureFlag where T == Int {
-    public init(param: CoreConfigParam<AnyObject>, defaultValue: Int) {
+    public init(param: ConfigParam<AnyObject>, defaultValue: Int) {
         self.init(param: param, defaultValue: defaultValue) { ($0 as? NSNumber)?.intValue ?? defaultValue }
     }
 }
 
 /// Main Swift entry point for feature flags.
-/// Wraps CoreConfigValues and provides type-safe, async-friendly access.
+/// Wraps ConfigValues and provides type-safe, async-friendly access.
 ///
-/// Marked `@unchecked Sendable` because `CoreConfigValues` (a Kotlin/JVM object bridged via SKIE)
+/// Marked `@unchecked Sendable` because `ConfigValues` (a Kotlin/Native object bridged via SKIE)
 /// does not carry Swift's `Sendable` annotation, but its internal state is protected by
 /// Kotlin coroutine dispatch semantics. All mutable state lives on the Kotlin side.
 public final class FeatureFlags: @unchecked Sendable {
-    private let configValues: CoreConfigValues?
+    private let configValues: ConfigValues?
 
     /// A closure that produces an AsyncStream for a given flag key.
     /// Injected during testing so the class can be exercised without a live KMP runtime.
     private let streamProvider: ((String) -> AsyncStream<Any>)?
 
-    public init(_ configValues: CoreConfigValues) {
+    public init(_ configValues: ConfigValues) {
         self.configValues = configValues
         self.streamProvider = nil
     }
@@ -106,19 +70,10 @@ public final class FeatureFlags: @unchecked Sendable {
         self.streamProvider = streamProvider
     }
 
-    /// One-shot async read. Returns the resolved value (local → remote → default).
-    /// CancellationError is re-thrown; other errors fall back to defaultValue.
-    @MainActor
-    public func value<T>(of flag: FeatureFlag<T>) async throws -> T {
+    /// Synchronous access to the prepared session.
+    public func value<T>(of flag: FeatureFlag<T>) -> T {
         guard let configValues, let param = flag.param else { return flag.defaultValue }
-        do {
-            let result = try await configValues.getValue(param: param)
-            return flag.cast(result.value)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            return flag.defaultValue
-        }
+        return flag.cast(configValues.inspect(param: param).value)
     }
 
     /// Reactive stream of unwrapped values backed by a Kotlin Flow.
@@ -150,7 +105,7 @@ public final class FeatureFlags: @unchecked Sendable {
                 do {
                     for await configValue in configValues.observe(param: param) {
                         guard !Task.isCancelled else { break }
-                        continuation.yield(flag.cast(configValue.value))
+                        continuation.yield(flag.cast(configValue))
                     }
                     continuation.finish()
                 }

@@ -11,7 +11,7 @@
 | Отдельные подмены и хранилище | Библиотека проверена | featured-overrides | :featured-overrides:jvmTest :featured-overrides:iosSimulatorArm64Test :featured-overrides:koverVerify, R05, A06, A08, A10. A07 процесс отдельно |
 | Compose, testing, JUnit 4 | Библиотеки проверены | featured-testing | :featured-testing:jvmTest :featured-testing:iosSimulatorArm64Test :featured-testing:koverVerify пройдены, U01–04 и A01–05, A09 на уровне runtime |
 | IR и проверка вариантов с плагином и без | JVM KMP проверен | featured-compiler-plugin, scripts/verify-ir.sh | :sample:shared:jvmTest с -PskipFeaturedIr и без него. javap показывает Function0.invoke в обоих, iconst_0 вместо isRestrictedEnabled только с IR. Динамический getter остаётся. Другие версии далее |
-| Maven Local, consumer, sample и документация | Ожидает | | |
+| Maven Local, consumer, sample и документация | Публикация и sample пройдены | sample, iosApp, featured-overrides | publishToMavenLocal успешен после переноса FileSystem.SYSTEM в actual. Впереди внешний проект и полные проверки |
 
 ## Возобновление сессии
 
@@ -42,3 +42,6 @@
 - :featured-testing-junit4:test и :featured-testing-junit4:publishToMavenLocal пройдены. J01–06 проверены на JVM с вложенным Statement, восстановлением DI и реальным файлом. Activity ещё не проверена.
 
 - R08: :featured-compose:jvmTest :featured-compose:iosSimulatorArm64Test :featured-compose:koverVerify пройдены. Recomposer и SideEffect фиксируют первый кадр при переключении сессии и параметра, initial и null для группы.
+
+- Android API 36 Pixel 9 (Simlock), :sample:android-app:assembleDebug :sample:android-app:assembleRelease :sample:android-app:assembleDebugAndroidTest. CheckoutUiTest, OK (1 test), J01, J02, J05, A01. A07 вручную с force-stop: PID 4195, DEFAULT 30 → OVERRIDE 6, холодный PID 4621 OVERRIDE 6, сброс, холодный PID 5075 DEFAULT 30. Оба старта без команды refresh. Смена аккаунта отдельно на JVM/iOS.
+- :sample:desktop:compileKotlinJvm и :sample:shared:linkDebugFrameworkIosSimulatorArm64 прошли. Прямой запуск Desktop и Xcode отдельно. Скриншот эмулятора просмотрен.
