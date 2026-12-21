@@ -38,3 +38,5 @@
 - R09: :providers:firebase:testDebugUnitTest :providers:firebase:koverVerify пройдены, две проверки с MockK и JSON A/B, удаление listener. Сервер не вызывался. Первый :core:publishToMavenLocal и :featured-gradle-plugin:publishToMavenLocal создали 8 POM включая оба маркера. Финальная публикация после IR обязательна.
 
 - Один FeaturedOverrides на приватный файл передаётся через DI всем сессиям. Поддерживается один процесс. Внутренний API core требует opt-in. :android-api-compat:test и :featured-overrides:updateAndroidApi прошли.
+
+- :featured-testing-junit4:test и :featured-testing-junit4:publishToMavenLocal пройдены. J01–06 проверены на JVM с вложенным Statement, восстановлением DI и реальным файлом. Activity ещё не проверена.

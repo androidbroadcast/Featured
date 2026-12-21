@@ -13,6 +13,7 @@ dependencies {
         api(project(":providers:firebase"))
         api(project(":featured-compose"))
         api(project(":featured-testing"))
+        api(project(":featured-testing-junit4"))
         api(project(":featured-overrides"))
     }
 }
