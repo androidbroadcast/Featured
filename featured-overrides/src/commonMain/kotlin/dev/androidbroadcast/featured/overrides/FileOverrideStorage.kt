@@ -9,7 +9,7 @@ import okio.Path.Companion.toPath
 /** Pass an absolute path in the application's private directory. Single-process writer. */
 public class FileOverrideStorage(path: String) : OverrideStorage {
     private val file = path.toPath().also { require(it.isAbsolute && it.parent != null) }
-    private val fs = FileSystem.SYSTEM
+    private val fs = systemFiles
 
     override suspend fun load(): Map<String,String> = withContext(Dispatchers.IO) {
         if (!fs.exists(file)) return@withContext emptyMap()
@@ -46,3 +46,5 @@ public class FileOverrideStorage(path: String) : OverrideStorage {
         fs.atomicMove(pending,file)
     }
 }
+
+internal expect val systemFiles: FileSystem
