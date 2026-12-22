@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Standalone [JVM and Android benchmarks](benchmarks/README.md) for the published alpha01
+  runtime and a [50-module Android build](benchmarks/builds.md) with cache, IR, DEX and R8 checks. (#377, #378)
+- A [binary regression check](scripts/check-alpha01-regressions.py) that runs the same five
+  tests against the published alpha01 Android libraries and an isolated local build. (#372–374)
+
 ### Fixed
 
 - After a shared provider publishes a fresh active version, every session reports missing keys
