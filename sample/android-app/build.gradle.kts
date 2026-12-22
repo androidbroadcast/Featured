@@ -25,7 +25,7 @@ android {
                 .toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "2.0.0-alpha01"
     }
 
     compileOptions {

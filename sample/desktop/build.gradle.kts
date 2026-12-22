@@ -26,8 +26,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "dev.androidbroadcast.featured"
-            // Matches versionName in :sample:android-app
-            packageVersion = "1.0.0"
+            // Native installers require a numeric version.
+            packageVersion = "2.0.0"
         }
     }
 }

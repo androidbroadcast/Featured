@@ -18,11 +18,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,8 +45,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private class DemoRemote : RemoteConfig {
-    override val active = MutableStateFlow<RemoteValues>(activeValues(emptyMap()))
+private class DemoRemote(private val second: Boolean) : RemoteConfig {
+    private val initial = if (second) mapOf("size" to "70", "checkout_enabled" to "true") else emptyMap()
+    override val active = MutableStateFlow<RemoteValues>(activeValues(initial))
     private val lock = Mutex()
     private var next = true
     private var pending: Boolean? = null
@@ -62,7 +65,7 @@ private class DemoRemote : RemoteConfig {
             next = !enabled
             val response =
                 if (enabled) {
-                    mapOf("checkout_enabled" to "true", "size" to "42", "title" to "Pay now", "promo" to "true")
+                    mapOf("checkout_enabled" to "true", "size" to (if (second) "71" else "42"), "title" to "Pay now", "promo" to "true")
                 } else {
                     mapOf("checkout_enabled" to "false", "compact" to "true")
                 }
@@ -83,24 +86,28 @@ public fun SampleApp(
     onFrame: (Boolean, Int) -> Unit = { _, _ -> },
     changeLimit: (suspend (ConfigValues, Int?) -> Unit)? = null,
 ) {
-    var owned by remember { mutableStateOf<Featured?>(null) }
+    var owned by remember { mutableStateOf<Pair<Featured, Featured>?>(null) }
+    var second by remember { mutableStateOf(false) }
     if (supplied == null) {
         LaunchedEffect(Unit) {
-            val session =
+            suspend fun open(otherAccount: Boolean): Featured =
                 Featured.create {
-                    provider(DemoRemote())
+                    provider(DemoRemote(otherAccount))
                     configure()
                 }
-            owned = session
-            try {
-                awaitCancellation()
-            } finally {
-                session.close()
-                owned = null
+            open(false).use { first ->
+                open(true).use { next ->
+                    owned = first to next
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        owned = null
+                    }
+                }
             }
         }
     }
-    val session = supplied ?: owned ?: return
+    val session = supplied ?: (if (second) owned?.second else owned?.first) ?: return
     MaterialTheme(
         colorScheme =
             lightColorScheme(
@@ -114,7 +121,19 @@ public fun SampleApp(
                 Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CheckoutDemo(session, onFrame, changeLimit)
+                if (supplied == null) {
+                    Row(
+                        Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(if (second) "Account · Sam" else "Account · Alex", style = MaterialTheme.typography.titleSmall)
+                        TextButton({ second = !second }, Modifier.testTag("switch-account")) {
+                            Text(if (second) "Switch to Alex" else "Switch to Sam")
+                        }
+                    }
+                }
+                key(session) { CheckoutDemo(session, onFrame, changeLimit) }
             }
         }
     }
@@ -150,7 +169,7 @@ private fun CheckoutDemo(
         }
     }
     Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("FEATURED   /   2.0 ALPHA", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        Text("FEATURED   /   2.0 ALPHA 01", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         if (!compact) Text("Checkout lab", style = MaterialTheme.typography.headlineLarge)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
