@@ -27,6 +27,22 @@ python3 scripts/check-consumer.py --repo "$repo" --compatibility
 
 Скрипт `check-publications.py` проверяет 27 публикаций, включая платформенные файлы, BOM и маркеры. Для нестандартного пути Maven укажите `--repo`. Скрипт `check-consumer.py` копирует только исходники **потребителей** и wrapper во временные каталоги. Он выводит путь `Consumer and logs`, оставляет там проекты и журналы отдельных запусков. `--offline` подходит при уже скачанных зависимостях. `--compatibility` добавляет проверку Gradle 9.0.0 с Kotlin/JVM 2.3.0 и Android Gradle Plugin 9.0.0 с Gradle 9.1.0. `--ios` запускает тест на доступном симуляторе macOS. При отдельном наборе симуляторов соберите `:shared:linkDebugTestIosSimulatorArm64` и запустите `shared/build/bin/iosSimulatorArm64/debugTest/test.kexe` в своём симуляторе через используемый менеджер устройств.
 
+### Если у вас готовые локальные архивы
+
+В комплекте этой проверки есть два отдельных архива. Первый содержит только артефакты Featured. Второй содержит три проекта с собственными wrapper. Распакуйте их рядом в пустом каталоге. При наличии файла `SHA256SUMS` можно сначала сверить контрольные суммы командой `shasum -a 256 -c SHA256SUMS` из каталога полного комплекта.
+
+```sh
+unzip featured-maven-local-2.0.0-alpha01.zip -d repo
+unzip featured-consumers-2.0.0-alpha01.zip -d projects
+repo="$PWD/repo"
+(cd projects/android-quick-start && ./gradlew -Dmaven.repo.local="$repo" assembleDebug assembleRelease testDebugUnitTest)
+(cd projects/maven-local && ./gradlew -Dmaven.repo.local="$repo" :binary:publishToMavenLocal)
+(cd projects/maven-local && ./gradlew -Dmaven.repo.local="$repo" clean :app:assemble :app:test :client:run :client:test)
+(cd projects/version-fallback && ./gradlew -Dmaven.repo.local="$repo" run)
+```
+
+Для своего приложения укажите этот же абсолютный путь в `-Dmaven.repo.local` и добавьте репозитории по шагу 3. Сторонние зависимости загружаются обычным способом. Заменять содержимое `~/.m2` целиком не нужно. Если в приложении другие локальные зависимости, удобнее использовать публикацию из исходников в его штатный Maven Local.
+
 ## 2. Проверить подключение в одной Activity
 
 Команды рассчитаны на обычную публикацию в Maven Local. При отдельном каталоге добавляйте `-Dmaven.repo.local="$repo"` к каждой команде wrapper. На Windows используйте `gradlew.bat`.
@@ -215,7 +231,9 @@ featured {
 | qaStaging | 80 | 3 | отсутствует |
 | prodStaging | 20 | 3 | отсутствует |
 
-На Android откройте `qa.app.MainActivity`. Она проверяет KMP-значение 1 и принудительное значение из AAR, затем выводит лимит, счётчик и `Pay`. На JVM ожидается `JVM consumer: target=2, fixed=true, calls=1`. Для Android 36 проверены четыре варианта в UI, а unit-тесты покрывают все шесть вариантов.
+Запустите `./gradlew :app:testQaDebugUnitTest --tests qa.app.MinSdkTest` для отдельной проверки API 23 через Robolectric 4.16.1. При первом запуске Robolectric скачивает свой Android runtime. Проверьте этот тест отдельно от запуска на эмуляторе.
+
+На Android откройте `qa.app.MainActivity`. Она проверяет KMP-значение 1 и принудительное значение из AAR, затем выводит лимит, счётчик и `Pay`. На JVM ожидается `JVM consumer: target=2, fixed=true, calls=1`. На API 36 проверены четыре варианта в UI. На API 29 запущен qaDebug, на API 37.2 с размером страницы 16 КБ — prodStaging. Unit-тесты покрывают все шесть вариантов.
 
 ## 8. Диагностика
 

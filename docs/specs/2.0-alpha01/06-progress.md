@@ -1,28 +1,69 @@
 # Журнал реализации · 2.0.0-alpha01
 
-Исходный статус — подготовлены требования. Реализация новой альфы в этой ветке не проверялась. Файлы evidence относятся к отдельному историческому эксперименту.
+Локальная интеграционная сборка проверена 22 декабря 2026 года. Ветка `2.0` от `develop`, базовый коммит `1f3b74f`. Описание проверок и границ результата приведено в [итоговом отчёте](09-acceptance.md). Файлы `evidence/*.csv` в этом каталоге относятся к исследованию до начала реализации.
 
-| Этап | Статус | Коммит или изменённые пути | Проверка и результат |
+| Этап | Статус | Коммиты | Проверка и результат |
 |---|---|---|---|
-| Исходная сборка и перечень расхождений | Пройдено | 1f3b74f → 0f95a39 | :core:jvmTest 180 тестов, :featured-gradle-plugin:test, BUILD SUCCESSFUL 2m53s |
-| DSL, генерация, варианты, уникальность ключей | Первое чтение | featured-gradle-plugin, sample | :sample:shared:jvmTest прошёл, :sample:android-app:verifyFeaturedKeysDebug обнаружил 8 деклараций. Матрица внешнего consumer далее |
-| Runtime, resolver, провайдеры, Firebase | Локально пройдено | core | :core:jvmTest :core:koverVerify пройдены, первая серия 5 тестов прошла на iOS Simulator |
-| Снимки, наблюдение и многопользовательские сценарии | Базовые проверки | RuntimeTest | R01–R04, R07, повтор захвата при смене слоя, закрытие подписки. R05 с диском далее |
-| Отдельные подмены и хранилище | Библиотека проверена | featured-overrides | :featured-overrides:jvmTest :featured-overrides:iosSimulatorArm64Test :featured-overrides:koverVerify, R05, A06, A08, A10. A07 процесс отдельно |
-| Compose, testing, JUnit 4 | Библиотеки проверены | featured-testing | :featured-testing:jvmTest :featured-testing:iosSimulatorArm64Test :featured-testing:koverVerify пройдены, U01–04 и A01–05, A09 на уровне runtime |
-| IR и проверка вариантов с плагином и без | JVM KMP проверен | featured-compiler-plugin, scripts/verify-ir.sh | :sample:shared:jvmTest с -PskipFeaturedIr и без него. javap показывает Function0.invoke в обоих, iconst_0 вместо isRestrictedEnabled только с IR. Динамический getter остаётся. Другие версии далее |
-| Maven Local, consumer, sample и документация | Публикация и sample пройдены | sample, iosApp, featured-overrides | publishToMavenLocal успешен после переноса FileSystem.SYSTEM в actual. Впереди внешний проект и полные проверки |
+| Исходная сборка и перечень расхождений | Пройдено | 0f95a39, b04d700, 0587b49 | До замены API прошли 180 тестов ядра и тесты отдельной сборки плагина. Прежняя реализация сохранена в legacy-core |
+| DSL, генерация, варианты, уникальность ключей | Пройдено | 9ec375d, 21f18d6, 7d7f087, ec1c474 | Шесть вариантов Android, AAR, KMP, JVM, диагностика до упаковки, кеши, навигация IDE |
+| Runtime, resolver, провайдеры, Firebase | Пройдено локально | 0307ece, 6a31aab, 7241207, 44d4aa1, 48cc197 | Общий набор JVM и iOS, матрица клиента и два шаблона через Android SDK. Живой сервер не запускался |
+| Снимки, наблюдение и несколько пользователей | Пройдено | 0307ece, 7241207, 4f8d7a6 | Барьеры публикации, закрытие, старые снимки, два аккаунта. Проверено в runtime и на экране |
+| Отдельные подмены и хранилище | Пройдено | 0869797, 0290142, 7f9fa6b | Запись и повторное открытие на JVM, Android и iOS. Ошибка записи и сброса. Два перезапуска Android |
+| Compose, testing, JUnit 4 | Пройдено | 02b2c5c, 4be10a9, d1fe3c1, 472e971, 76aad22, a7f38af | Первый кадр, смена сессии, UI Android 29, 36, 37.2 и Desktop, тесты Combine |
+| IR включён, выключен и несовместимая версия | Пройдено | d9163d6, 64f2958, 81c952d | javap для sample и AAR, побочный эффект получателя, Kotlin 2.4.21, 2.4.20 и 2.3.0 |
+| Maven Local, consumer, sample и документация | Пройдено | 91ca85a, da4af63, 8d5239d, 8f0e620, 30b5ae5, f90b376, 4b2a7f6 | 27 координат, оба marker POM, отдельные проекты, повторная компиляция и запуск из ZIP, Robolectric API 23 |
 
 ## Возобновление сессии
 
-Прочитать git status, последние коммиты и этот журнал. Проверить, какие изменения уже есть в коде. Продолжить первый незавершённый доступный этап. Перед паузой указать следующую конкретную задачу, незакоммиченные правки и внешние ограничения. Не записывать токены и секреты.
+Этапы задания завершены. Для повторной локальной проверки сверить `git status` и `git log develop..HEAD`. Команды для стандартного и отдельного Maven Local есть в [07-integration.md](07-integration.md). Доступ к production-проекту пользователя и публикация релиза в эту работу не входят.
 
 ## Журнал проверок
 
-Добавлять строки для ID из 04-acceptance.md и 03-testing.md. Статусы — пройдено, не пройдено, не запускалось, блокер среды.
+По каждому ID ниже указан тест и наблюдаемый результат. [Отчёт](09-acceptance.md) содержит версии, команды и условия воспроизведения. Названия отдельных проверок сборки соответствуют логам `scripts/check-consumer.py`.
 
-| ID | Команда или ручная проверка | Среда | Статус | Доказательство и следующий шаг |
+| ID | Команда или ручная проверка | Среда | Статус | Результат |
 |---|---|---|---|---|
+| G01 | quick-start, matrix | Android | Пройдено | Два вида DSL и пять типов |
+| G02 | ContractTest, запуск Activity | Android | Пройдено | Шесть вариантов, staging берёт release библиотеки |
+| G03 | client:run, SharedTest, Activity, compileKotlinIosArm64 | KMP | Пройдено | Android 1, JVM 2, iosArm64 3 в скомпилированном коде, симулятор 4 |
+| G04 | app-, library-, binary-, identical- и jvm-duplicate | Android, JVM | Пройдено | Конфликт до упаковки с именами обоих владельцев |
+| G05 | remove-last, restore, восстановление после конфликтов | Android | Пройдено | У одного производителя одна запись. Нет устаревших ключей |
+| G06 | warm, body, cache | Gradle 9.4.1 | Пройдено | Configuration Cache повторно использован, UP-TO-DATE и FROM-CACHE |
+| G07 | DeclarationTest, шесть отрицательных сборок DSL | Gradle | Пройдено | Ошибочные правила отклонены |
+| G08 | verify-ir.sh, javap, disabled, unsupported | Kotlin 2.4.21, 2.4.20, 2.3.0 | Пройдено | Константа только для forceFor. Получатель вычисляется один раз |
+| G09 | production-negative, classpath, DEX | Android | Пройдено | Overrides только в qaDebug. Testing отсутствует во всех APK |
+| G10 | find-declaration, find-usages | Android Studio 2026.2.2 Patch 1 | Пройдено | Доступно после сборки. Всплывающий список подсказок отдельно не проверялся |
+| R01 | resolverMatrix, ResolverMatrixTest, decodeBoundsAndProvenance | JVM, Android unit, iOS | Пройдено | Все политики совпали с таблицей |
+| R02 | parallelRefreshWithoutQueue, CheckoutUiTest | JVM, iOS, Android | Пройдено | Нет неявных команд, три параллельных обращения |
+| R03 | lifecycleAndFailures, SessionTest, FirebaseConfigValueProviderTest | JVM, iOS, Android unit | Пройдено | Активация, восстановление, отмена и неподдержанные команды |
+| R04 | layerChangesDuringCaptureAreRetried, activationDuringFirstReadIsObservedAndCloseDetaches | JVM, iOS | Пройдено | Повторный захват и 41 → 42 без потери |
+| R05 | accountsShareWritesButRecoverTheirOwnActiveData | JVM, iOS | Пройдено | Подмена общая, после сброса 71 и 70 |
+| R06 | failedPersistenceAndConcurrentChanges, файловые тесты, A07 | JVM, iOS, Android | Пройдено | Ошибка не меняет состояние, запись сохраняется до перезапуска и после |
+| R07 | coherentPublicationAndClose | JVM, iOS | Пройдено | 40 и DEFAULT у старого снимка |
+| R08 | CollectAsStateTest, CheckoutDesktopTest, CheckoutUiTest | JVM, iOS, Android | Пройдено | Первые кадры с null и initial, смена сессии |
+| R09 | FirebaseConfigValueProviderTest, OfflineFirebaseSdkTest | Android unit и эмуляторы | Пройдено локально | A/B и настоящий SDK без сети. Сервис не запускался |
+| R10 | check-publications.py и просмотр исходников | AAR, JAR, KMP | Пройдено | Нет runtime-рефлексии для флагов |
+| R11 | 20 сценариев ниже | Несколько платформ | Пройдено | U01–04, A01–10, J01–06 |
+| U01 | u01ToU04, wrong-type | JVM, iOS | Пройдено | Пять типов, неверная установка не компилируется |
+| U02 | u01ToU04, ContractTest | JVM, iOS, Android unit | Пройдено | 40 и false для RemoteRequired без кандидата |
+| U03 | ClientTest с IR и без | JVM | Пройдено | Подмена фиксации отклонена, чтение стабильно |
+| U04 | u01ToU04 | JVM, iOS | Пройдено | Два независимых значения |
+| A01 | CheckoutUiTest | Android | Пройдено | Первое чтение и пересоздание без запроса |
+| A02 | a01ToA05AndA09 | JVM, iOS | Пройдено | Подготовлено 42, следующий refresh дал 70 |
+| A03 | a01ToA05AndA09 | JVM, iOS | Пройдено | Одна пара true и 42 |
+| A04 | a01ToA05AndA09 | JVM, iOS | Пройдено | 40 → 0 → 40 |
+| A05 | a01ToA05AndA09 | JVM, iOS | Пройдено | 42 сохранено до восстановления с 70 |
+| A06 | OverridesTest и сброс в sample | JVM, iOS, Android | Пройдено | 6 до сброса, затем 71 |
+| A07 | Смена аккаунта, два force-stop | Pixel 9 API 36 | Пройдено | После записи 6, после сброса 30 с первого чтения |
+| A08 | accountsShareWritesButRecoverTheirOwnActiveData | JVM, iOS | Пройдено | Второй ключ не затронут |
+| A09 | a01ToA05AndA09 | JVM, iOS | Пройдено | Повторы и нерелевантные изменения подавлены |
+| A10 | failedPersistenceAndConcurrentChanges | JVM, iOS | Пройдено | Ошибки записи и сброса сохранили 7 |
+| J01 | j01J02J05, CheckoutUiTest | JVM, Android | Пройдено | Сессия установлена до Activity |
+| J02 | j01J02J05, CheckoutUiTest | JVM, Android | Пройдено | Экран обновился при установке и сбросе |
+| J03 | j03J04CleanupAndIsolation | JVM | Пройдено | Исключение, закрытие подписки, следующий тест |
+| J04 | j03J04CleanupAndIsolation | JVM | Пройдено | Запуск остановлен до вложенного правила |
+| J05 | j01J02J05, CheckoutUiTest | JVM, Android | Пройдено | Один Refresh с экрана дал 42 |
+| J06 | j06NoDiskContamination | JVM | Пройдено | Диск сохранил 7 при тестовой подмене 9 |
 
 ## Решения по ходу работы
 
@@ -96,4 +137,6 @@
 
 - Добавлен MinSdkTest в qaDebug автономного клиента. Robolectric 4.16.1 на Android 6.0.1 API 23 проверил readers, перезагрузку файла после записи и сброса и отложенное чтение снимка. Нативного запуска на API 23 не было. Повторная чистая сборка клиента теперь с --rerun-tasks. В featured-independent-tkv0ldug проверена распакованная альфа, 14 Android unit, один JVM, два Quick Start, 471 задача при повторе, полный скрипт PASS.
 
-- Все 11 Android API-файлов генерируются с пустой строкой в конце и проверяются побайтно. Для **/api/android/*.api закреплены LF и допустимая строка формата Kotlin ABI в .gitattributes. checkAndroidApi :android-api-compat:test spotlessCheck и git diff --check develop прошли, сами эталоны не правились.
+- Все 11 Android API-файлов генерируются с пустой строкой в конце и проверяются побайтно. Для `**/api/android/*.api` закреплены LF и допустимая строка формата Kotlin ABI в .gitattributes. checkAndroidApi :android-api-compat:test spotlessCheck и git diff --check develop прошли, сами эталоны не правились.
+
+- Стандартный scripts/check-consumer.py --compatibility --offline повторно прошёл в featured-independent-bh94ck58. Распакованы две поставки в пустой каталог. С --no-build-cache и собственными wrapper успешно прошли Quick Start, публикация AAR потребителя, clean :app:assemble :app:test :client:run :client:test и JVM fallback. Проверены все 41 ID и ссылки в новой документации. Сводка и ограничения в 09-acceptance.md.
