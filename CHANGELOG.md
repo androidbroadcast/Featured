@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- An opt-in [Android Remote Config check](docs/specs/2.0-alpha02/firebase-live.md) for
+  explicit activation, shared listeners, snapshots and offline restart. A separate
+  rehearsal runs without a Firebase project. (#375)
 - Standalone [JVM and Android benchmarks](benchmarks/README.md) for the published alpha01
   runtime and a [50-module Android build](benchmarks/builds.md) with cache, IR, DEX and R8 checks. (#377, #378)
 - A [binary regression check](scripts/check-alpha01-regressions.py) that runs the same five

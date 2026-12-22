@@ -32,4 +32,15 @@ The development branch coalesces pending notifications separately for each colle
 
 Run [OfflineFirebaseSdkTest](src/androidTest/kotlin/dev/androidbroadcast/featured/firebase/OfflineFirebaseSdkTest.kt) with an Android instrumentation runner on API 23 or later. This standalone test APK has no INTERNET permission. It feeds the SDK's **test-only fetched cache** with the supplied [fixtures](../../docs/specs/2.0-alpha01/fixtures). Only the test depends on SDK cache internals. The production adapter uses public SDK calls. The SDK test covers activation, cached/default origin, snapshots, external reload and cancellation racing activation. The unit tests control task completion with `TaskCompletionSource` to force cancellation before the SDK finishes. They also cover cancellation while queued, fetch, initialization, slow listeners and listener removal.
 
-For an optional live check use an already configured test installation with approved data. Observe `initializationError`, read before refresh, collect `updates`, fetch, compare with the old snapshot, activate and inspect the new source. Compare only with the values already present in that environment. Keep credentials and project configuration outside this repository. No server template upload is part of the test. The acceptance report records the live check separately.
+## Opt-in verification with a test project
+
+Follow the [Android Remote Config runbook](../../docs/specs/2.0-alpha02/firebase-live.md) for the four test parameters, manual publishes and expected checkpoints. The [standalone probe](../../integration/firebase-live) runs only on an explicitly selected device. Its online build reads the designated test project. A second build without INTERNET checks the same SDK cache after a process restart. The script never publishes a template.
+
+```sh
+python3 scripts/check-firebase-live.py --build-only
+python3 scripts/check-firebase-live.py --rehearse --device "$SERIAL"
+# Only after preparing the test project and manually publishing A
+python3 scripts/check-firebase-live.py --live --device "$SERIAL" --project "$PROJECT_ID" --config "$CLIENT_FILE"
+```
+
+Keep the Android client file outside the repository. The live test prompts for B and C in sequence. Only `LIVE PASS` verifies the server exchange. Rehearsal exercises local SDK activation and restart with staged values and synthetic pending events.
