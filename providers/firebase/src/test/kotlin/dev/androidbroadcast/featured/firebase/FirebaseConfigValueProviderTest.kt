@@ -12,6 +12,7 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigInfo
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import dev.androidbroadcast.featured.Featured
+import dev.androidbroadcast.featured.PendingUpdate
 import dev.androidbroadcast.featured.Policy
 import dev.androidbroadcast.featured.UpdateResult
 import dev.androidbroadcast.featured.generatedParam
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -199,6 +201,82 @@ internal class FirebaseConfigValueProviderTest {
             assertFailsWith<IllegalStateException> { adapter.activate() }
             assertEquals("71", adapter.active.value["size"])
             assertEquals("", adapter.active.value["title"])
+        }
+
+    @Test
+    fun slowCollectorRetainsDisjointPendingKeysAndDetaches() =
+        runTest {
+            val listener = slot<ConfigUpdateListener>()
+            val registration = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            every { sdk.addOnConfigUpdateListener(capture(listener)) } returns registration
+            val paused = CompletableDeferred<Unit>()
+            val resume = CompletableDeferred<Unit>()
+            val received = mutableListOf<PendingUpdate>()
+            val job =
+                launch {
+                    adapter.updates.collect {
+                        received += it
+                        paused.complete(Unit)
+                        resume.await()
+                    }
+                }
+            testScheduler.runCurrent()
+            val change = mockk<ConfigUpdate>()
+            var key = "start"
+            every { change.updatedKeys } answers { setOf(key) }
+            listener.captured.onUpdate(change)
+            paused.await()
+            val keys = (1..200).map { "key$it" }
+            for (next in keys) {
+                key = next
+                listener.captured.onUpdate(change)
+            }
+            resume.complete(Unit)
+            testScheduler.runCurrent()
+            job.cancelAndJoin()
+            assertEquals(setOf("start"), received.first().keys)
+            assertEquals(keys.toSet(), received.drop(1).flatMap { it.keys.orEmpty() }.toSet())
+            verify(exactly = 1) { registration.remove() }
+            verify(exactly = 0) { sdk.activate() }
+            verify(exactly = 0) { sdk.fetch() }
+        }
+
+    @Test
+    fun overflowInvalidatesOnceAndClosingOneSessionKeepsTheOtherListener() =
+        runTest {
+            val listeners = mutableListOf<ConfigUpdateListener>()
+            val left = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            val right = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            every { sdk.addOnConfigUpdateListener(capture(listeners)) } returnsMany listOf(left, right)
+            every { sdk.ensureInitialized() } returns Tasks.forResult(mockk<FirebaseRemoteConfigInfo>())
+            every { sdk.all } returns emptyMap()
+            val a = Featured.create { provider(adapter) }
+            val b = Featured.create { provider(adapter) }
+            val received = mutableListOf<PendingUpdate>()
+            val first = launch { a.updates.collect { error("Unrelated listener received an event") } }
+            testScheduler.runCurrent()
+            val second = launch { b.updates.collect { received += it } }
+            testScheduler.runCurrent()
+            a.close()
+            first.join()
+            verify(exactly = 1) { left.remove() }
+            verify(exactly = 0) { right.remove() }
+            val change = mockk<ConfigUpdate>()
+            every { change.updatedKeys } returns (1..256).map { "k$it" }.toSet()
+            listeners.last().onUpdate(change)
+            every { change.updatedKeys } returns setOf("extra")
+            listeners.last().onUpdate(change)
+            listeners.last().onUpdate(change)
+            testScheduler.runCurrent()
+            assertEquals(listOf(PendingUpdate(null)), received)
+            listeners.last().onUpdate(change)
+            testScheduler.runCurrent()
+            assertEquals(PendingUpdate(setOf("extra")), received.last())
+            b.close()
+            second.join()
+            verify(exactly = 1) { right.remove() }
+            verify(exactly = 0) { sdk.fetch() }
+            verify(exactly = 0) { sdk.activate() }
         }
 
     @Test

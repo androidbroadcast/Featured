@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   consistently. The opening error and previously captured snapshots keep their original diagnostics. (#373)
 - Firebase keeps activation and map publication ordered when the caller cancels. Later reloads
   and activations wait for the SDK task while fetches remain independent. (#372)
+- Firebase merges pending keys for slow listeners and signals a full invalidation when a
+  batch exceeds 256 distinct keys. Activation remains explicit. (#374)
 
 ### Earlier development work before the alpha redesign
 

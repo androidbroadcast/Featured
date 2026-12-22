@@ -13,6 +13,7 @@ public sealed interface UpdateResult {
     ) : UpdateResult
 }
 
+/** Pending remote keys. A null set invalidates the entire source. Activation remains explicit. */
 public data class PendingUpdate(
     public val keys: Set<String>? = null,
 )

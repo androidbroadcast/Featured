@@ -12,12 +12,12 @@ import dev.androidbroadcast.featured.activeValues
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
-import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,20 +33,15 @@ public class FirebaseConfigValueProvider(
     override val active: StateFlow<RemoteValues> get() = data
 
     override val updates: Flow<PendingUpdate> =
-        callbackFlow {
-            val registration =
-                remoteConfig.addOnConfigUpdateListener(
-                    object : ConfigUpdateListener {
-                        override fun onUpdate(update: ConfigUpdate) {
-                            trySend(PendingUpdate(update.updatedKeys.toSet()))
-                        }
-
-                        override fun onError(error: FirebaseRemoteConfigException) {
-                            close(error)
-                        }
-                    },
-                )
-            awaitClose { registration.remove() }
+        flow {
+            val listener = PendingChanges()
+            val registration = remoteConfig.addOnConfigUpdateListener(listener)
+            try {
+                for (signal in listener.ready) emit(listener.drain())
+            } finally {
+                listener.ready.cancel()
+                registration.remove()
+            }
         }
 
     override suspend fun initialize() {
@@ -98,5 +93,38 @@ public class FirebaseConfigValueProvider(
     override suspend fun refresh(): UpdateResult {
         fetch()
         return activate()
+    }
+}
+
+private const val MAX_PENDING_KEYS = 256
+
+/** One accumulator per collector. Only the wake-up signal is conflated. */
+private class PendingChanges : ConfigUpdateListener {
+    val ready = Channel<Unit>(Channel.CONFLATED)
+    private var pending: MutableSet<String>? = null
+
+    @Synchronized
+    override fun onUpdate(update: ConfigUpdate) {
+        val keys = pending ?: mutableSetOf()
+        for (key in update.updatedKeys) {
+            // One extra entry marks a full invalidation until the collector drains it.
+            if (keys.size > MAX_PENDING_KEYS) break
+            keys.add(key)
+        }
+        if (pending == null) {
+            pending = keys
+            ready.trySend(Unit)
+        }
+    }
+
+    @Synchronized
+    fun drain(): PendingUpdate {
+        val keys = checkNotNull(pending)
+        pending = null
+        return PendingUpdate(keys.takeIf { it.size <= MAX_PENDING_KEYS })
+    }
+
+    override fun onError(error: FirebaseRemoteConfigException) {
+        ready.close(error)
     }
 }
