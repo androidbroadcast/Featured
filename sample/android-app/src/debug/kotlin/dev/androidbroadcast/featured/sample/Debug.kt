@@ -12,11 +12,14 @@ import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
 import java.util.concurrent.atomic.AtomicReference
 
 object DebugGraph {
-    val firstFrame = AtomicReference<Pair<Boolean,Int>?>()
+    val firstFrame = AtomicReference<Pair<Boolean, Int>?>()
     val session = AtomicReference<Featured?>()
     private var installation: FeaturedOverrides? = null
+
     @Synchronized fun storage(path: String): FeaturedOverrides =
-        installation ?: FeaturedOverrides(FileOverrideStorage(path)).also { installation = it }
+        installation ?: FeaturedOverrides(
+            FileOverrideStorage(path),
+        ).also { installation = it }
 }
 
 internal fun MainActivity.renderSample() {
@@ -27,8 +30,11 @@ internal fun MainActivity.renderSample() {
             SampleApp(supplied, onFrame = { enabled, limit -> DebugGraph.firstFrame.compareAndSet(null, enabled to limit) })
         } else {
             SampleApp(configure = { overrides(storage) }) { values, limit ->
-                if (limit == null) values.resetOverride(CheckoutFlags.maxItems)
-                else values.override(CheckoutFlags.maxItems,limit)
+                if (limit == null) {
+                    values.resetOverride(CheckoutFlags.maxItems)
+                } else {
+                    values.override(CheckoutFlags.maxItems, limit)
+                }
             }
         }
     }

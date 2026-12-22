@@ -25,15 +25,20 @@ internal class RuntimeTest {
         var calls = 0
         var startup: Exception? = null
         var action: suspend () -> UpdateResult = { UpdateResult.Success }
+
         override suspend fun initialize() {
             initialized++
             startup?.let { throw it }
         }
+
         override suspend fun refresh(): UpdateResult {
             calls++
             return action()
         }
-        fun publish(vararg entries: Pair<String, String>) { active.value = activeValues(mapOf(*entries)) }
+
+        fun publish(vararg entries: Pair<String, String>) {
+            active.value = activeValues(mapOf(*entries))
+        }
     }
 
     private val limit = generatedParam("limit", 20, 40, "size")
@@ -41,182 +46,219 @@ internal class RuntimeTest {
     private val group = object : ConfigGroup<Pair<Boolean, Int>>({ it[flag] to it[limit] }, { listOf(flag, limit) }) {}
 
     @Test
-    fun resolverMatrix() = runTest {
-        val remote = Remote()
-        val values = Featured.create { provider(remote) }.configValues
-        val rows = listOf("00000","00000","10101","11001","01001","11111")
-        for ((i, row) in rows.withIndex()) {
-            val base = i >= 3
-            val candidate = listOf(null,"false","true")[i % 3]
-            remote.active.value = activeValues(candidate?.let { mapOf("on" to it) }.orEmpty())
-            Policy.entries.forEachIndexed { column, policy ->
-                val param = generatedParam("test", base, remote = "on", policy = policy)
-                val result = row[column] == '1'
-                assertEquals(result, values[param], "$i $policy")
-                assertEquals(result, values.inspect(param).value)
-                assertEquals(result, values.snapshot()[param])
-            }
-        }
-        assertEquals(1,remote.initialized)
-        assertEquals(0,remote.calls)
-    }
-
-    @Test
-    fun decodeBoundsAndProvenance() = runTest {
-        val remote = Remote()
-        val values = Featured.create { provider(remote) }.configValues
-        assertEquals(20, limit.defaultValue)
-        assertEquals(40,values.defaultValue(limit))
-        assertEquals(CandidateStatus.MISSING,values.inspect(limit).candidate)
-        for (invalid in listOf("2147483648","-2147483649","", "1.1")) {
-            remote.publish("size" to invalid)
-            assertEquals(ConfigValue(40,Source.DEFAULT,CandidateStatus.INVALID),values.inspect(limit))
-        }
-        val long = generatedParam("long", 5L, remote = "size")
-        val double = generatedParam("double", 2.0, remote = "size")
-        val text = generatedParam("text","base",remote="title")
-        remote.publish("size" to "9223372036854775808")
-        assertEquals(5L, values[long])
-        for (invalid in listOf("NaN","-Infinity","1e999","bad")) {
-            remote.publish("size" to invalid)
-            assertEquals(2.0,values[double])
-        }
-        remote.publish("size" to "0","title" to "","on" to "no")
-        assertEquals(0,values[limit])
-        assertEquals(0L,values[long])
-        assertEquals(0.0,values[double])
-        assertEquals("",values[text])
-        assertEquals(CandidateStatus.INVALID,values.inspect(flag).candidate)
-        assertEquals(Source.REMOTE,values.inspect(limit).source)
-        var reads = 0
-        remote.active.value = StableValues { reads++; error("read") }
-        val forced = generatedParam("pin",true,remote="on",fixed=false)
-        assertEquals(ConfigValue(false,Source.FORCED),values.inspect(forced))
-        assertFailsWith<IllegalArgumentException>{ forced.requireMutable() }
-        assertEquals(1, values[generatedParam("silent",1)])
-        assertEquals(2, values[generatedParam("silent",2,remote="x",policy=Policy.DefaultOnly)])
-        assertEquals(0,reads)
-        assertEquals(CandidateStatus.ERROR,values.inspect(limit).candidate)
-        remote.active.value = RemoteValues { throw CancellationException() }
-        assertFailsWith<CancellationException>{ values[limit] }
-        assertFailsWith<UnsupportedOperationException>{ values.snapshot() }
-    }
-
-    @Test
-    fun lifecycleAndFailures() = runTest {
-        val local = Featured.create()
-        assertEquals(40,local.configValues.snapshot()[limit])
-        assertEquals(CandidateStatus.DISCONNECTED,local.configValues.inspect(limit).candidate)
-        assertFailsWith<UnsupportedOperationException>{ local.refresh() }
-        assertFailsWith<UnsupportedOperationException>{ local.fetch() }
-        assertFailsWith<UnsupportedOperationException>{ local.activate() }
-        assertFailsWith<UnsupportedOperationException>{ local.updates }
-        val remote = Remote()
-        assertFailsWith<IllegalStateException>{ Featured.create { provider(remote); provider(remote) } }
-        remote.startup = CancellationException()
-        assertFailsWith<CancellationException>{ Featured.create { provider(remote) } }
-        val failure = IllegalStateException("offline")
-        remote.startup = failure
-        val app = Featured.create { provider(remote) }
-        assertSame(failure,app.initializationError)
-        assertEquals(CandidateStatus.ERROR,app.configValues.inspect(limit).candidate)
-        assertFailsWith<UnsupportedOperationException>{ app.fetch() }
-        assertFailsWith<UnsupportedOperationException>{ app.activate() }
-        remote.updates.emit(PendingUpdate(setOf("size")))
-        assertEquals(setOf("size"),app.updates.first().keys)
-        assertEquals(40,app.configValues[limit])
-        remote.action = { throw CancellationException() }
-        assertFailsWith<CancellationException>{ app.refresh() }
-        remote.action = { remote.publish("size" to "42"); UpdateResult.Success }
-        assertEquals(UpdateResult.Success,app.refresh())
-        remote.action = { throw failure }
-        assertEquals(UpdateResult.Failure(failure),app.refresh())
-        assertEquals(42,app.configValues[limit])
-        app.close()
-        assertFailsWith<IllegalStateException>{ app.refresh() }
-    }
-
-    @Test
-    fun parallelRefreshWithoutQueue() = runTest {
-        val remote = Remote()
-        val gate = CompletableDeferred<Unit>()
-        remote.action = { if (remote.calls == 3) gate.complete(Unit); gate.await(); UpdateResult.NoChanges }
-        val app = Featured.create { provider(remote) }
-        assertNull(app.initializationError)
-        assertEquals(List(3){UpdateResult.NoChanges},List(3){async { app.refresh() }}.awaitAll())
-        assertEquals(3,remote.calls)
-    }
-
-    @Test
-    fun coherentPublicationAndClose() = runTest {
-        val remote = Remote()
-        val app = Featured.create { provider(remote) }
-        val values = app.configValues
-        val peer = Featured.create { provider(remote) }
-        val old = values.snapshot()
-        assertEquals(false to 40,values.snapshot(group))
-        values.snapshots(group).test {
-            assertEquals(false to 40,awaitItem())
-            remote.publish("on" to "true","size" to "42")
-            assertEquals(true to 42,awaitItem())
-            remote.publish("on" to "true","size" to "42","other" to "x")
-            testScheduler.runCurrent()
-            expectNoEvents()
-            app.close()
-            awaitComplete()
-        }
-        assertEquals(Source.DEFAULT,old.inspect(limit).source)
-        assertEquals(40,old[limit])
-        peer.configValues.observe(limit).test {
-            assertEquals(42,awaitItem())
-            remote.publish("size" to "40")
-            assertEquals(40,awaitItem())
-            remote.publish()
-            testScheduler.runCurrent()
-            expectNoEvents()
-            assertEquals(Source.DEFAULT,peer.configValues.inspect(limit).source)
-            peer.close()
-            awaitComplete()
-        }
-        assertEquals(0,remote.calls)
-    }
-
-    @Test
-    fun layerChangesDuringCaptureAreRetried() = runTest {
-        val stateFlow = MutableStateFlow(Layer(mapOf("limit" to "6")))
-        var preparations = 0
-        val layer = object : LayerBinding {
-            override val state = stateFlow
-            override suspend fun prepare() { preparations++ }
-        }
-        val remote = Remote()
-        var reads = 0
-        val provider = object : RemoteConfig {
-            override val active: MutableStateFlow<RemoteValues>
-                get() {
-                    if (++reads == 1) {
-                        stateFlow.value = Layer(emptyMap())
-                        remote.publish("size" to "71")
-                    }
-                    return remote.active
+    fun resolverMatrix() =
+        runTest {
+            val remote = Remote()
+            val values = Featured.create { provider(remote) }.configValues
+            val rows = listOf("00000", "00000", "10101", "11001", "01001", "11111")
+            for ((i, row) in rows.withIndex()) {
+                val base = i >= 3
+                val candidate = listOf(null, "false", "true")[i % 3]
+                remote.active.value = activeValues(candidate?.let { mapOf("on" to it) }.orEmpty())
+                Policy.entries.forEachIndexed { column, policy ->
+                    val param = generatedParam("test", base, remote = "on", policy = policy)
+                    val result = row[column] == '1'
+                    assertEquals(result, values[param], "$i $policy")
+                    assertEquals(result, values.inspect(param).value)
+                    assertEquals(result, values.snapshot()[param])
                 }
-            override suspend fun refresh(): UpdateResult = UpdateResult.NoChanges
+            }
+            assertEquals(1, remote.initialized)
+            assertEquals(0, remote.calls)
         }
-        val app = Featured.create { bind(layer); provider(provider) }
-        val frozen = app.configValues.snapshot()
-        assertEquals(2, reads)
-        assertEquals(71, frozen[limit])
-        assertEquals(1, preparations)
-        assertSame(layer, app.configValues.binding)
-        stateFlow.value = Layer(mapOf("limit" to "6"))
-        assertEquals(ConfigValue(6, Source.OVERRIDE), app.configValues.inspect(limit))
-        assertEquals(6,ConfigValues.isolated(layer)[limit])
-        assertEquals(71, frozen[limit])
-        limit.requireMutable()
-        assertFailsWith<IllegalStateException>{ Featured.create { bind(layer); bind(layer) } }
-        assertFailsWith<UnsupportedOperationException>{ app.updates }
-        assertEquals(UpdateResult.NoChanges, app.refresh())
-        app.close()
-        app.configValues.observe(limit).test { awaitComplete() }
-    }
+
+    @Test
+    fun decodeBoundsAndProvenance() =
+        runTest {
+            val remote = Remote()
+            val values = Featured.create { provider(remote) }.configValues
+            assertEquals(20, limit.defaultValue)
+            assertEquals(40, values.defaultValue(limit))
+            assertEquals(CandidateStatus.MISSING, values.inspect(limit).candidate)
+            for (invalid in listOf("2147483648", "-2147483649", "", "1.1")) {
+                remote.publish("size" to invalid)
+                assertEquals(ConfigValue(40, Source.DEFAULT, CandidateStatus.INVALID), values.inspect(limit))
+            }
+            val long = generatedParam("long", 5L, remote = "size")
+            val double = generatedParam("double", 2.0, remote = "size")
+            val text = generatedParam("text", "base", remote = "title")
+            remote.publish("size" to "9223372036854775808")
+            assertEquals(5L, values[long])
+            for (invalid in listOf("NaN", "-Infinity", "1e999", "bad")) {
+                remote.publish("size" to invalid)
+                assertEquals(2.0, values[double])
+            }
+            remote.publish("size" to "0", "title" to "", "on" to "no")
+            assertEquals(0, values[limit])
+            assertEquals(0L, values[long])
+            assertEquals(0.0, values[double])
+            assertEquals("", values[text])
+            assertEquals(CandidateStatus.INVALID, values.inspect(flag).candidate)
+            assertEquals(Source.REMOTE, values.inspect(limit).source)
+            var reads = 0
+            remote.active.value =
+                StableValues {
+                    reads++
+                    error("read")
+                }
+            val forced = generatedParam("pin", true, remote = "on", fixed = false)
+            assertEquals(ConfigValue(false, Source.FORCED), values.inspect(forced))
+            assertFailsWith<IllegalArgumentException> { forced.requireMutable() }
+            assertEquals(1, values[generatedParam("silent", 1)])
+            assertEquals(2, values[generatedParam("silent", 2, remote = "x", policy = Policy.DefaultOnly)])
+            assertEquals(0, reads)
+            assertEquals(CandidateStatus.ERROR, values.inspect(limit).candidate)
+            remote.active.value = RemoteValues { throw CancellationException() }
+            assertFailsWith<CancellationException> { values[limit] }
+            assertFailsWith<UnsupportedOperationException> { values.snapshot() }
+        }
+
+    @Test
+    fun lifecycleAndFailures() =
+        runTest {
+            val local = Featured.create()
+            assertEquals(40, local.configValues.snapshot()[limit])
+            assertEquals(CandidateStatus.DISCONNECTED, local.configValues.inspect(limit).candidate)
+            assertFailsWith<UnsupportedOperationException> { local.refresh() }
+            assertFailsWith<UnsupportedOperationException> { local.fetch() }
+            assertFailsWith<UnsupportedOperationException> { local.activate() }
+            assertFailsWith<UnsupportedOperationException> { local.updates }
+            val remote = Remote()
+            assertFailsWith<IllegalStateException> {
+                Featured.create {
+                    provider(remote)
+                    provider(remote)
+                }
+            }
+            remote.startup = CancellationException()
+            assertFailsWith<CancellationException> { Featured.create { provider(remote) } }
+            val failure = IllegalStateException("offline")
+            remote.startup = failure
+            val app = Featured.create { provider(remote) }
+            assertSame(failure, app.initializationError)
+            assertEquals(CandidateStatus.ERROR, app.configValues.inspect(limit).candidate)
+            assertFailsWith<UnsupportedOperationException> { app.fetch() }
+            assertFailsWith<UnsupportedOperationException> { app.activate() }
+            remote.updates.emit(PendingUpdate(setOf("size")))
+            assertEquals(setOf("size"), app.updates.first().keys)
+            assertEquals(40, app.configValues[limit])
+            remote.action = { throw CancellationException() }
+            assertFailsWith<CancellationException> { app.refresh() }
+            remote.action = {
+                remote.publish("size" to "42")
+                UpdateResult.Success
+            }
+            assertEquals(UpdateResult.Success, app.refresh())
+            remote.action = { throw failure }
+            assertEquals(UpdateResult.Failure(failure), app.refresh())
+            assertEquals(42, app.configValues[limit])
+            app.close()
+            assertFailsWith<IllegalStateException> { app.refresh() }
+        }
+
+    @Test
+    fun parallelRefreshWithoutQueue() =
+        runTest {
+            val remote = Remote()
+            val gate = CompletableDeferred<Unit>()
+            remote.action = {
+                if (remote.calls == 3) gate.complete(Unit)
+                gate.await()
+                UpdateResult.NoChanges
+            }
+            val app = Featured.create { provider(remote) }
+            assertNull(app.initializationError)
+            assertEquals(List(3) { UpdateResult.NoChanges }, List(3) { async { app.refresh() } }.awaitAll())
+            assertEquals(3, remote.calls)
+        }
+
+    @Test
+    fun coherentPublicationAndClose() =
+        runTest {
+            val remote = Remote()
+            val app = Featured.create { provider(remote) }
+            val values = app.configValues
+            val peer = Featured.create { provider(remote) }
+            val old = values.snapshot()
+            assertEquals(false to 40, values.snapshot(group))
+            values.snapshots(group).test {
+                assertEquals(false to 40, awaitItem())
+                remote.publish("on" to "true", "size" to "42")
+                assertEquals(true to 42, awaitItem())
+                remote.publish("on" to "true", "size" to "42", "other" to "x")
+                testScheduler.runCurrent()
+                expectNoEvents()
+                app.close()
+                awaitComplete()
+            }
+            assertEquals(Source.DEFAULT, old.inspect(limit).source)
+            assertEquals(40, old[limit])
+            peer.configValues.observe(limit).test {
+                assertEquals(42, awaitItem())
+                remote.publish("size" to "40")
+                assertEquals(40, awaitItem())
+                remote.publish()
+                testScheduler.runCurrent()
+                expectNoEvents()
+                assertEquals(Source.DEFAULT, peer.configValues.inspect(limit).source)
+                peer.close()
+                awaitComplete()
+            }
+            assertEquals(0, remote.calls)
+        }
+
+    @Test
+    fun layerChangesDuringCaptureAreRetried() =
+        runTest {
+            val stateFlow = MutableStateFlow(Layer(mapOf("limit" to "6")))
+            var preparations = 0
+            val layer =
+                object : LayerBinding {
+                    override val state = stateFlow
+
+                    override suspend fun prepare() {
+                        preparations++
+                    }
+                }
+            val remote = Remote()
+            var reads = 0
+            val provider =
+                object : RemoteConfig {
+                    override val active: MutableStateFlow<RemoteValues>
+                        get() {
+                            if (++reads == 1) {
+                                stateFlow.value = Layer(emptyMap())
+                                remote.publish("size" to "71")
+                            }
+                            return remote.active
+                        }
+
+                    override suspend fun refresh(): UpdateResult = UpdateResult.NoChanges
+                }
+            val app =
+                Featured.create {
+                    bind(layer)
+                    provider(provider)
+                }
+            val frozen = app.configValues.snapshot()
+            assertEquals(2, reads)
+            assertEquals(71, frozen[limit])
+            assertEquals(1, preparations)
+            assertSame(layer, app.configValues.binding)
+            stateFlow.value = Layer(mapOf("limit" to "6"))
+            assertEquals(ConfigValue(6, Source.OVERRIDE), app.configValues.inspect(limit))
+            assertEquals(6, ConfigValues.isolated(layer)[limit])
+            assertEquals(71, frozen[limit])
+            limit.requireMutable()
+            assertFailsWith<IllegalStateException> {
+                Featured.create {
+                    bind(layer)
+                    bind(layer)
+                }
+            }
+            assertFailsWith<UnsupportedOperationException> { app.updates }
+            assertEquals(UpdateResult.NoChanges, app.refresh())
+            app.close()
+            app.configValues.observe(limit).test { awaitComplete() }
+        }
 }

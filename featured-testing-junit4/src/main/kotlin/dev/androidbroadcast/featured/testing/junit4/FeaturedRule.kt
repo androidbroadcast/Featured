@@ -26,33 +26,42 @@ public class FeaturedRule(
     private val session: TestSession get() = checkNotNull(current) { "FeaturedRule is not active" }
 
     public val remote: TestRemoteConfig get() = session.remote
-    public suspend fun <T : Any> set(param: ConfigParam<T>, value: T): Unit = session.set(param,value)
+
+    public suspend fun <T : Any> set(
+        param: ConfigParam<T>,
+        value: T,
+    ): Unit = session.set(param, value)
+
     public suspend fun reset(param: ConfigParam<*>): Unit = session.reset(param)
 
-    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
-        override fun evaluate() {
-            check(System.getProperty("java.vm.name") != "Dalvik" || Thread.currentThread().name != "main") {
-                "Run FeaturedRule on the instrumentation thread"
-            }
-            check(installed.add(environment)) { "Featured is already installed in this test graph" }
-            try {
-                runBlocking { TestSession.create(configure) }.use { prepared ->
-                    environment.install(prepared.featured).use {
-                        current = prepared
-                        try {
-                            base.evaluate()
-                        } finally {
-                            current = null
+    override fun apply(
+        base: Statement,
+        description: Description,
+    ): Statement =
+        object : Statement() {
+            override fun evaluate() {
+                check(System.getProperty("java.vm.name") != "Dalvik" || Thread.currentThread().name != "main") {
+                    "Run FeaturedRule on the instrumentation thread"
+                }
+                check(installed.add(environment)) { "Featured is already installed in this test graph" }
+                try {
+                    runBlocking { TestSession.create(configure) }.use { prepared ->
+                        environment.install(prepared.featured).use {
+                            current = prepared
+                            try {
+                                base.evaluate()
+                            } finally {
+                                current = null
+                            }
                         }
                     }
+                } finally {
+                    installed.remove(environment)
                 }
-            } finally {
-                installed.remove(environment)
             }
         }
-    }
 
     private companion object {
-        val installed = Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap<TestEnvironment,Boolean>()))
+        val installed = Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap<TestEnvironment, Boolean>()))
     }
 }

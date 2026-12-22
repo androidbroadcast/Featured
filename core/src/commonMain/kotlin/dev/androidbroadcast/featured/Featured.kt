@@ -16,13 +16,16 @@ import kotlinx.coroutines.launch
 
 /** Each publication has a fresh identity, including a reset to an earlier value. */
 @FeaturedInternalApi
-public class Layer(values: Map<String, String>) {
+public class Layer(
+    values: Map<String, String>,
+) {
     internal val entries = values.toMap()
 }
 
 @FeaturedInternalApi
 public interface LayerBinding {
     public val state: StateFlow<Layer>
+
     public suspend fun prepare()
 }
 
@@ -34,10 +37,12 @@ public fun ConfigParam<*>.requireMutable() {
 public class FeaturedBuilder internal constructor() {
     internal var remote: RemoteConfig? = null
     internal var binding: LayerBinding? = null
+
     public fun provider(provider: RemoteConfig) {
         check(remote == null) { "Only one remote provider is allowed" }
         remote = provider
     }
+
     @FeaturedInternalApi
     public fun bind(layer: LayerBinding) {
         check(binding == null) { "Only one layer is allowed" }
@@ -56,7 +61,9 @@ public class Featured private constructor(
         get() = (provider?.updates ?: unsupported("updates")).untilClosed(closed)
 
     public suspend fun refresh(): UpdateResult = command { refresh() }
+
     public suspend fun fetch(): UpdateResult = command { fetch() }
+
     public suspend fun activate(): UpdateResult = command { activate() }
 
     private suspend fun command(call: suspend RemoteConfig.() -> UpdateResult): UpdateResult {
@@ -73,26 +80,31 @@ public class Featured private constructor(
         }
     }
 
-    override fun close() { closed.value = true }
+    override fun close() {
+        closed.value = true
+    }
 
     public companion object {
         public suspend fun create(configure: FeaturedBuilder.() -> Unit = {}): Featured {
             val builder = FeaturedBuilder().apply(configure)
             builder.binding?.prepare()
-            val error = try {
-                builder.remote?.initialize()
-                null
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (error: Exception) {
-                error
-            }
+            val error =
+                try {
+                    builder.remote?.initialize()
+                    null
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    error
+                }
             return Featured(builder.remote, builder.binding, error)
         }
     }
 }
 
-public class ConfigSnapshot internal constructor(private val frame: Frame) : ConfigReader {
+public class ConfigSnapshot internal constructor(
+    private val frame: Frame,
+) : ConfigReader {
     override fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> = frame.resolve(param)
 }
 
@@ -103,7 +115,10 @@ public class ConfigValues internal constructor(
     failed: Boolean,
 ) : ConfigReader {
     private val initializationFailed = MutableStateFlow(failed)
-    internal fun recovered() { initializationFailed.value = false }
+
+    internal fun recovered() {
+        initializationFailed.value = false
+    }
 
     // Double collect: the remote read is the linearization point. A writer never
     // republishes a Layer object, so a change and change back also causes a retry.
@@ -135,23 +150,25 @@ public class ConfigValues internal constructor(
 
     public fun <T : Any> observe(param: ConfigParam<T>): Flow<T> =
         changes(param.fixed == null && param.remote != null && param.policy != Policy.DefaultOnly)
-            .map { get(param) }.distinctUntilChanged()
+            .map { get(param) }
+            .distinctUntilChanged()
 
     public fun <S : Any> snapshots(group: ConfigGroup<S>): Flow<S> =
-        changes(true).map { snapshot() }
+        changes(true)
+            .map { snapshot() }
             .distinctUntilChanged { a, b -> group.fields().all { a[it] == b[it] } }
             .map { group.project(it) }
 
     @FeaturedInternalApi
     public companion object {
-        public fun isolated(binding: LayerBinding): ConfigValues =
-            ConfigValues(null, binding, MutableStateFlow(false), false)
+        public fun isolated(binding: LayerBinding): ConfigValues = ConfigValues(null, binding, MutableStateFlow(false), false)
     }
 }
 
-private fun <T> Flow<T>.untilClosed(closed: StateFlow<Boolean>): Flow<T> = channelFlow {
-    if (closed.value) return@channelFlow
-    val collector = launch { collect { send(it) } }
-    closed.first { it }
-    collector.cancel()
-}
+private fun <T> Flow<T>.untilClosed(closed: StateFlow<Boolean>): Flow<T> =
+    channelFlow {
+        if (closed.value) return@channelFlow
+        val collector = launch { collect { send(it) } }
+        closed.first { it }
+        collector.cancel()
+    }

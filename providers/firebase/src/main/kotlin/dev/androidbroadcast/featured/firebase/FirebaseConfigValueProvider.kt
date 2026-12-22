@@ -28,18 +28,22 @@ public class FirebaseConfigValueProvider(
     private val data = MutableStateFlow<RemoteValues>(activeValues(emptyMap()))
     override val active: StateFlow<RemoteValues> get() = data
 
-    override val updates: Flow<PendingUpdate> = callbackFlow {
-        val registration = remoteConfig.addOnConfigUpdateListener(object : ConfigUpdateListener {
-            override fun onUpdate(update: ConfigUpdate) {
-                trySend(PendingUpdate(update.updatedKeys.toSet()))
-            }
+    override val updates: Flow<PendingUpdate> =
+        callbackFlow {
+            val registration =
+                remoteConfig.addOnConfigUpdateListener(
+                    object : ConfigUpdateListener {
+                        override fun onUpdate(update: ConfigUpdate) {
+                            trySend(PendingUpdate(update.updatedKeys.toSet()))
+                        }
 
-            override fun onError(error: FirebaseRemoteConfigException) {
-                close(error)
-            }
-        })
-        awaitClose { registration.remove() }
-    }
+                        override fun onError(error: FirebaseRemoteConfigException) {
+                            close(error)
+                        }
+                    },
+                )
+            awaitClose { registration.remove() }
+        }
 
     override suspend fun initialize() {
         remoteConfig.ensureInitialized().await()
@@ -50,10 +54,12 @@ public class FirebaseConfigValueProvider(
     public suspend fun reloadActive(): Unit = publication.withLock { capture() }
 
     private suspend fun capture() {
-        val values = withContext(Dispatchers.IO) {
-            remoteConfig.all.filterValues { it.source == FirebaseRemoteConfig.VALUE_SOURCE_REMOTE }
-                .mapValues { it.value.asString() }
-        }
+        val values =
+            withContext(Dispatchers.IO) {
+                remoteConfig.all
+                    .filterValues { it.source == FirebaseRemoteConfig.VALUE_SOURCE_REMOTE }
+                    .mapValues { it.value.asString() }
+            }
         data.value = activeValues(values)
     }
 
@@ -62,11 +68,12 @@ public class FirebaseConfigValueProvider(
         return UpdateResult.Success
     }
 
-    override suspend fun activate(): UpdateResult = publication.withLock {
-        val changed = remoteConfig.activate().await()
-        capture()
-        if (changed) UpdateResult.Success else UpdateResult.NoChanges
-    }
+    override suspend fun activate(): UpdateResult =
+        publication.withLock {
+            val changed = remoteConfig.activate().await()
+            capture()
+            if (changed) UpdateResult.Success else UpdateResult.NoChanges
+        }
 
     override suspend fun refresh(): UpdateResult {
         fetch()

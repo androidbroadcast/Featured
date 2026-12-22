@@ -14,7 +14,12 @@ internal class CompilerSupport : KotlinCompilerPluginSupportPlugin {
 
     override fun isApplicable(kotlinCompilation: KotlinCompilation<*>): Boolean {
         val project = kotlinCompilation.target.project
-        if (!project.extensions.getByType(FeaturedExtension::class.java).compiler.enabled) return false
+        if (!project.extensions
+                .getByType(FeaturedExtension::class.java)
+                .compiler.enabled
+        ) {
+            return false
+        }
         if (kotlinCompilation.target.platformType == KotlinPlatformType.common) return false
         val version = project.getKotlinPluginVersion()
         if (version != "2.4.21") {
@@ -25,8 +30,10 @@ internal class CompilerSupport : KotlinCompilerPluginSupportPlugin {
     }
 
     override fun getCompilerPluginId(): String = "dev.androidbroadcast.featured.compiler"
+
     override fun getPluginArtifact(): SubpluginArtifact =
-        SubpluginArtifact("dev.androidbroadcast.featured","featured-compiler-plugin",featuredVersion)
+        SubpluginArtifact("dev.androidbroadcast.featured", "featured-compiler-plugin", featuredVersion)
+
     override fun applyToCompilation(kotlinCompilation: KotlinCompilation<*>): Provider<List<SubpluginOption>> =
         kotlinCompilation.target.project.provider { emptyList() }
 }

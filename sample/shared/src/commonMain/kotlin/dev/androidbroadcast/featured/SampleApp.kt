@@ -48,20 +48,32 @@ private class DemoRemote : RemoteConfig {
     private val lock = Mutex()
     private var next = true
     private var pending: Boolean? = null
-    override suspend fun fetch(): UpdateResult = lock.withLock {
-        pending = next
-        UpdateResult.Success
+
+    override suspend fun fetch(): UpdateResult =
+        lock.withLock {
+            pending = next
+            UpdateResult.Success
+        }
+
+    override suspend fun activate(): UpdateResult =
+        lock.withLock {
+            val enabled = pending ?: return@withLock UpdateResult.NoChanges
+            pending = null
+            next = !enabled
+            val response =
+                if (enabled) {
+                    mapOf("checkout_enabled" to "true", "size" to "42", "title" to "Pay now", "promo" to "true")
+                } else {
+                    mapOf("checkout_enabled" to "false", "compact" to "true")
+                }
+            active.value = activeValues(response)
+            UpdateResult.Success
+        }
+
+    override suspend fun refresh(): UpdateResult {
+        fetch()
+        return activate()
     }
-    override suspend fun activate(): UpdateResult = lock.withLock {
-        val enabled = pending ?: return@withLock UpdateResult.NoChanges
-        pending = null
-        next = !enabled
-        val response = if (enabled) mapOf("checkout_enabled" to "true","size" to "42","title" to "Pay now","promo" to "true")
-            else mapOf("checkout_enabled" to "false","compact" to "true")
-        active.value = activeValues(response)
-        UpdateResult.Success
-    }
-    override suspend fun refresh(): UpdateResult { fetch(); return activate() }
 }
 
 @Composable
@@ -69,73 +81,102 @@ public fun SampleApp(
     supplied: Featured? = null,
     configure: FeaturedBuilder.() -> Unit = {},
     onFrame: (Boolean, Int) -> Unit = { _, _ -> },
-    changeLimit: (suspend (ConfigValues,Int?) -> Unit)? = null,
+    changeLimit: (suspend (ConfigValues, Int?) -> Unit)? = null,
 ) {
     var owned by remember { mutableStateOf<Featured?>(null) }
     if (supplied == null) {
         LaunchedEffect(Unit) {
-            val session = Featured.create { provider(DemoRemote()); configure() }
+            val session =
+                Featured.create {
+                    provider(DemoRemote())
+                    configure()
+                }
             owned = session
-            try { awaitCancellation() } finally { session.close(); owned = null }
+            try {
+                awaitCancellation()
+            } finally {
+                session.close()
+                owned = null
+            }
         }
     }
     val session = supplied ?: owned ?: return
-    MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xff126451),surface = Color(0xfff6f7f3),
-        surfaceContainerHighest = Color(0xffdaeee5))) {
+    MaterialTheme(
+        colorScheme =
+            lightColorScheme(
+                primary = Color(0xff126451),
+                surface = Color(0xfff6f7f3),
+                surfaceContainerHighest = Color(0xffdaeee5),
+            ),
+    ) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                CheckoutDemo(session,onFrame,changeLimit)
+            Column(
+                Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CheckoutDemo(session, onFrame, changeLimit)
             }
         }
     }
 }
 
 @Composable
-private fun CheckoutDemo(session: Featured, onFrame: (Boolean,Int) -> Unit, changeLimit: (suspend (ConfigValues,Int?) -> Unit)?) {
+private fun CheckoutDemo(
+    session: Featured,
+    onFrame: (Boolean, Int) -> Unit,
+    changeLimit: (suspend (ConfigValues, Int?) -> Unit)?,
+) {
     val values = session.configValues
     val enabled by values.collectAsState(CheckoutFlags.newCheckout)
     val limit by values.collectAsState(CheckoutFlags.maxItems)
-    SideEffect { onFrame(enabled,limit) }
+    SideEffect { onFrame(enabled, limit) }
     val compact by values.collectAsState(UiFlags.compactHeader)
     val promo by values.collectAsState(PromotionsFlags.promoBanner)
     val scope = rememberCoroutineScope()
     var status by remember(session) { mutableStateOf("Ready · no request sent") }
     var frozen by remember(session) { mutableStateOf<ConfigSnapshot?>(null) }
-    fun update(label: String, action: suspend () -> UpdateResult) {
+
+    fun update(
+        label: String,
+        action: suspend () -> UpdateResult,
+    ) {
         scope.launch {
-            status = label + " · " + when (val result = action()) {
-                UpdateResult.Success -> "success"
-                UpdateResult.NoChanges -> "no changes"
-                is UpdateResult.Failure -> result.cause.message.orEmpty()
-            }
+            status = label + " · " +
+                when (val result = action()) {
+                    UpdateResult.Success -> "success"
+                    UpdateResult.NoChanges -> "no changes"
+                    is UpdateResult.Failure -> result.cause.message.orEmpty()
+                }
         }
     }
     Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("FEATURED   /   2.0 ALPHA",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
-        if (!compact) Text("Checkout lab",style=MaterialTheme.typography.headlineLarge)
+        Text("FEATURED   /   2.0 ALPHA", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        if (!compact) Text("Checkout lab", style = MaterialTheme.typography.headlineLarge)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (enabled) "New checkout" else "Classic checkout",
-                    Modifier.testTag(if (enabled) "new-checkout" else "classic-checkout"),style=MaterialTheme.typography.titleLarge)
-                Text("Limit: $limit",Modifier.testTag("limit"),style=MaterialTheme.typography.headlineMedium)
+                Text(
+                    if (enabled) "New checkout" else "Classic checkout",
+                    Modifier.testTag(if (enabled) "new-checkout" else "classic-checkout"),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text("Limit: $limit", Modifier.testTag("limit"), style = MaterialTheme.typography.headlineMedium)
                 Text("${values.inspect(CheckoutFlags.maxItems).source} · build default ${values.defaultValue(CheckoutFlags.maxItems)}")
                 if (promo) Text("Free shipping")
             }
         }
         Text("Fetch stages the next response. Activate applies it. Refresh does both.")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton({ update("Fetch",session::fetch) }) { Text("Fetch") }
-            OutlinedButton({ update("Activate",session::activate) }) { Text("Activate") }
+            OutlinedButton({ update("Fetch", session::fetch) }) { Text("Fetch") }
+            OutlinedButton({ update("Activate", session::activate) }) { Text("Activate") }
         }
-        Button({ update("Refresh",session::refresh) },Modifier.fillMaxWidth().testTag("refresh")) { Text("Refresh") }
-        Text(status,style=MaterialTheme.typography.bodyMedium)
+        Button({ update("Refresh", session::refresh) }, Modifier.fillMaxWidth().testTag("refresh")) { Text("Refresh") }
+        Text(status, style = MaterialTheme.typography.bodyMedium)
         OutlinedButton({ scope.launch { frozen = values.snapshot() } }) { Text("Freeze current limit") }
         frozen?.let { Text("Snapshot: ${it.getMaxItems()} · ${it.inspect(CheckoutFlags.maxItems).source}") }
         if (changeLimit != null) {
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ scope.launch { changeLimit(values,6) } }) { Text("Set limit to 6") }
-                OutlinedButton({ scope.launch { changeLimit(values,null) } }) { Text("Reset limit") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ scope.launch { changeLimit(values, 6) } }) { Text("Set limit to 6") }
+                OutlinedButton({ scope.launch { changeLimit(values, null) } }) { Text("Reset limit") }
             }
         }
     }

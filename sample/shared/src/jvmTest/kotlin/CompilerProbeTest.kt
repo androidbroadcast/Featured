@@ -8,12 +8,18 @@ import kotlin.test.assertFalse
 
 internal class CompilerProbeTest {
     @Test
-    fun receiverIsEvaluatedExactlyOnce() = runTest {
-        val app = Featured.create()
-        var calls = 0
-        assertFalse(fixedProbe { calls++; app.configValues })
-        assertEquals(1,calls)
-        assertFalse(dynamicProbe(app.configValues))
-        app.close()
-    }
+    fun receiverIsEvaluatedExactlyOnce() =
+        runTest {
+            val app = Featured.create()
+            var calls = 0
+            assertFalse(
+                fixedProbe {
+                    calls++
+                    app.configValues
+                },
+            )
+            assertEquals(1, calls)
+            assertFalse(dynamicProbe(app.configValues))
+            app.close()
+        }
 }

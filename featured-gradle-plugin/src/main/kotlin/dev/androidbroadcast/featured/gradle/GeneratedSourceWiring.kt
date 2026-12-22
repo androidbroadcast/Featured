@@ -48,4 +48,3 @@ internal fun wireGeneratedSourcesToKotlinJvm(
         .kotlin
         .srcDir(generatedDir)
 }
-

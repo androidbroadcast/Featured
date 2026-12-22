@@ -14,23 +14,23 @@ internal fun wireAndroid(
     application: Boolean,
     generate: (Context) -> TaskProvider<GenerateConfigParamTask>,
 ) {
-        fun android(variant: Variant) {
-            val context = Context(variant.name,false)
-            contexts += context
-            checkNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generate(context),GenerateConfigParamTask::outputDir)
-        }
-        if (!application) {
-            target.extensions.getByType(LibraryAndroidComponentsExtension::class.java).onVariants { android(it) }
-        } else {
-            target.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
-                android(variant)
-                if (variant.name in extension.storage.variants) {
-                    target.dependencies.add(
-                        "${variant.name}Implementation",
-                        "dev.androidbroadcast.featured:featured-overrides:$featuredVersion",
-                    )
-                }
-                verifyKeys(target,variant,extension)
+    fun android(variant: Variant) {
+        val context = Context(variant.name, false)
+        contexts += context
+        checkNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generate(context), GenerateConfigParamTask::outputDir)
+    }
+    if (!application) {
+        target.extensions.getByType(LibraryAndroidComponentsExtension::class.java).onVariants { android(it) }
+    } else {
+        target.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
+            android(variant)
+            if (variant.name in extension.storage.variants) {
+                target.dependencies.add(
+                    "${variant.name}Implementation",
+                    "dev.androidbroadcast.featured:featured-overrides:$featuredVersion",
+                )
             }
+            verifyKeys(target, variant, extension)
         }
+    }
 }

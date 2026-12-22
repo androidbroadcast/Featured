@@ -5,11 +5,17 @@ import kotlinx.coroutines.flow.StateFlow
 
 public sealed interface UpdateResult {
     public data object Success : UpdateResult
+
     public data object NoChanges : UpdateResult
-    public data class Failure(public val cause: Throwable) : UpdateResult
+
+    public data class Failure(
+        public val cause: Throwable,
+    ) : UpdateResult
 }
 
-public data class PendingUpdate(public val keys: Set<String>? = null)
+public data class PendingUpdate(
+    public val keys: Set<String>? = null,
+)
 
 /** In-memory lookup. Null means missing. Implementations must not perform I/O. */
 public fun interface RemoteValues {
@@ -28,11 +34,14 @@ public fun activeValues(values: Map<String, String>): StableValues {
 public interface RemoteConfig {
     public val active: StateFlow<RemoteValues>
     public val updates: Flow<PendingUpdate> get() = unsupported("updates")
+
     public suspend fun initialize() {}
+
     public suspend fun refresh(): UpdateResult
+
     public suspend fun fetch(): UpdateResult = unsupported("fetch")
+
     public suspend fun activate(): UpdateResult = unsupported("activate")
 }
 
-internal fun unsupported(operation: String): Nothing =
-    throw UnsupportedOperationException("Provider does not support $operation")
+internal fun unsupported(operation: String): Nothing = throw UnsupportedOperationException("Provider does not support $operation")

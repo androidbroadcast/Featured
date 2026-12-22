@@ -15,22 +15,32 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 public interface OverrideStorage {
-    public suspend fun load(): Map<String,String>
-    public suspend fun set(key: String, value: String)
+    public suspend fun load(): Map<String, String>
+
+    public suspend fun set(
+        key: String,
+        value: String,
+    )
+
     public suspend fun remove(key: String)
+
     public suspend fun clear()
 }
 
 /** One application-scoped instance per store, shared by every account. */
-public class FeaturedOverrides(storage: OverrideStorage) {
+public class FeaturedOverrides(
+    storage: OverrideStorage,
+) {
     internal val coordinator: Coordinator = Coordinator(storage)
 }
 
 public fun FeaturedBuilder.overrides(overrides: FeaturedOverrides): Unit = bind(overrides.coordinator)
 
-internal class Coordinator(private val storage: OverrideStorage) : LayerBinding {
+internal class Coordinator(
+    private val storage: OverrideStorage,
+) : LayerBinding {
     private val lock = Mutex()
-    private var current: Map<String,String>? = null
+    private var current: Map<String, String>? = null
     override val state = MutableStateFlow(Layer(emptyMap()))
 
     override suspend fun prepare() {
@@ -39,12 +49,15 @@ internal class Coordinator(private val storage: OverrideStorage) : LayerBinding 
         }
     }
 
-    private fun publish(entries: Map<String,String>) {
+    private fun publish(entries: Map<String, String>) {
         current = entries
         state.value = Layer(entries)
     }
 
-    suspend fun write(key: String, value: String?) {
+    suspend fun write(
+        key: String,
+        value: String?,
+    ) {
         lock.withLock {
             val previous = checkNotNull(current)
             // Once persistence starts, finish both halves even if the caller goes away.
@@ -53,7 +66,7 @@ internal class Coordinator(private val storage: OverrideStorage) : LayerBinding 
                     storage.remove(key)
                     publish(previous - key)
                 } else {
-                    storage.set(key,value)
+                    storage.set(key, value)
                     publish(previous + (key to value))
                 }
             }
@@ -64,13 +77,16 @@ internal class Coordinator(private val storage: OverrideStorage) : LayerBinding 
 private fun ConfigValues.coordinator(): Coordinator =
     binding as? Coordinator ?: error("Install a shared FeaturedOverrides with overrides(...) first")
 
-public suspend fun <T : Any> ConfigValues.override(param: ConfigParam<T>, value: T) {
+public suspend fun <T : Any> ConfigValues.override(
+    param: ConfigParam<T>,
+    value: T,
+) {
     param.requireMutable()
     require(value !is Double || value.isFinite()) { "Invalid Double for ${param.key}" }
-    coordinator().write(param.key,value.toString())
+    coordinator().write(param.key, value.toString())
 }
 
 public suspend fun ConfigValues.resetOverride(param: ConfigParam<*>) {
     param.requireMutable()
-    coordinator().write(param.key,null)
+    coordinator().write(param.key, null)
 }

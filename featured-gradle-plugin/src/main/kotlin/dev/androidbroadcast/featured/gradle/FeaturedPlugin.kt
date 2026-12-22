@@ -8,7 +8,8 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 internal val featuredVersion: String by lazy {
     checkNotNull(FeaturedPlugin::class.java.getResourceAsStream("/dev/androidbroadcast/featured/version.txt"))
-        .bufferedReader().use { it.readText().trim() }
+        .bufferedReader()
+        .use { it.readText().trim() }
 }
 
 public class FeaturedApplicationPlugin : Plugin<Project> {
@@ -19,15 +20,19 @@ public class FeaturedApplicationPlugin : Plugin<Project> {
 
 public class FeaturedPlugin : Plugin<Project> {
     override fun apply(target: Project) {
-        val extension = target.extensions.create("featured",FeaturedExtension::class.java)
+        val extension = target.extensions.create("featured", FeaturedExtension::class.java)
         target.pluginManager.apply(CompilerSupport::class.java)
         val contexts = mutableSetOf<Context>()
         val owner = target.path
-        fun generate(context: Context? = null, common: Boolean = false): TaskProvider<GenerateConfigParamTask> {
+
+        fun generate(
+            context: Context? = null,
+            common: Boolean = false,
+        ): TaskProvider<GenerateConfigParamTask> {
             val suffix = context?.name?.replaceFirstChar { it.uppercase() }.orEmpty()
             val output = target.layout.buildDirectory.dir("generated/featured/${context?.name ?: "commonMain"}")
-            val sources = target.provider { extension.render(owner,context,common) }
-            return target.tasks.register("generateConfigParam$suffix",GenerateConfigParamTask::class.java) {
+            val sources = target.provider { extension.render(owner, context, common) }
+            return target.tasks.register("generateConfigParam$suffix", GenerateConfigParamTask::class.java) {
                 it.group = "featured"
                 it.outputDir.set(output)
                 it.sources.set(sources)
@@ -37,11 +42,11 @@ public class FeaturedPlugin : Plugin<Project> {
             wireGeneratedSourcesToKotlinJvm(target, generate().flatMap { it.outputDir })
         }
         target.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
-            wireGeneratedSourcesToKmp(target, generate(common=true).flatMap { it.outputDir })
+            wireGeneratedSourcesToKmp(target, generate(common = true).flatMap { it.outputDir })
             val kotlin = target.extensions.getByType(KotlinMultiplatformExtension::class.java)
             kotlin.targets.all { platform ->
                 if (platform.platformType != KotlinPlatformType.common) {
-                    val context = Context(platform.name,true)
+                    val context = Context(platform.name, true)
                     contexts += context
                     val task = generate(context)
                     platform.compilations.matching { it.name == "main" }.all { compilation ->
@@ -51,13 +56,13 @@ public class FeaturedPlugin : Plugin<Project> {
             }
         }
         target.pluginManager.withPlugin("com.android.library") {
-            wireAndroid(target,extension,contexts,false) { generate(it) }
+            wireAndroid(target, extension, contexts, false) { generate(it) }
         }
         target.pluginManager.withPlugin("com.android.application") {
-            wireAndroid(target,extension,contexts,true) { generate(it) }
+            wireAndroid(target, extension, contexts, true) { generate(it) }
         }
         target.afterEvaluate {
-            extension.validate(owner,contexts,target.pluginManager.hasPlugin("com.android.application"))
+            extension.validate(owner, contexts, target.pluginManager.hasPlugin("com.android.application"))
         }
     }
 }

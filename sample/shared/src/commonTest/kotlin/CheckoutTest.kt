@@ -16,16 +16,17 @@ internal expect val expectedLimit: Int
 
 internal class CheckoutTest {
     @Test
-    fun readsGeneratedApiAcrossModules() = runTest {
-        val app = Featured.create()
-        val values = app.configValues
-        assertEquals(20, CheckoutFlags.maxItems.defaultValue)
-        assertEquals(expectedLimit, values.getMaxItems())
-        assertFalse(values.isNewCheckoutEnabled())
-        assertEquals(5000L, values.snapshot().getTimeout())
-        assertEquals(1.25,values.getFactor())
-        assertEquals("Pay",values.checkoutTitle())
-        assertEquals(expectedLimit, values.snapshot(CheckoutFlags).maxItems)
-        app.close()
-    }
+    fun readsGeneratedApiAcrossModules() =
+        runTest {
+            val app = Featured.create()
+            val values = app.configValues
+            assertEquals(20, CheckoutFlags.maxItems.defaultValue)
+            assertEquals(expectedLimit, values.getMaxItems())
+            assertFalse(values.isNewCheckoutEnabled())
+            assertEquals(5000L, values.snapshot().getTimeout())
+            assertEquals(1.25, values.getFactor())
+            assertEquals("Pay", values.checkoutTitle())
+            assertEquals(expectedLimit, values.snapshot(CheckoutFlags).maxItems)
+            app.close()
+        }
 }

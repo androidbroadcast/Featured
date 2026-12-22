@@ -29,6 +29,5 @@ compose.desktop {
             // Matches versionName in :sample:android-app
             packageVersion = "1.0.0"
         }
-
     }
 }

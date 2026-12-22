@@ -20,71 +20,82 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 internal class FeaturedRuleTest {
-    private val limit = generatedParam("limit",20,40,"size")
-    private val fixed = generatedParam("restricted",true,fixed=false)
+    private val limit = generatedParam("limit", 20, 40, "size")
+    private val fixed = generatedParam("restricted", true, fixed = false)
     private var graph: Featured? = null
-    private val environment = TestEnvironment { installed ->
-        val old = graph
-        graph = installed
-        AutoCloseable { graph = old }
-    }
+    private val environment =
+        TestEnvironment { installed ->
+            val old = graph
+            graph = installed
+            AutoCloseable { graph = old }
+        }
+
     private fun FeaturedRule.evaluate(block: () -> Unit) {
-        apply(object : Statement() { override fun evaluate() = block() }, Description.EMPTY).evaluate()
+        apply(
+            object : Statement() {
+                override fun evaluate() = block()
+            },
+            Description.EMPTY,
+        ).evaluate()
     }
 
     @Test
     fun j01J02J05() {
-        val rule = FeaturedRule(environment) {
-            set(limit,6)
-            remote { put("size","20") }
-        }
-        assertFailsWith<IllegalStateException>{ rule.remote }
+        val rule =
+            FeaturedRule(environment) {
+                set(limit, 6)
+                remote { put("size", "20") }
+            }
+        assertFailsWith<IllegalStateException> { rule.remote }
         rule.evaluate {
             val app = checkNotNull(graph)
             val values = app.configValues
-            assertEquals(6,values[limit])
+            assertEquals(6, values[limit])
             runBlocking {
-                rule.set(limit,10)
-                assertEquals(10,values[limit])
+                rule.set(limit, 10)
+                assertEquals(10, values[limit])
                 rule.reset(limit)
-                assertEquals(20,values[limit])
+                assertEquals(20, values[limit])
                 rule.remote.respondWith(mapOf("size" to "42"))
-                assertEquals(20,values[limit])
+                assertEquals(20, values[limit])
                 app.refresh()
-                assertEquals(42,values[limit])
-                assertEquals(1,rule.remote.refreshCount)
+                assertEquals(42, values[limit])
+                assertEquals(1, rule.remote.refreshCount)
             }
         }
         assertNull(graph)
-        assertFailsWith<IllegalStateException>{ rule.remote }
+        assertFailsWith<IllegalStateException> { rule.remote }
     }
 
     @Test
     fun j03J04CleanupAndIsolation() {
         var old: Featured? = null
-        assertFailsWith<IllegalStateException>{
-            FeaturedRule(environment) { set(limit,1) }.evaluate {
+        assertFailsWith<IllegalStateException> {
+            FeaturedRule(environment) { set(limit, 1) }.evaluate {
                 old = graph
                 error("failed test")
             }
         }
         assertNull(graph)
         runBlocking { assertNull(checkNotNull(old).configValues.observe(limit).firstOrNull()) }
-        assertFailsWith<IllegalArgumentException>{ FeaturedRule(environment){ set(fixed,false) }.evaluate { error("launched") } }
+        assertFailsWith<IllegalArgumentException> { FeaturedRule(environment) { set(fixed, false) }.evaluate { error("launched") } }
         assertNull(graph)
         FeaturedRule(environment).evaluate {
-            assertEquals(40,graph!!.configValues[limit])
-            assertFailsWith<IllegalStateException>{ FeaturedRule(environment).evaluate {} }
+            assertEquals(40, graph!!.configValues[limit])
+            assertFailsWith<IllegalStateException> { FeaturedRule(environment).evaluate {} }
             FeaturedRule(TestEnvironment { AutoCloseable {} }).evaluate {}
         }
         val original = AssertionError("test")
         val cleanup = IllegalStateException("cleanup")
-        val thrown = assertFailsWith<AssertionError>{
-            FeaturedRule(TestEnvironment { AutoCloseable { throw cleanup } }).evaluate { throw original }
+        val thrown =
+            assertFailsWith<AssertionError> {
+                FeaturedRule(TestEnvironment { AutoCloseable { throw cleanup } }).evaluate { throw original }
+            }
+        assertSame(original, thrown)
+        assertSame(cleanup, thrown.suppressed.single())
+        assertFailsWith<IllegalArgumentException> {
+            FeaturedRule(TestEnvironment { throw IllegalArgumentException() }).evaluate { error("launched") }
         }
-        assertSame(original,thrown)
-        assertSame(cleanup,thrown.suppressed.single())
-        assertFailsWith<IllegalArgumentException>{ FeaturedRule(TestEnvironment { throw IllegalArgumentException() }).evaluate { error("launched") } }
     }
 
     @Test
@@ -92,13 +103,14 @@ internal class FeaturedRuleTest {
         val dir = Files.createTempDirectory("featured-rule").toFile()
         try {
             val store = FileOverrideStorage(dir.resolve("flags").path)
-            val real = runBlocking {
-                Featured.create { overrides(FeaturedOverrides(store)) }.also { it.configValues.override(limit,7) }
-            }
+            val real =
+                runBlocking {
+                    Featured.create { overrides(FeaturedOverrides(store)) }.also { it.configValues.override(limit, 7) }
+                }
             graph = real
-            FeaturedRule(environment){ set(limit,9) }.evaluate { assertEquals(9,graph!!.configValues[limit]) }
-            assertSame(real,graph)
-            assertEquals("7",runBlocking { store.load()["limit"] })
+            FeaturedRule(environment) { set(limit, 9) }.evaluate { assertEquals(9, graph!!.configValues[limit]) }
+            assertSame(real, graph)
+            assertEquals("7", runBlocking { store.load()["limit"] })
             real.close()
         } finally {
             dir.deleteRecursively()

@@ -19,90 +19,135 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 internal class OverridesTest {
-    private val size = generatedParam("limit",20,40,"size")
-    private val other = generatedParam("another",20,40,"size")
-    private val fixed = generatedParam("forced",true,fixed=false)
-    private class Remote(initial: Int) : RemoteConfig {
+    private val size = generatedParam("limit", 20, 40, "size")
+    private val other = generatedParam("another", 20, 40, "size")
+    private val fixed = generatedParam("forced", true, fixed = false)
+
+    private class Remote(
+        initial: Int,
+    ) : RemoteConfig {
         override val active = MutableStateFlow<RemoteValues>(activeValues(mapOf("size" to initial.toString())))
+
         override suspend fun refresh(): UpdateResult = UpdateResult.NoChanges
-        fun publish(value: Int) { active.value = activeValues(mapOf("size" to value.toString())) }
-    }
-    private class Store : OverrideStorage {
-        var entries = emptyMap<String,String>()
-        var fail = false
-        var waits: suspend () -> Unit = {}
-        override suspend fun load(): Map<String,String> { check(!fail); return entries }
-        override suspend fun set(key: String,value: String) { waits(); check(!fail); entries += key to value }
-        override suspend fun remove(key: String) { check(!fail); entries -= key }
-        override suspend fun clear() { entries = emptyMap() }
+
+        fun publish(value: Int) {
+            active.value = activeValues(mapOf("size" to value.toString()))
+        }
     }
 
-    @Test
-    fun accountsShareWritesButRecoverTheirOwnActiveData() = runTest {
-        val store = Store()
-        val shared = FeaturedOverrides(store)
-        val a = Remote(42)
-        val b = Remote(50)
-        val alice = Featured.create { provider(a); overrides(shared) }
-        val bob = Featured.create { provider(b); overrides(shared) }
-        val left = alice.configValues
-        val right = bob.configValues
-        right.observe(size).test {
-            assertEquals(50,awaitItem())
-            left.override(size,6)
-            assertEquals(6,awaitItem())
-            assertEquals(50,right[other])
-            val old = left.snapshot()
-            a.publish(71)
-            b.publish(70)
-            assertEquals(6,left[size])
-            assertEquals(6,right[size])
-            right.resetOverride(size)
-            assertEquals(70,awaitItem())
-            assertEquals(71,left[size])
-            left.override(size,71)
-            assertEquals(Source.OVERRIDE,left.inspect(size).source)
-            assertEquals(71,awaitItem())
-            alice.close()
-            right.resetOverride(size)
-            assertEquals(70,awaitItem())
-            assertEquals(6,old[size])
-            bob.close()
-            awaitComplete()
+    private class Store : OverrideStorage {
+        var entries = emptyMap<String, String>()
+        var fail = false
+        var waits: suspend () -> Unit = {}
+
+        override suspend fun load(): Map<String, String> {
+            check(!fail)
+            return entries
+        }
+
+        override suspend fun set(
+            key: String,
+            value: String,
+        ) {
+            waits()
+            check(!fail)
+            entries += key to value
+        }
+
+        override suspend fun remove(key: String) {
+            check(!fail)
+            entries -= key
+        }
+
+        override suspend fun clear() {
+            entries = emptyMap()
         }
     }
 
     @Test
-    fun failedPersistenceAndConcurrentChanges() = runTest {
-        val store = Store()
-        val shared = FeaturedOverrides(store)
-        store.fail = true
-        assertFailsWith<IllegalStateException>{ Featured.create { overrides(shared) } }
-        store.fail = false
-        val remote = Remote(42)
-        val values = Featured.create { provider(remote); overrides(shared) }.configValues
-        val gate = CompletableDeferred<Unit>()
-        val entered = CompletableDeferred<Unit>()
-        store.waits = { entered.complete(Unit); gate.await() }
-        val first = async { values.override(size,6) }
-        entered.await()
-        val next = async { values.override(size,7) }
-        remote.publish(71)
-        val during = values.snapshot()
-        assertEquals(71,values[size])
-        gate.complete(Unit)
-        first.await()
-        next.await()
-        assertEquals(71,during[size])
-        assertEquals(7,values[size])
-        store.fail = true
-        assertFailsWith<IllegalStateException>{ values.override(size,4) }
-        assertFailsWith<IllegalStateException>{ values.resetOverride(size) }
-        assertEquals(7,values[size])
-        assertEquals("7",store.entries["limit"])
-        assertFailsWith<IllegalArgumentException>{ values.override(fixed,false) }
-        assertFailsWith<IllegalArgumentException>{ values.resetOverride(fixed) }
-        assertFailsWith<IllegalArgumentException>{ values.override(generatedParam("ratio",1.0),Double.NaN) }
-        assertFailsWith<IllegalStateException>{ Featured.create().configValues.override(size,3) }
-    }
+    fun accountsShareWritesButRecoverTheirOwnActiveData() =
+        runTest {
+            val store = Store()
+            val shared = FeaturedOverrides(store)
+            val a = Remote(42)
+            val b = Remote(50)
+            val alice =
+                Featured.create {
+                    provider(a)
+                    overrides(shared)
+                }
+            val bob =
+                Featured.create {
+                    provider(b)
+                    overrides(shared)
+                }
+            val left = alice.configValues
+            val right = bob.configValues
+            right.observe(size).test {
+                assertEquals(50, awaitItem())
+                left.override(size, 6)
+                assertEquals(6, awaitItem())
+                assertEquals(50, right[other])
+                val old = left.snapshot()
+                a.publish(71)
+                b.publish(70)
+                assertEquals(6, left[size])
+                assertEquals(6, right[size])
+                right.resetOverride(size)
+                assertEquals(70, awaitItem())
+                assertEquals(71, left[size])
+                left.override(size, 71)
+                assertEquals(Source.OVERRIDE, left.inspect(size).source)
+                assertEquals(71, awaitItem())
+                alice.close()
+                right.resetOverride(size)
+                assertEquals(70, awaitItem())
+                assertEquals(6, old[size])
+                bob.close()
+                awaitComplete()
+            }
+        }
+
+    @Test
+    fun failedPersistenceAndConcurrentChanges() =
+        runTest {
+            val store = Store()
+            val shared = FeaturedOverrides(store)
+            store.fail = true
+            assertFailsWith<IllegalStateException> { Featured.create { overrides(shared) } }
+            store.fail = false
+            val remote = Remote(42)
+            val values =
+                Featured
+                    .create {
+                        provider(remote)
+                        overrides(shared)
+                    }.configValues
+            val gate = CompletableDeferred<Unit>()
+            val entered = CompletableDeferred<Unit>()
+            store.waits = {
+                entered.complete(Unit)
+                gate.await()
+            }
+            val first = async { values.override(size, 6) }
+            entered.await()
+            val next = async { values.override(size, 7) }
+            remote.publish(71)
+            val during = values.snapshot()
+            assertEquals(71, values[size])
+            gate.complete(Unit)
+            first.await()
+            next.await()
+            assertEquals(71, during[size])
+            assertEquals(7, values[size])
+            store.fail = true
+            assertFailsWith<IllegalStateException> { values.override(size, 4) }
+            assertFailsWith<IllegalStateException> { values.resetOverride(size) }
+            assertEquals(7, values[size])
+            assertEquals("7", store.entries["limit"])
+            assertFailsWith<IllegalArgumentException> { values.override(fixed, false) }
+            assertFailsWith<IllegalArgumentException> { values.resetOverride(fixed) }
+            assertFailsWith<IllegalArgumentException> { values.override(generatedParam("ratio", 1.0), Double.NaN) }
+            assertFailsWith<IllegalStateException> { Featured.create().configValues.override(size, 3) }
+        }
 }

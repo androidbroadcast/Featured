@@ -20,19 +20,28 @@ public class ConfigParam<T : Any> internal constructor(
 
 @FeaturedInternalApi
 public fun <T : Any> generatedParam(
-    key: String, base: T, effective: T = base, remote: String? = null,
-    policy: Policy = Policy.Standard, fixed: T? = null,
+    key: String,
+    base: T,
+    effective: T = base,
+    remote: String? = null,
+    policy: Policy = Policy.Standard,
+    fixed: T? = null,
 ): ConfigParam<T> = ConfigParam(key, base, effective, remote, policy, fixed)
 
 @FeaturedInternalApi
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.CLASS)
-public annotation class FeaturedKeys(public val owner: String, public vararg val keys: String)
+public annotation class FeaturedKeys(
+    public val owner: String,
+    public vararg val keys: String,
+)
 
 @FeaturedInternalApi
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.FUNCTION)
-public annotation class FeaturedConstant(public val literal: String)
+public annotation class FeaturedConstant(
+    public val literal: String,
+)
 
 public enum class Source { DEFAULT, REMOTE, COMBINED, OVERRIDE, FORCED }
 
@@ -46,11 +55,15 @@ public data class ConfigValue<T : Any>(
 
 public sealed interface ConfigReader {
     public fun <T : Any> defaultValue(param: ConfigParam<T>): T = param.effective
+
     public operator fun <T : Any> get(param: ConfigParam<T>): T = inspect(param).value
+
     public fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T>
 }
 
-public abstract class ConfigGroup<S : Any> @FeaturedInternalApi public constructor(
-    internal val project: (ConfigSnapshot) -> S,
-    internal val fields: () -> List<ConfigParam<*>>,
-)
+public abstract class ConfigGroup<S : Any>
+    @FeaturedInternalApi
+    public constructor(
+        internal val project: (ConfigSnapshot) -> S,
+        internal val fields: () -> List<ConfigParam<*>>,
+    )

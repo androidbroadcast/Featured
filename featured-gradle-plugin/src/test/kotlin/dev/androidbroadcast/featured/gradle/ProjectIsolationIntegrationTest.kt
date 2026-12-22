@@ -19,8 +19,10 @@ internal class ProjectIsolationIntegrationTest {
         root.resolve("gradle.properties").writeText("org.gradle.unsafe.isolated-projects=true\n")
         val module = temp.newFolder("library")
         val script = module.resolve("build.gradle.kts")
+
         fun configure(body: String) {
-            script.writeText("""
+            script.writeText(
+                """
                 plugins {
                     id("org.jetbrains.kotlin.jvm")
                     id("dev.androidbroadcast.featured")
@@ -29,23 +31,30 @@ internal class ProjectIsolationIntegrationTest {
                     compilerPlugin { enabled = false }
                     flags("Options") { $body }
                 }
-            """.trimIndent())
+                """.trimIndent(),
+            )
         }
         val task = ":library:generateConfigParam"
-        fun run() = GradleRunner.create().withProjectDir(root).withPluginClasspath()
-            .withArguments(task,"--configuration-cache","--build-cache","--stacktrace").build()
+
+        fun run() =
+            GradleRunner
+                .create()
+                .withProjectDir(root)
+                .withPluginClasspath()
+                .withArguments(task, "--configuration-cache", "--build-cache", "--stacktrace")
+                .build()
         configure("\"limit\"(\"items\", 42)")
         run()
         val second = run()
-        assertContains(second.output,"Reusing configuration cache")
-        assertEquals(TaskOutcome.UP_TO_DATE,second.task(task)?.outcome)
+        assertContains(second.output, "Reusing configuration cache")
+        assertEquals(TaskOutcome.UP_TO_DATE, second.task(task)?.outcome)
         val file = module.resolve("build/generated/featured/commonMain/dev/androidbroadcast/featured/generated/Options.kt")
-        assertContains(file.readText(),"42")
+        assertContains(file.readText(), "42")
         file.delete()
-        assertEquals(TaskOutcome.FROM_CACHE,run().task(task)?.outcome)
+        assertEquals(TaskOutcome.FROM_CACHE, run().task(task)?.outcome)
         configure("\"limit\"(\"items\", 17)")
         run()
-        assertContains(file.readText(),"17")
+        assertContains(file.readText(), "17")
         configure("")
         run()
         assertFalse(file.exists())

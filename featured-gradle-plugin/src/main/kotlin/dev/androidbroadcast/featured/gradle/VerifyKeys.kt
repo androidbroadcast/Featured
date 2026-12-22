@@ -18,28 +18,38 @@ import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.Opcodes
 import java.util.zip.ZipFile
 
-internal fun verifyKeys(project: Project, variant: Variant, extension: FeaturedExtension) {
+internal fun verifyKeys(
+    project: Project,
+    variant: Variant,
+    extension: FeaturedExtension,
+) {
     val owner = project.path
-    val artifacts = variant.runtimeConfiguration.incoming.artifactView { view ->
-        view.attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar")
-    }.files
-    val local = project.provider {
-        extension.groups.flatMap { group -> group.flags.map { it.key to "$owner:${group.name}.${it.name}" } }.toMap()
-    }
+    val artifacts =
+        variant.runtimeConfiguration.incoming
+            .artifactView { view ->
+                view.attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar")
+            }.files
+    val local =
+        project.provider {
+            extension.groups.flatMap { group -> group.flags.map { it.key to "$owner:${group.name}.${it.name}" } }.toMap()
+        }
     val suffix = variant.name.replaceFirstChar { it.uppercase() }
     val report = project.layout.buildDirectory.file("featured/${variant.name}/keys.txt")
-    val check = project.tasks.register("verifyFeaturedKeys$suffix",VerifyFeaturedKeys::class.java) {
-        it.local.set(local)
-        it.classpath.from(artifacts)
-        it.report.set(report)
-    }
+    val check =
+        project.tasks.register("verifyFeaturedKeys$suffix", VerifyFeaturedKeys::class.java) {
+            it.local.set(local)
+            it.classpath.from(artifacts)
+            it.report.set(report)
+        }
     variant.lifecycleTasks.registerPreBuild(check)
 }
 
 @CacheableTask
 public abstract class VerifyFeaturedKeys : DefaultTask() {
     @get:CompileClasspath public abstract val classpath: ConfigurableFileCollection
-    @get:Input public abstract val local: MapProperty<String,String>
+
+    @get:Input public abstract val local: MapProperty<String, String>
+
     @get:OutputFile public abstract val report: RegularFileProperty
 
     @TaskAction
@@ -48,7 +58,7 @@ public abstract class VerifyFeaturedKeys : DefaultTask() {
         for (file in classpath.files) {
             fun index(bytes: ByteArray) {
                 readKeys(bytes) { key, producer ->
-                    val old = owners.put(key,producer)
+                    val old = owners.put(key, producer)
                     require(old == null) { "Duplicate Featured key '$key': $old and $producer (in ${file.name})" }
                 }
             }
@@ -66,25 +76,47 @@ public abstract class VerifyFeaturedKeys : DefaultTask() {
     }
 }
 
-internal fun readKeys(bytes: ByteArray, accept: (String,String) -> Unit) {
+internal fun readKeys(
+    bytes: ByteArray,
+    accept: (String, String) -> Unit,
+) {
     val reader = ClassReader(bytes)
-    reader.accept(object : ClassVisitor(Opcodes.ASM9) {
-        override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor? {
-            if (descriptor != "Ldev/androidbroadcast/featured/FeaturedKeys;") return null
-            return object : AnnotationVisitor(Opcodes.ASM9) {
-                var owner = reader.className
-                val keys = mutableListOf<String>()
-                override fun visit(name: String?, value: Any) {
-                    if (name == "owner") owner = value as String
-                }
-                override fun visitArray(name: String?): AnnotationVisitor? {
-                    if (name != "keys") return null
-                    return object : AnnotationVisitor(Opcodes.ASM9) {
-                        override fun visit(name: String?, value: Any) { keys += value as String }
+    reader.accept(
+        object : ClassVisitor(Opcodes.ASM9) {
+            override fun visitAnnotation(
+                descriptor: String,
+                visible: Boolean,
+            ): AnnotationVisitor? {
+                if (descriptor != "Ldev/androidbroadcast/featured/FeaturedKeys;") return null
+                return object : AnnotationVisitor(Opcodes.ASM9) {
+                    var owner = reader.className
+                    val keys = mutableListOf<String>()
+
+                    override fun visit(
+                        name: String?,
+                        value: Any,
+                    ) {
+                        if (name == "owner") owner = value as String
+                    }
+
+                    override fun visitArray(name: String?): AnnotationVisitor? {
+                        if (name != "keys") return null
+                        return object : AnnotationVisitor(Opcodes.ASM9) {
+                            override fun visit(
+                                name: String?,
+                                value: Any,
+                            ) {
+                                keys += value as String
+                            }
+                        }
+                    }
+
+                    override fun visitEnd() {
+                        keys.forEach { accept(it, owner) }
                     }
                 }
-                override fun visitEnd() { keys.forEach { accept(it,owner) } }
             }
-        }
-    }, ClassReader.SKIP_CODE or ClassReader.SKIP_FRAMES or ClassReader.SKIP_DEBUG)
+        },
+        ClassReader.SKIP_CODE or ClassReader.SKIP_FRAMES or ClassReader.SKIP_DEBUG,
+    )
 }
