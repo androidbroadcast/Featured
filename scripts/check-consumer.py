@@ -69,6 +69,8 @@ def bytecode(mode):
         assert "iconst_0" in text and "iconst_1" in text
 
 
+quick = prepare("android-quick-start")
+run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
 run("binary", ":binary:publishToMavenLocal")
 matrix = [":app:assemble", ":app:test", ":client:test", ":client:run", ":shared:compileKotlinIosArm64"]
 if args.ios:
@@ -93,6 +95,7 @@ for variant in ["prodDebug", "prodRelease", "qaRelease", "qaDebug"]:
         out = run(config, ":app:dependencies", "--configuration", config)
         assert ("featured-overrides" in out) == (variant == "qaDebug")
         assert "featured-testing" not in out and "featured-legacy-core" not in out and " FAILED" not in out
+        assert "org.jetbrains.kotlin:kotlin-reflect:" not in out
 
 for path in (app / "build/outputs/apk").rglob("*.apk"):
     with zipfile.ZipFile(path) as archive:

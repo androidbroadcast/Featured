@@ -15,6 +15,7 @@ android {
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        aarMetadata { minCompileSdk = libs.versions.alpha.minCompileSdk.get().toInt() }
         minSdk =
             libs.versions.alpha.minSdk
                 .get()
