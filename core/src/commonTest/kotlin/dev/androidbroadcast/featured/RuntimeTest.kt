@@ -174,6 +174,40 @@ internal class RuntimeTest {
         }
 
     @Test
+    fun closingTheInitiatorDoesNotCancelAnAppOwnedRefreshOrTearASnapshot() =
+        runTest {
+            val remote = Remote()
+            val started = CompletableDeferred<Unit>()
+            val publish = CompletableDeferred<Unit>()
+            remote.publish("size" to "42", "on" to "true")
+            remote.action = {
+                started.complete(Unit)
+                publish.await()
+                remote.publish("size" to "71", "on" to "false")
+                UpdateResult.Success
+            }
+            val caller = Featured.create { provider(remote) }
+            val peer = Featured.create { provider(remote) }
+            val refresh = async { caller.refresh() }
+            started.await()
+            val frozen = caller.configValues.snapshot()
+            peer.configValues.snapshots(group).test {
+                assertEquals(true to 42, awaitItem())
+                caller.close()
+                caller.close()
+                assertFailsWith<IllegalStateException> { caller.refresh() }
+                publish.complete(Unit)
+                assertEquals(UpdateResult.Success, refresh.await())
+                assertEquals(false to 71, awaitItem())
+                peer.close()
+                awaitComplete()
+            }
+            assertEquals(1, remote.calls)
+            assertEquals(0, remote.active.subscriptionCount.value)
+            assertEquals(true to 42, frozen[flag] to frozen[limit])
+        }
+
+    @Test
     fun coherentPublicationAndClose() =
         runTest {
             val remote = Remote()

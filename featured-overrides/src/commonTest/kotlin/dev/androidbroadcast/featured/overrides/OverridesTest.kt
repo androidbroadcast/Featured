@@ -11,7 +11,9 @@ import dev.androidbroadcast.featured.UpdateResult
 import dev.androidbroadcast.featured.activeValues
 import dev.androidbroadcast.featured.generatedParam
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -105,6 +107,41 @@ internal class OverridesTest {
                 assertEquals(6, old[size])
                 bob.close()
                 awaitComplete()
+            }
+        }
+
+    @Test
+    fun cancellationFinishesAnAcceptedWriteButDropsAQueuedWrite() =
+        runTest {
+            val store = Store()
+            val shared = FeaturedOverrides(store)
+            val writer = Featured.create { overrides(shared) }
+            val reader = Featured.create { overrides(shared) }
+            val started = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            store.waits = {
+                started.complete(Unit)
+                finish.await()
+            }
+            val before = reader.configValues.snapshot()
+            val accepted = async { writer.configValues.override(size, 6) }
+            started.await()
+            val queued = async(start = CoroutineStart.UNDISPATCHED) { reader.configValues.override(size, 7) }
+            queued.cancelAndJoin()
+            accepted.cancel()
+            writer.close()
+            assertEquals(40, reader.configValues[size])
+            assertEquals(emptyMap(), store.entries)
+            finish.complete(Unit)
+            accepted.join()
+            assertEquals("6", store.entries["limit"])
+            assertEquals(6, reader.configValues[size])
+            assertEquals(40, before[size])
+            reader.close()
+            Featured.create { overrides(FeaturedOverrides(store)) }.use { reopened ->
+                assertEquals(6, reopened.configValues[size])
+                reopened.configValues.resetOverride(size)
+                assertEquals(40, reopened.configValues[size])
             }
         }
 
