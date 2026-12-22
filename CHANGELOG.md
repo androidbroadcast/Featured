@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- After a shared provider publishes a fresh active version, every session reports missing keys
+  consistently. The opening error and previously captured snapshots keep their original diagnostics. (#373)
+
 ### Earlier development work before the alpha redesign
 
 ### Added

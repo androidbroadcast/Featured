@@ -54,6 +54,7 @@ public class FeaturedBuilder internal constructor() {
 public class Featured private constructor(
     private val provider: RemoteConfig?,
     binding: LayerBinding?,
+    /** Opening failure, retained for diagnostics even after the active source recovers. */
     public val initializationError: Throwable?,
 ) : AutoCloseable {
     private val closed = MutableStateFlow(false)
@@ -118,10 +119,12 @@ public class ConfigValues internal constructor(
     private val closed: StateFlow<Boolean>,
     failed: Boolean,
 ) : ConfigReader {
-    private val initializationFailed = MutableStateFlow(failed)
+    // A failed initialization describes the active version at that point. A peer can
+    // replace it without ever calling a command on this session.
+    private val failedVersion = MutableStateFlow(if (failed) provider?.active?.value else null)
 
     internal fun recovered() {
-        initializationFailed.value = false
+        failedVersion.value = null
     }
 
     // Double collect: the remote read is the linearization point. A writer never
@@ -129,11 +132,12 @@ public class ConfigValues internal constructor(
     private fun capture(readRemote: Boolean = true): Frame {
         val state = binding?.state
         while (true) {
-            val failed = initializationFailed.value
+            val failed = failedVersion.value
             val before = state?.value
             val remote = if (readRemote) provider?.active?.value else null
-            if (before === state?.value && failed == initializationFailed.value) {
-                return Frame(remote, before?.entries.orEmpty(), failed)
+            if (before === state?.value && failed === failedVersion.value) {
+                if (remote != null && failed != null && remote !== failed) recovered()
+                return Frame(remote, before?.entries.orEmpty(), failed != null && failed === remote)
             }
         }
     }

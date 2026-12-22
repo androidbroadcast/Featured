@@ -290,6 +290,48 @@ internal class RuntimeTest {
         }
 
     @Test
+    fun newActiveVersionSupersedesFailedInitializationAcrossSessions() =
+        runTest {
+            val offline = IllegalStateException("offline")
+            val remote = Remote().apply { startup = offline }
+            val first = Featured.create { provider(remote) }
+            val before = first.configValues.snapshot()
+            remote.startup = null
+            val peer = Featured.create { provider(remote) }
+            val failed = ConfigValue(40, Source.DEFAULT, CandidateStatus.ERROR)
+            val missing = ConfigValue(40, Source.DEFAULT, CandidateStatus.MISSING)
+
+            remote.action = { UpdateResult.Failure(offline) }
+            assertEquals(UpdateResult.Failure(offline), peer.refresh())
+            assertEquals(failed, first.configValues.inspect(limit))
+            remote.action = {
+                remote.publish()
+                UpdateResult.Success
+            }
+            first.configValues.observe(limit).test {
+                assertEquals(40, awaitItem())
+                assertEquals(UpdateResult.Success, peer.refresh())
+                assertEquals(missing, peer.configValues.inspect(limit))
+                assertEquals(missing, first.configValues.inspect(limit))
+                testScheduler.runCurrent()
+                expectNoEvents()
+                remote.publish("size" to "42")
+                assertEquals(42, awaitItem())
+                val inserted = first.configValues.snapshot()
+                peer.close()
+                remote.publish()
+                assertEquals(40, awaitItem())
+                assertEquals(missing, first.configValues.inspect(limit))
+                assertEquals(ConfigValue(42, Source.REMOTE, CandidateStatus.PRESENT), inserted.inspect(limit))
+                first.close()
+                awaitComplete()
+            }
+            assertSame(offline, first.initializationError)
+            assertNull(peer.initializationError)
+            assertEquals(failed, before.inspect(limit))
+        }
+
+    @Test
     fun fetchDoesNotHealAnUnavailableActiveSource() =
         runTest {
             val notification = PendingUpdate(setOf("size"))

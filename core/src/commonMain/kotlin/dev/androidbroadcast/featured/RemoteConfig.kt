@@ -30,7 +30,11 @@ public fun activeValues(values: Map<String, String>): StableValues {
     return StableValues { copy[it] }
 }
 
-/** App-owned. Publish a new version on every activation, never mutate an old version. */
+/**
+ * App-owned. Publish a fresh immutable version on every activation, even for an empty map.
+ * A new version supersedes an initialization failure for all sessions sharing this provider.
+ * Without a publication, successful refresh or activation confirms recovery only for its caller.
+ */
 public interface RemoteConfig {
     public val active: StateFlow<RemoteValues>
     public val updates: Flow<PendingUpdate> get() = unsupported("updates")
