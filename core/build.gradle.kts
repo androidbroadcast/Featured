@@ -18,6 +18,9 @@ plugins {
 
 kotlin {
     explicitApi()
+    compilerOptions {
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
+    }
 
     android {
         namespace = "dev.androidbroadcast.featured.core"
@@ -51,6 +54,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(libs.alpha.stdlib)
             api(libs.kotlinx.coroutines.core)
         }
 

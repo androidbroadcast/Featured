@@ -10,11 +10,13 @@ kotlin {
     explicitApi()
     jvmToolchain(17)
     compilerOptions {
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
         jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
 dependencies {
+    api(libs.alpha.stdlib)
     api(project(":featured-testing"))
     api(libs.junit)
     testImplementation(project(":featured-overrides"))

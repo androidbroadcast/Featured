@@ -84,6 +84,7 @@ mavenPublishing {
 }
 
 dependencies {
+    api(libs.alpha.stdlib)
     api(project(":core"))
 
     api(platform(libs.firebase.bom))
@@ -104,6 +105,7 @@ dependencies {
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     if (!name.contains("Test")) {
         compilerOptions {
+            languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
             freeCompilerArgs.add("-Xexplicit-api=strict")
         }
     }

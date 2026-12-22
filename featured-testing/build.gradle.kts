@@ -10,6 +10,9 @@ plugins {
 
 kotlin {
     explicitApi()
+    compilerOptions {
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
+    }
     jvmToolchain(17)
 
     android {
@@ -42,6 +45,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(libs.alpha.stdlib)
             api(projects.core)
         }
 
