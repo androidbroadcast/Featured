@@ -91,3 +91,7 @@
 - Поставка. Независимый прогон в стандартном Maven Local (featured-independent-daiemgn2) прошёл. В отдельный пустой Maven Local опубликованы только 27 координат альфы. Содержимое ZIP сверено после распаковки побайтно. check-publications.py и check-consumer.py --compatibility --offline прошли на распакованном каталоге (featured-independent-v87yn8p5).
 
 - Android 10 API 29 и Android 17 API 37.2 с 16 КБ. На API 29 автономный qaDebug показал 40 / 2 · Pay, на API 37.2 prodStaging из распакованной публикации показал 20 / 3 · Pay. На API 37.2 первый запуск CheckoutUiTest обнаружил NoSuchMethodException в Espresso 3.5.0. В тестовый APK подключена версия 3.7.0 из существующего каталога. Повторные CheckoutUiTest и OfflineFirebaseSdkTest на обеих системах прошли.
+
+- На API 36 оба инструментальных теста также прошли с Espresso 3.7.0. Все выделенные устройства освобождены. Повторный полный прогон full4 прошёл за 2m12s, 750 задач. В XML JVM и Android unit 492 теста без ошибок и пропусков. Пороги Kover сохранены.
+
+- Добавлен MinSdkTest в qaDebug автономного клиента. Robolectric 4.16.1 на Android 6.0.1 API 23 проверил readers, перезагрузку файла после записи и сброса и отложенное чтение снимка. Нативного запуска на API 23 не было. Повторная чистая сборка клиента теперь с --rerun-tasks. В featured-independent-tkv0ldug проверена распакованная альфа, 14 Android unit, один JVM, два Quick Start, 471 задача при повторе, полный скрипт PASS.

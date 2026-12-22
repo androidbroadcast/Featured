@@ -45,6 +45,8 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.11.0")
     testImplementation("dev.androidbroadcast.featured:featured-testing")
     testImplementation("dev.androidbroadcast.featured:featured-testing-junit4")
+    add("testQaImplementation", "androidx.test.ext:junit:1.3.0")
+    add("testQaImplementation", "org.robolectric:robolectric:4.16.1")
 }
 featured {
     packageName = "qa.app"
