@@ -68,11 +68,33 @@ suspend fun tryCheckout() {
 
 Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, open one session per user and close it on sign-out.
 
+## Switch screens in Compose
+
+Add `implementation("dev.androidbroadcast.featured:featured-compose:2.0.0-alpha01")` to your Compose module. Pass `session.configValues` as `values` to your composable. [Full example with imports](https://github.com/androidbroadcast/Featured/wiki/V2-Compose#switch-checkout-screens)
+
+```kotlin
+val useNewCheckout by values.collectAsState(CheckoutFlags.newCheckout)
+if (useNewCheckout) NewCheckoutScreen() else ClassicCheckoutScreen()
+```
+
+## Configure the rollout
+
+Add a rule next to `remoteKey(...)` in the `"newCheckout"` block. Match your exact Android variant or Kotlin target name.
+
+| Goal | Gradle Kotlin DSL |
+| --- | --- |
+| Default to the new screen in [Android debug builds](https://github.com/androidbroadcast/Featured/wiki/V2-Builds) | `defaultFor("debug", true)` |
+| Always show the classic screen in Android release builds | `forceFor("release", false)` |
+| Default to the new screen on the [KMP JVM target](https://github.com/androidbroadcast/Featured/wiki/V2-Multiplatform) | `defaultFor(target("jvm"), true)` |
+| [Require server opt-in](https://github.com/androidbroadcast/Featured/wiki/V2-Resolution#choose-a-resolver) even with `default = true` | `resolver(Resolver.RemoteRequired)` |
+
+For the last example, import `dev.androidbroadcast.featured.gradle.Resolver` in `build.gradle.kts`.
+
 ## How it works
 
-- **Typed values.** Use `Boolean`, `Int`, `Long`, `Double` or `String`. Android and JVM app builds also catch [duplicate keys across modules](https://github.com/androidbroadcast/Featured/wiki/V2-Modules).
+- **Typed values.** Use a [default value](https://github.com/androidbroadcast/Featured/wiki/V2-Flags#add-more-types) of type `Boolean`, `Int`, `Long`, `Double` or `String`. Android and JVM app builds also catch [duplicate keys across modules](https://github.com/androidbroadcast/Featured/wiki/V2-Modules).
 - **Reads stay in memory.** You decide when to [fetch and activate changes](https://github.com/androidbroadcast/Featured/wiki/V2-Updates) from [Firebase](https://github.com/androidbroadcast/Featured/wiki/V2-Firebase) or [your own provider](https://github.com/androidbroadcast/Featured/wiki/V2-Providers).
-- **Snapshots.** [Observe changes in Compose](https://github.com/androidbroadcast/Featured/wiki/V2-Compose) or [take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions) to keep one checkout consistent.
+- **Snapshots.** [Take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions#take-one-snapshot-per-order) to keep the same screen and cart limit for an entire order.
 - **Test both paths.** [Set a flag in a test](https://github.com/androidbroadcast/Featured/wiki/V2-Testing) or [enable overrides in a QA build](https://github.com/androidbroadcast/Featured/wiki/V2-Overrides).
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
