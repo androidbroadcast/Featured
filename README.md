@@ -6,7 +6,7 @@ Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flag
 
 ## 1. Add Featured
 
-Add `mavenCentral()` to both repository blocks in [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#repositories). Merge **one** snippet into your module’s `build.gradle.kts`.
+In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#repositories), include `mavenCentral()` in both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`. Merge **one** snippet into your module’s `build.gradle.kts`.
 
 **Android app** · minSdk 23+ · compileSdk 36+
 
@@ -34,7 +34,7 @@ dependencies {
 
 ## 2. Declare a flag
 
-In the same `build.gradle.kts`, give the new checkout a safe default and a remote key.
+In the same `build.gradle.kts`, keep the classic checkout by default.
 
 ```kotlin
 featured {
@@ -49,7 +49,7 @@ featured {
 
 ## 3. Read it in Kotlin
 
-Build the module once to generate the Kotlin API. Put this in `src/main/kotlin` on Android or `src/commonMain/kotlin` in a shared module.
+Build once to generate the Kotlin API. Use `src/main/kotlin` on Android or `src/commonMain/kotlin` in a shared module.
 
 ```kotlin
 import dev.androidbroadcast.featured.ConfigReader
@@ -66,13 +66,13 @@ suspend fun tryCheckout() {
 }
 ```
 
-Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, keep the session open until sign-out.
+Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, open one session per user and close it on sign-out.
 
 ## How it works
 
-- **Typed values.** Use `Boolean`, `Int`, `Long`, `Double` or `String`. The compiler checks each use.
+- **Typed values.** Use `Boolean`, `Int`, `Long`, `Double` or `String`. Android and JVM app builds also catch [duplicate keys across modules](https://github.com/androidbroadcast/Featured/wiki/V2-Modules).
 - **Reads stay in memory.** You decide when to [fetch and activate changes](https://github.com/androidbroadcast/Featured/wiki/V2-Updates) from [Firebase](https://github.com/androidbroadcast/Featured/wiki/V2-Firebase) or [your own provider](https://github.com/androidbroadcast/Featured/wiki/V2-Providers).
-- **Live or frozen.** [Observe changes in Compose](https://github.com/androidbroadcast/Featured/wiki/V2-Compose) or [take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions) to keep one checkout consistent.
+- **Snapshots.** [Observe changes in Compose](https://github.com/androidbroadcast/Featured/wiki/V2-Compose) or [take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions) to keep one checkout consistent.
 - **Test both paths.** [Set a flag in a test](https://github.com/androidbroadcast/Featured/wiki/V2-Testing) or [enable overrides in a QA build](https://github.com/androidbroadcast/Featured/wiki/V2-Overrides).
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
