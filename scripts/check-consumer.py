@@ -70,7 +70,7 @@ def bytecode(mode):
     text = subprocess.check_output(["javap", "-c", str(source)], text=True)
     (LOGS / f"{mode}.javap").write_text(text)
     assert "Function0.invoke" in text and "isSafeEnabled" in text
-    for name in ("isBannerEnabled", "isEntryEnabled"):
+    for name in ("isBannerEnabled", "isEntryEnabled", "getLow", "getDelay", "getRate", "getMessage"):
         assert (name in text) == (mode == "off"), text
     if mode == "on":
         assert "iconst_0" in text and "iconst_1" in text
@@ -109,7 +109,7 @@ apk = app / "build/outputs/apk/qa/debug/app-qa-debug.apk"
 assert keys.read_text().count("lib.entry=") == 1
 assert "binary.banner=" in keys.read_text()
 
-for variant in ["prodDebug", "prodRelease", "qaRelease", "qaDebug"]:
+for variant in ["prodDebug", "prodRelease", "qaRelease", "qaDebug", "qaStaging", "prodStaging"]:
     for kind in ["CompileClasspath", "RuntimeClasspath"]:
         config = variant + kind
         out = run(config, ":app:dependencies", "--configuration", config)
@@ -117,7 +117,9 @@ for variant in ["prodDebug", "prodRelease", "qaRelease", "qaDebug"]:
         assert "featured-testing" not in out and "featured-legacy-core" not in out and " FAILED" not in out
         assert "org.jetbrains.kotlin:kotlin-reflect:" not in out
 
-for path in (app / "build/outputs/apk").rglob("*.apk"):
+apks = list((app / "build/outputs/apk").rglob("*.apk"))
+assert len(apks) == 6, apks
+for path in apks:
     with zipfile.ZipFile(path) as archive:
         dex = b"".join(archive.read(x) for x in archive.namelist() if x.endswith(".dex"))
         assert dex and b"dev/androidbroadcast/featured/testing/" not in dex

@@ -17,6 +17,10 @@ featured {
     visibility = FeaturedVisibility.PUBLIC
     flags("BinaryFlags") {
         "banner"(key = "binary.banner", default = false) { forceFor("release", true) }
+        "low"(key = "binary.int", default = 1) { forceFor("release", Int.MIN_VALUE) }
+        "delay"(key = "binary.long", default = 1L) { forceFor("release", Long.MIN_VALUE) }
+        "rate"(key = "binary.double", default = 1.0) { forceFor("release", -0.0) }
+        "message"(key = "binary.text", default = "empty") { forceFor("release", "К оплате\n\"5\$\"") }
     }
 }
 afterEvaluate {

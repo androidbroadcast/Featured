@@ -50,6 +50,7 @@ class ContractTest {
         )
         assertEquals(1, calls)
         assertTrue(binaryProbe(values))
+        assertEquals(listOf(Int.MIN_VALUE, Long.MIN_VALUE, -0.0, "К оплате\n\"5\$\""), fixedTypes(values))
         assertTrue(policyProbe(values))
         assertEquals(1, values.getTargetNumber())
         assertEquals("Pay", values.readHeading())
@@ -60,6 +61,10 @@ class ContractTest {
         assertEquals(8000L, values.getDuration())
         assertEquals(expected == 40, values.isCheckoutEnabled())
         val live = checkNotNull(installed).configValues
+        val group = kotlinx.coroutines.runBlocking { live.snapshot(AppFlags) }
+        assertEquals(71, group.maxItems)
+        assertEquals(live.inspect(AppFlags.maxItems), group.inspect(AppFlags.maxItems))
+        assertEquals(live.getMaxItems(), live[AppFlags.maxItems])
         assertEquals(71, live.getCount())
         assertEquals(71, live.getMaxItems())
         assertEquals(0, rule.remote.refreshCount)

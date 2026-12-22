@@ -16,6 +16,10 @@ import dev.androidbroadcast.featured.compose.collectAsState
 import dev.androidbroadcast.featured.firebase.FirebaseConfigValueProvider
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import qa.binary.getDelay
+import qa.binary.getLow
+import qa.binary.getMessage
+import qa.binary.getRate
 import qa.binary.isBannerEnabled
 import qa.library.getCount
 import qa.library.isEntryEnabled
@@ -25,6 +29,9 @@ import qa.shared.getTargetNumber
 fun firebaseAdapter(sdk: FirebaseRemoteConfig) = FirebaseConfigValueProvider(sdk)
 
 fun binaryProbe(reader: ConfigReader): Boolean = reader.isBannerEnabled()
+
+fun fixedTypes(reader: ConfigReader): List<Any> =
+    listOf(reader.getLow(), reader.getDelay(), reader.getRate(), reader.getMessage())
 
 fun libraryProbe(reader: () -> ConfigReader): Boolean = reader().isEntryEnabled()
 
