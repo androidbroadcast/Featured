@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Measure a 50-module Android release, rotating matched consumers between repetitions."""
+import argparse
+from contextlib import contextmanager
+import csv
+from pathlib import Path
+import re
+import subprocess
+import time
+import zipfile
+
+from fixture import MODES, ROOT, prepare
+
+GRADLE = [ROOT / "gradlew", "--console=plain", "--no-scan", "--max-workers=4"]
+ASSEMBLE = ":app:assembleRelease"
+VERIFY = ":app:verifyFeaturedKeysRelease"
+KEYS = "app/build/featured/release/keys.txt"
+APK = "app/build/outputs/apk/release/app-release.apk"
+CASES = ("clean", "noop", "no-cc", "restore", "body", "abi", "key")
+HEADER = ("n,case,mode,round,ms,configuration,verify,generated,compiled,cached,r8,executed,apk_bytes,dex_bytes,"
+          "daemon_started").split(",")
+
+
+def registry(work):
+    return f"-Dorg.gradle.daemon.registry.base={work / '.daemons'}"
+
+
+@contextmanager
+def isolated(work):
+    # Keep the wrapper distribution and artifact caches. The registry belongs to
+    # this newly generated directory, so retiring a batch leaves IDE builds alone.
+    try:
+        yield
+    finally:
+        if any((work / ".daemons").glob("*/daemon-*.out.log")):
+            subprocess.run([*GRADLE, registry(work), "--stop"], cwd=work, check=True, stdout=subprocess.DEVNULL)
+
+
+def build(project, log, args):
+    with log.open("w") as stream:
+        start = time.perf_counter_ns()
+        cmd = [*GRADLE, registry(project.parent), *args]
+        result = subprocess.run(cmd, cwd=project, stdout=stream, stderr=subprocess.STDOUT)
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+    text = log.read_text()
+    if result.returncode or "BUILD SUCCESSFUL" not in text or "Featured IR disabled" in text:
+        raise RuntimeError(f"Failed build in {log}\n{text[-1800:]}")
+    if not any((project.parent / ".daemons").glob("*/daemon-*.out.log")):
+        raise RuntimeError("Gradle did not use the project-specific daemon registry")
+    return round(elapsed, 2), text
+
+
+def edit(project, case, step):
+    source = project / "feature0/src/main/kotlin/Feature.kt"
+    if case == "body":
+        body, hits = re.subn(r"base\(\): Int = \d+", f"base(): Int = {step + 1}", source.read_text())
+    elif case == "abi":
+        body = re.sub(r"public fun change\d+.*\n", "", source.read_text())
+        body += f"public fun change{step}(): Int = {step}\n"
+        hits = 1
+    elif case == "key":
+        if project.name != "plain":
+            source = project / "feature0/build.gradle.kts"
+        body, hits = re.subn(r'"rule\.0(?:\.edit\d+)?"', f'"rule.0.edit{step}"', source.read_text())
+    else:
+        return
+    if hits != 1 or body == source.read_text():
+        raise ValueError(f"Expected a single {case} edit in {source}")
+    source.write_text(body)
+
+
+def sizes(project):
+    apk = project / APK
+    with zipfile.ZipFile(apk) as archive:
+        dex = sum(entry.file_size for entry in archive.infolist() if entry.filename.endswith(".dex"))
+    if not dex:
+        raise ValueError(f"Empty DEX in {apk}")
+    return apk.stat().st_size, dex
+
+
+def keys(project, n):
+    report = project / KEYS
+    if project.name == "plain":
+        if report.exists():
+            raise ValueError("Unexpected baseline verification")
+        return set()
+    rows = report.read_text().splitlines()
+    result = {line.split("=")[0] for line in rows}
+    if len(result) != n or len(rows) != n or not {"gate.off", "gate.on", "gate.dynamic", "gate.fallback"} <= result:
+        raise ValueError(f"Unexpected keys in {report}")
+    return result
+
+
+def sample(project, n, case, step, record):
+    edit(project, case, step)
+    args = ["--offline", "--build-cache" if case == "restore" else "--no-build-cache",
+            "--no-configuration-cache" if case == "no-cc" else "--configuration-cache"]
+    if case in ("clean", "restore"):
+        args.append("clean")
+    args.append(ASSEMBLE)
+    log = project.parent / f"{case}-{step}-{project.name}.log"
+    elapsed, text = build(project, log, args)
+    index = keys(project, n)
+    if case == "key" and index and f"rule.0.edit{step}" not in index:
+        raise ValueError(f"Stale verification in {log}")
+    tasks = {p: status or "ran" for p, status in re.findall(r"^> Task (:[^\s]+)(?: ([^\n]*))?$", text, re.M)}
+    ran = [p for p, status in tasks.items() if status == "ran"]
+    config = "off" if case == "no-cc" else "reused" if "Reusing configuration cache" in text else "stored"
+    if config == "stored" and "Configuration cache entry stored" not in text:
+        raise ValueError(f"Missing cache outcome in {log}")
+    if record and case not in ("key", "no-cc") and config != "reused":
+        raise ValueError(f"Unexpected configuration in {log}")
+    if ASSEMBLE not in tasks or (index and VERIFY not in tasks):
+        raise ValueError(f"Missing task in {log}")
+    if record and case == "restore" and index and tasks[VERIFY] != "FROM-CACHE":
+        raise ValueError(f"Expected restored report in {log}")
+    if case in ("body", "abi", "key") and ":feature0:compileKotlin" not in ran:
+        raise ValueError(f"Missing recompile in {log}")
+    return [elapsed, config, tasks.get(VERIFY, "-"), sum(":generateConfigParam" in p for p in ran),
+            sum(p.endswith((":compileKotlin", ":compileReleaseKotlin")) for p in ran),
+            list(tasks.values()).count("FROM-CACHE"), tasks.get(":app:minifyReleaseWithR8", "-"),
+            len(ran), *sizes(project), int("Starting a Gradle Daemon" in text)]
+
+
+def schedule(case, count, order, modes):
+    if order == "blocked":
+        # A developer iterating on one project leaves it warm in the daemon.
+        # Rotate which mode starts each case to spread host drift across modes.
+        start = CASES.index(case) % len(modes)
+        for mode in modes[start:] + modes[:start]:
+            for i in range(count):
+                yield i, mode
+    else:
+        for i in range(count):
+            start = i % len(modes)
+            for mode in modes[start:] + modes[:start]:
+                yield i, mode
+
+
+def series(args, n, writer, stream):
+    work = args.out / str(n)
+    modes = MODES[1:] if args.ir_pair else MODES
+    with isolated(work):
+        for mode in modes:
+            project = work / mode
+            prepare(project, mode, n)
+            print(f"Preparing {project}", flush=True)
+            build(project, work / f"prepare-{mode}.log",
+                  ["--no-build-cache", "--configuration-cache", *(["--offline"] if args.offline else []), ASSEMBLE])
+            keys(project, n)
+    for case in args.cases:
+        with isolated(work):
+            for i, mode in schedule(case, args.warmups + args.runs, args.order, modes):
+                run = i + 1 - args.warmups
+                result = sample(work / mode, n, case, i + 1, run > 0)
+                print(n, case, mode, run, *result[:6], flush=True)
+                if run > 0:
+                    if result[-1]:
+                        raise RuntimeError(f"Daemon restarted during {case} {mode} round {run}")
+                    writer.writerow([n, case, mode, run, *result])
+                    stream.flush()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True, help="new directory outside the checkout")
+    parser.add_argument("--sizes", type=int, nargs="+", choices=(10, 50, 100, 1000), default=[50])
+    parser.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
+    parser.add_argument("--warmups", type=int, default=2)
+    parser.add_argument("--runs", type=int, default=6)
+    parser.add_argument("--order", choices=("rotating", "blocked"), default="rotating")
+    parser.add_argument("--ir-pair", action="store_true", help="compare only the two Featured consumers")
+    parser.add_argument("--offline", action="store_true", help="also use the local cache during preparation")
+    args = parser.parse_args()
+    if min(args.runs, args.warmups) < 1:
+        parser.error("Use at least one warmup and one measurement")
+    if len(set(args.sizes)) != len(args.sizes) or len(set(args.cases)) != len(args.cases):
+        parser.error("Use unique sizes and cases")
+    args.out = args.out.resolve()
+    args.out.mkdir(parents=True, exist_ok=False)
+    with (args.out / "builds.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(HEADER)
+        for n in args.sizes:
+            series(args, n, writer, stream)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:allowBackup="false" android:label="Build probe">
+        <activity android:name="bench.app.MainActivity" android:exported="true" />
+    </application>
+</manifest>

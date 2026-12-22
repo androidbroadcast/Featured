@@ -1,0 +1,15 @@
+// Diagnostics only. Time the published verification action without altering its inputs.
+gradle.projectsEvaluated {
+    def app = rootProject.project(':app')
+    app.tasks.named("verifyFeaturedKeysRelease").configure { task ->
+        long start
+        task.doFirst {
+            def files = task.classpath.files
+            new File(app.buildDir, 'scan-paths.txt').text = files.collect { it.absolutePath }.join('\n')
+            start = System.nanoTime()
+        }
+        task.doLast {
+            println("VERIFICATION_NS=" + (System.nanoTime() - start))
+        }
+    }
+}
