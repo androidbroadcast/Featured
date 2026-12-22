@@ -53,3 +53,7 @@
 - Изоляция Android-классов плагина проверена на чистом Kotlin/JVM без AGP, 2.4.20: предупреждение Featured IR disabled, Fallback OK. :featured-gradle-plugin:test, корневые test jvmTest checkAndroidApi :android-api-compat:test и assembleDebug lint прошли.
 
 - python3 scripts/check-consumer.py --offline: PASS, новая сборка featured-independent-86tt6cq6, без includeBuild. Положительные и отрицательные проверки G01–02, G04–06, G08–09, проверка DEX всех APK, последний ключ, clean repeat. Kotlin/JVM 2.3.0 также отработал с отключением IR. SpotlessApply исправил форматирование, полную проверку повторить после финальных правок.
+
+- Повторная проверка Apple через Simlock, iPhone 17 iOS 27.2. Задачи linkDebugTestIosSimulatorArm64 и линковка фреймворков прошли. На симуляторе core 6, NSUserDefaults 38, testing 3, overrides 2, Compose 1 и sample 1 тест прошли. G03 отдельно пройден в shared независимой сборки с targetNumber = 4 на симуляторе. iosArm64 только скомпилирован.
+
+- R06 на iOS дополнен реальным циклом записи в приватный каталог симулятора, повторным открытием, заменой и очисткой файла. Все 3 теста featured-overrides на iOS прошли.
