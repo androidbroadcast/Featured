@@ -1,54 +1,36 @@
-# featured-gradle-plugin
+# Featured Gradle plugin · 2.0.0-alpha01
 
-Gradle plugin for the [Featured](../README.md) configuration management library.
-
-Apply it to a module and declare flags in the `featured { }` DSL block; the plugin generates
-typed `ConfigParam` objects, `ConfigValues` extension functions, and R8 shrinker rules.
-
-## Enum flags
-
-Declare an enum-typed flag with the `enum(...)` DSL function:
+Apply `dev.androidbroadcast.featured` to each Kotlin library that owns declarations and `dev.androidbroadcast.featured.application` to the Android application. Use version `2.0.0-alpha01` for both. The application marker applies the same generator and enables application wiring even when the app has zero groups. Add `dev.androidbroadcast.featured:featured-core:2.0.0-alpha01` to the module. Use `api` for a library exposing parameters.
 
 ```kotlin
-// build.gradle.kts
+import dev.androidbroadcast.featured.gradle.FeaturedVisibility
+import dev.androidbroadcast.featured.gradle.Resolver
+
 featured {
-    localFlags {
-        enum(
-            key = "checkout_variant",
-            typeFqn = "com.example.CheckoutVariant",
-            default = "LEGACY",
-        )
+    packageName = "example.checkout"
+    flags("CheckoutFlags") {
+        visibility = FeaturedVisibility.PUBLIC
+        "entry"(key = "checkout.entry", default = false) {
+            remoteKey("checkout_enabled")
+            resolver(Resolver.RemoteRequired)
+            forceFor("release", false)
+        }
+        "limit"(key = "checkout.limit", default = 20) {
+            defaultFor("debug", 40)
+            getter = "readLimit"
+        }
     }
 }
 ```
 
-### Runtime converter requirement (Android / JVM)
+Here `debug` and `release` are complete variant names of an unflavored Android module. Use the actual variant names in a flavored module. KMP selects `target("jvm")` or another declared Kotlin target. Plain Kotlin/JVM uses base values. Build once to populate `build/generated/featured`. Import generated extensions alongside the group.
 
-Storage-backed local providers serialize values as strings. Before the first read or write of
-an enum flag you must register an `enumConverter` on the provider, otherwise the provider
-throws `IllegalArgumentException` synchronously.
+Android applications validate the active runtime graph via `verifyFeaturedKeys<Variant>` before packaging. JVM applications use `verifyFeaturedKeysJvm`. A second declaration of any key fails, including identical declarations. A shared producer reached by two dependency paths counts once. Different keys can read the same remote value.
 
-Affected providers and the required registration call:
+Use `overrides { enableFor("qaDebug") }` only inside an Android application's `featured` block. Use `compilerPlugin { enabled = false }` to disable IR. Only Kotlin 2.4.21 loads the IR artifact. Only generated extension calls with an active `forceFor` can be folded.
 
-| Provider | Registration |
-|---|---|
-| `DataStoreConfigValueProvider` | `provider.registerConverter(enumConverter<MyEnum>())` |
-| `JavaPreferencesConfigValueProvider` | `provider.registerConverter(enumConverter<MyEnum>())` |
-| `SharedPreferencesProviderConfig` | `provider.registerConverter(enumConverter<MyEnum>())` |
-
-`FirebaseConfigValueProvider` handles enums automatically via reflection — no registration
-is needed.
-
-```kotlin
-// Runtime wiring example (DataStore)
-val provider = DataStoreConfigValueProvider(dataStore).apply {
-    registerConverter(enumConverter<CheckoutVariant>())
-}
-val configValues = ConfigValues(localProvider = provider)
-```
-
-### iOS caveat
-
-`NSUserDefaultsConfigValueProvider` does not support enums at this time — it has no converter
-API. Use a `String` flag as a workaround on iOS and convert the raw value to your enum manually
-at the call site.
+- [Small Android example](../integration/android-quick-start)
+- [Applied script and buildSrc classpath](../integration/maven-local/library/featured.gradle.kts)
+- [KMP target rules](../integration/maven-local/shared/build.gradle.kts)
+- [Integration and publication steps](../docs/specs/2.0-alpha01/07-integration.md)
+- [Verification script](../scripts/check-consumer.py)

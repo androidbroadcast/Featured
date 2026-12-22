@@ -1,22 +1,60 @@
-# featured-testing
+# Featured tests
 
-Test helpers for code that depends on `ConfigValues`.
+Use `dev.androidbroadcast.featured:featured-testing:2.0.0-alpha01` in `commonTest` or the relevant test configuration. Use `dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-alpha01` for JUnit 4 on Android or JVM. Neither belongs on a production runtime classpath.
 
-## Usage
-
-Add as `testImplementation` only — never ship in production.
+## One decision
 
 ```kotlin
-testImplementation("dev.androidbroadcast.featured:featured-testing")
+import dev.androidbroadcast.featured.testing.testConfigValues
+import example.checkout.CheckoutFlags
+import example.checkout.isNewCheckoutEnabled
+
+val values = testConfigValues { set(CheckoutFlags.newCheckout, true) }
+check(values.isNewCheckoutEnabled())
 ```
 
+This synchronous helper creates isolated in-memory final values. An unset parameter follows its ordinary rules without a remote candidate. A forced parameter rejects any assignment, including an equal value.
+
+## A changing provider
+
 ```kotlin
-val flags = fakeConfigValues {
-    set(MyFlags.newCheckout, true)
+import dev.androidbroadcast.featured.Featured
+import dev.androidbroadcast.featured.testing.TestRemoteConfig
+import example.checkout.getMaxItems
+
+suspend fun checkStaging() {
+    val remote = TestRemoteConfig(active = mapOf("size" to "20"))
+    Featured.create { provider(remote) }.use { session ->
+        remote.respondWith(mapOf("size" to "42"))
+        session.fetch()
+        remote.respondWith(mapOf("size" to "70"))
+        check(session.configValues.getMaxItems() == 20)
+        session.activate()
+        check(session.configValues.getMaxItems() == 42)
+        session.refresh()
+        check(session.configValues.getMaxItems() == 70)
+        check(remote.refreshCount == 1)
+    }
 }
-val sut = MyViewModel(flags)
 ```
 
-The suspend factories `fakeConfigValues` and `ConfigValues.fake` return a real
-`ConfigValues`. A REMOTE seed is available by public key to compatible REMOTE and ANY descriptors with source REMOTE. Seeding LOCAL or
-ANY sets a local override with source LOCAL. Resetting an ANY override exposes its remote seed again. Flags with no local or remote value resolve to their declared defaults. Call `override` or `resetOverride` to change local overrides during a test.
+Responses replace the whole server map. Use `failNextRefresh(cause)` for one failure. `fetchCount`, `activateCount` and `refreshCount` count explicit commands independently. `TestSession.create { remote { put("size", "20") } }` combines this provider with a private mutable in-memory layer for `set` and `reset`. Close the session after the test.
+
+## Install before an Activity starts
+
+Provide one stable `TestEnvironment` object per graph. Its `install(featured)` must atomically replace the session and return an `AutoCloseable` that restores the prior binding. A failed install must leave the graph unchanged. Run the DI rule first, Featured next, and the Activity rule last. Use JUnit 4.13+.
+
+```kotlin
+@get:Rule(order = 0)
+val flags = FeaturedRule(environment) {
+    set(CheckoutFlags.newCheckout, true)
+    remote { put("size", "20") }
+}
+
+@get:Rule(order = 1)
+val ui = createAndroidComposeRule<MainActivity>()
+```
+
+During the test use `flags.remote.respondWith(...)` and the application's refresh action, or suspend `flags.set` and `flags.reset`. A seeded value masks the resolver until reset. Installation and cleanup happen on the runner thread. The rule restores the graph and closes its isolated session on failure as well. A second simultaneous installation into the same environment is rejected. The rule leaves disk overrides alone and cannot replace references captured before installation.
+
+[Working Android test](../sample/android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) · [Rule source](../featured-testing-junit4/src/main/kotlin/dev/androidbroadcast/featured/testing/junit4/FeaturedRule.kt) · [Acceptance scenarios](../docs/specs/2.0-alpha01/03-testing.md)
