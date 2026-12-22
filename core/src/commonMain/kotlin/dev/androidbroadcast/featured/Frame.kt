@@ -46,13 +46,8 @@ internal class Frame(
         if (candidate != null) status = CandidateStatus.PRESENT
         return when (p.policy) {
             Policy.Standard -> {
-                if (candidate ==
-                    null
-                ) {
-                    ConfigValue(fallback, Source.DEFAULT, status)
-                } else {
-                    ConfigValue(candidate, Source.REMOTE, status)
-                }
+                candidate?.let { ConfigValue(it, Source.REMOTE, status) }
+                    ?: ConfigValue(fallback, Source.DEFAULT, status)
             }
 
             Policy.DefaultOnly -> {

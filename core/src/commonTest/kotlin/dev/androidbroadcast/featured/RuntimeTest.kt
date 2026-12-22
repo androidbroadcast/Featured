@@ -10,6 +10,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -260,5 +261,58 @@ internal class RuntimeTest {
             assertEquals(UpdateResult.NoChanges, app.refresh())
             app.close()
             app.configValues.observe(limit).test { awaitComplete() }
+        }
+
+    @Test
+    fun activationDuringFirstReadIsObservedAndCloseDetaches() =
+        runTest {
+            val remote = Remote()
+            remote.active.value =
+                StableValues {
+                    remote.publish("size" to "42")
+                    "41"
+                }
+            val app = Featured.create { provider(remote) }
+            val values = app.configValues
+            values.observe(limit).test {
+                assertEquals(41, awaitItem())
+                assertEquals(42, awaitItem())
+                assertEquals(1, remote.active.subscriptionCount.value)
+                repeat(100) {
+                    assertEquals(42, values[limit])
+                    assertEquals(42, values.snapshot()[limit])
+                }
+                assertEquals(0, remote.calls)
+                app.close()
+                awaitComplete()
+                assertEquals(0, remote.active.subscriptionCount.value)
+            }
+        }
+
+    @Test
+    fun fetchDoesNotHealAnUnavailableActiveSource() =
+        runTest {
+            val notification = PendingUpdate(setOf("size"))
+            val remote = object : RemoteConfig {
+                override val active = MutableStateFlow<RemoteValues>(activeValues(emptyMap()))
+                override val updates = flowOf(notification)
+
+                override suspend fun initialize(): Unit = error("no cache")
+                override suspend fun fetch(): UpdateResult = UpdateResult.Success
+                override suspend fun activate(): UpdateResult = UpdateResult.NoChanges
+                override suspend fun refresh(): UpdateResult = activate()
+            }
+            val app = Featured.create { provider(remote) }
+            val before = app.configValues.snapshot()
+            assertEquals(UpdateResult.Success, app.fetch())
+            app.updates.test {
+                assertEquals(notification, awaitItem())
+                awaitComplete()
+            }
+            assertEquals(CandidateStatus.ERROR, app.configValues.inspect(limit).candidate)
+            assertEquals(UpdateResult.NoChanges, app.activate())
+            assertEquals(CandidateStatus.MISSING, app.configValues.inspect(limit).candidate)
+            app.close()
+            assertEquals(CandidateStatus.ERROR, before.inspect(limit).candidate)
         }
 }

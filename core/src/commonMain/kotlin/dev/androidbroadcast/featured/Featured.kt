@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -62,15 +63,18 @@ public class Featured private constructor(
 
     public suspend fun refresh(): UpdateResult = command { refresh() }
 
-    public suspend fun fetch(): UpdateResult = command { fetch() }
+    public suspend fun fetch(): UpdateResult = command(activates = false) { fetch() }
 
     public suspend fun activate(): UpdateResult = command { activate() }
 
-    private suspend fun command(call: suspend RemoteConfig.() -> UpdateResult): UpdateResult {
+    private suspend fun command(
+        activates: Boolean = true,
+        call: suspend RemoteConfig.() -> UpdateResult,
+    ): UpdateResult {
         check(!closed.value) { "Featured is closed" }
         val remote = provider ?: unsupported("remote operations")
         return try {
-            remote.call().also { if (it !is UpdateResult.Failure) configValues.recovered() }
+            remote.call().also { if (activates && it !is UpdateResult.Failure) configValues.recovered() }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (unsupported: UnsupportedOperationException) {
@@ -125,9 +129,12 @@ public class ConfigValues internal constructor(
     private fun capture(readRemote: Boolean = true): Frame {
         val state = binding?.state
         while (true) {
+            val failed = initializationFailed.value
             val before = state?.value
             val remote = if (readRemote) provider?.active?.value else null
-            if (before === state?.value) return Frame(remote, before?.entries.orEmpty(), initializationFailed.value)
+            if (before === state?.value && failed == initializationFailed.value) {
+                return Frame(remote, before?.entries.orEmpty(), failed)
+            }
         }
     }
 
@@ -169,6 +176,10 @@ private fun <T> Flow<T>.untilClosed(closed: StateFlow<Boolean>): Flow<T> =
     channelFlow {
         if (closed.value) return@channelFlow
         val collector = launch { collect { send(it) } }
-        closed.first { it }
-        collector.cancel()
-    }
+        val watcher = launch {
+            closed.first { it }
+            collector.cancel()
+        }
+        collector.join()
+        watcher.cancel()
+    }.buffer(0)
