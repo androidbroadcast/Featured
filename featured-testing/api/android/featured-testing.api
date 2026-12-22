@@ -1,14 +1,44 @@
-public final class dev/androidbroadcast/featured/testing/ConfigValuesFakeExtensionsKt {
-	public static final fun fake (Ldev/androidbroadcast/featured/ConfigValues$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun fake$default (Ldev/androidbroadcast/featured/ConfigValues$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+public final class dev/androidbroadcast/featured/testing/TestRemoteConfig : dev/androidbroadcast/featured/RemoteConfig {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun activate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun failNextRefresh (Ljava/lang/Throwable;)V
+	public fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getActivateCount ()I
+	public fun getActive ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getFetchCount ()I
+	public final fun getRefreshCount ()I
+	public fun getUpdates ()Lkotlinx/coroutines/flow/Flow;
+	public fun initialize (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun refresh (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun respondWith (Ljava/util/Map;)V
 }
 
-public final class dev/androidbroadcast/featured/testing/FakeConfigValuesKt {
-	public static final fun fakeConfigValues (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun fakeConfigValues$default (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+public final class dev/androidbroadcast/featured/testing/TestSession : java/lang/AutoCloseable {
+	public static final field Companion Ldev/androidbroadcast/featured/testing/TestSession$Companion;
+	public fun close ()V
+	public final fun getFeatured ()Ldev/androidbroadcast/featured/Featured;
+	public final fun getRemote ()Ldev/androidbroadcast/featured/testing/TestRemoteConfig;
+	public final fun reset (Ldev/androidbroadcast/featured/ConfigParam;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun set (Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class dev/androidbroadcast/featured/testing/FakeConfigValuesScope {
-	public final fun set (Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;)V
+public final class dev/androidbroadcast/featured/testing/TestSession$Companion {
+	public final fun create (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun create$default (Ldev/androidbroadcast/featured/testing/TestSession$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/androidbroadcast/featured/testing/TestSessionBuilder : dev/androidbroadcast/featured/testing/TestValuesBuilder {
+	public abstract fun remote (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class dev/androidbroadcast/featured/testing/TestSessionKt {
+	public static final fun testConfigValues (Lkotlin/jvm/functions/Function1;)Ldev/androidbroadcast/featured/ConfigValues;
+	public static synthetic fun testConfigValues$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ldev/androidbroadcast/featured/ConfigValues;
+}
+
+public abstract interface class dev/androidbroadcast/featured/testing/TestValuesBuilder {
+	public abstract fun set (Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;)V
 }
 

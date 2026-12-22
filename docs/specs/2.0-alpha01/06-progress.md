@@ -45,3 +45,6 @@
 
 - Android API 36 Pixel 9 (Simlock), :sample:android-app:assembleDebug :sample:android-app:assembleRelease :sample:android-app:assembleDebugAndroidTest. CheckoutUiTest, OK (1 test), J01, J02, J05, A01. A07 вручную с force-stop: PID 4195, DEFAULT 30 → OVERRIDE 6, холодный PID 4621 OVERRIDE 6, сброс, холодный PID 5075 DEFAULT 30. Оба старта без команды refresh. Смена аккаунта отдельно на JVM/iOS.
 - :sample:desktop:compileKotlinJvm и :sample:shared:linkDebugFrameworkIosSimulatorArm64 прошли. Прямой запуск Desktop и Xcode отдельно. Скриншот эмулятора просмотрен.
+
+- :updateAndroidApi и все Kover-пороги прошли. SwiftLint и .github/scripts/test-sample-ios.sh через выделенный iPhone 17 iOS 27.2 в Xcode 27.2: 5 Combine-тестов и Release прошли после удаления устаревших Swift override/fetch.
+- Независимая копия /private/tmp/FeaturedConsumer-alpha01 (собственные settings и wrapper, buildSrc только с Maven-зависимостями). :binary:publishToMavenLocal, :client:run, :client:test прошли. Первый :app:test выявил отсутствие подмен в qaDebugUnitTest из-за прямого extendsFrom двух classpath. Исправление через реализацию конкретного варианта. Остальные 5 тестовых вариантов прошли. G10 Android Studio Rabbit 2 2026.2.2 Patch 1: чистая синхронизация не создала файлы. Нужна проверка после генерации.
