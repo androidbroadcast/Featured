@@ -14,6 +14,7 @@ Use JDK 17 and the repository wrapper. Full publication including Apple targets 
 ```sh
 ./gradlew publishToMavenLocal --max-workers=4
 ./gradlew :featured-gradle-plugin:publishToMavenLocal
+python3 scripts/check-publications.py
 python3 scripts/check-consumer.py --compatibility
 ```
 

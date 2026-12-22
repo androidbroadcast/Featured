@@ -85,3 +85,5 @@
 - R01. Новый ResolverMatrixTest отработал через Maven Local при двух дефолтах × пяти политиках × четырёх состояниях источника на шести вариантах приложения. XML подтверждает 6 запусков без ошибок. Повторный scripts/check-consumer.py завершился PASS в featured-independent-hlux7xyb. Xcode подтвердил Release после 5 тестов Combine.
 
 - spotlessApply привёл модули и тесты к формату репозитория. Первый общий прогон после обновления руководств выявил отсутствие явного правила версионирования в CLAUDE.md. Политика восстановлена, повторный :android-api-compat:test прошёл. Все 9 KoverVerify успешны, у core 158/166 строк.
+
+- Итоговый прогон full3. 750 задач, все JVM/Android unit, 11 Android API-файлов, отдельные сборки, покрытие, Spotless, assembleDebug, lint, два instrumentation APK и release sample прошли. bash scripts/verify-ir.sh прошёл. Штатный publishToMavenLocal 851 задача и :featured-gradle-plugin:publishToMavenLocal успешны. scripts/check-publications.py подтвердил 27 alpha-публикаций с BOM, обоими маркерами, таргетами и IR в двух локальных репозиториях.

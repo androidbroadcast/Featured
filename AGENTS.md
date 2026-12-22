@@ -56,6 +56,7 @@ Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build r
 ```sh
 ./gradlew publishToMavenLocal --max-workers=4
 ./gradlew :featured-gradle-plugin:publishToMavenLocal
+python3 scripts/check-publications.py
 python3 scripts/check-consumer.py --compatibility
 ```
 

@@ -12,6 +12,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 17)
 ./gradlew --version
 ./gradlew publishToMavenLocal --max-workers=4
 ./gradlew :featured-gradle-plugin:publishToMavenLocal
+python3 scripts/check-publications.py
 ```
 
 Версия одинакова для библиотек, двух маркеров и IR. Проверьте `~/.m2/repository/dev/androidbroadcast/featured/` или путь из настроек Maven. Для повторной проверки без старых локальных версий задайте один и тот же пустой каталог во всех сборках.
@@ -20,10 +21,11 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 17)
 repo=$(mktemp -d)
 ./gradlew publishToMavenLocal --max-workers=4 -Dmaven.repo.local="$repo"
 ./gradlew :featured-gradle-plugin:publishToMavenLocal -Dmaven.repo.local="$repo"
+python3 scripts/check-publications.py --repo "$repo"
 python3 scripts/check-consumer.py --repo "$repo" --compatibility
 ```
 
-Скрипт копирует только исходники **потребителей** и wrapper во временные каталоги. Он выводит путь `Consumer and logs`, оставляет там проекты и журналы отдельных запусков. `--offline` подходит при уже скачанных зависимостях. `--compatibility` добавляет проверку Gradle 9.0.0 с Kotlin/JVM 2.3.0 и Android Gradle Plugin 9.0.0 с Gradle 9.1.0. `--ios` запускает тест на доступном симуляторе macOS. При отдельном наборе симуляторов соберите `:shared:linkDebugTestIosSimulatorArm64` и запустите `shared/build/bin/iosSimulatorArm64/debugTest/test.kexe` в своём симуляторе через используемый менеджер устройств.
+Скрипт `check-publications.py` проверяет 27 публикаций, включая платформенные файлы, BOM и маркеры. Для нестандартного пути Maven укажите `--repo`. Скрипт `check-consumer.py` копирует только исходники **потребителей** и wrapper во временные каталоги. Он выводит путь `Consumer and logs`, оставляет там проекты и журналы отдельных запусков. `--offline` подходит при уже скачанных зависимостях. `--compatibility` добавляет проверку Gradle 9.0.0 с Kotlin/JVM 2.3.0 и Android Gradle Plugin 9.0.0 с Gradle 9.1.0. `--ios` запускает тест на доступном симуляторе macOS. При отдельном наборе симуляторов соберите `:shared:linkDebugTestIosSimulatorArm64` и запустите `shared/build/bin/iosSimulatorArm64/debugTest/test.kexe` в своём симуляторе через используемый менеджер устройств.
 
 ## 2. Проверить подключение в одной Activity
 

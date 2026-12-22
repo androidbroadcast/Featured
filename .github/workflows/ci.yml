@@ -146,4 +146,5 @@ jobs:
             :featured-overrides:publishToMavenLocal :featured-compose:publishToMavenLocal \
             :featured-testing:publishToMavenLocal :featured-testing-junit4:publishToMavenLocal \
             :providers:firebase:publishToMavenLocal
+          python3 scripts/check-publications.py --repo "$repo"
           python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility
