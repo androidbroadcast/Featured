@@ -87,3 +87,7 @@
 - spotlessApply привёл модули и тесты к формату репозитория. Первый общий прогон после обновления руководств выявил отсутствие явного правила версионирования в CLAUDE.md. Политика восстановлена, повторный :android-api-compat:test прошёл. Все 9 KoverVerify успешны, у core 158/166 строк.
 
 - Итоговый прогон full3. 750 задач, все JVM/Android unit, 11 Android API-файлов, отдельные сборки, покрытие, Spotless, assembleDebug, lint, два instrumentation APK и release sample прошли. bash scripts/verify-ir.sh прошёл. Штатный publishToMavenLocal 851 задача и :featured-gradle-plugin:publishToMavenLocal успешны. scripts/check-publications.py подтвердил 27 alpha-публикаций с BOM, обоими маркерами, таргетами и IR в двух локальных репозиториях.
+
+- Поставка. Независимый прогон в стандартном Maven Local (featured-independent-daiemgn2) прошёл. В отдельный пустой Maven Local опубликованы только 27 координат альфы. Содержимое ZIP сверено после распаковки побайтно. check-publications.py и check-consumer.py --compatibility --offline прошли на распакованном каталоге (featured-independent-v87yn8p5).
+
+- Android 10 API 29 и Android 17 API 37.2 с 16 КБ. На API 29 автономный qaDebug показал 40 / 2 · Pay, на API 37.2 prodStaging из распакованной публикации показал 20 / 3 · Pay. На API 37.2 первый запуск CheckoutUiTest обнаружил NoSuchMethodException в Espresso 3.5.0. В тестовый APK подключена версия 3.7.0 из существующего каталога. Повторные CheckoutUiTest и OfflineFirebaseSdkTest на обеих системах прошли.

@@ -61,6 +61,7 @@ dependencies {
     androidTestImplementation(libs.androidx.testExt.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test)
+    androidTestImplementation(libs.androidx.espresso.core)
 }
 
 featured {
