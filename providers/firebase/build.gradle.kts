@@ -14,6 +14,7 @@ android {
             .toInt()
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk =
             libs.versions.alpha.minSdk
                 .get()
@@ -39,6 +40,9 @@ android {
 }
 
 val fixtureDirectory = layout.projectDirectory.dir("../../docs/specs/2.0-alpha01/fixtures")
+androidComponents.onVariants { variant ->
+    variant.androidTest?.sources?.assets?.addStaticSourceDirectory(fixtureDirectory.asFile.absolutePath)
+}
 tasks.withType<Test>().configureEach {
     inputs.dir(fixtureDirectory)
     systemProperty("featured.fixtures", fixtureDirectory.asFile.absolutePath)
@@ -91,6 +95,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
+    androidTestImplementation(libs.androidx.testExt.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlin.testJunit)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
