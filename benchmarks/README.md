@@ -1,6 +1,9 @@
 # Featured benchmarks
 
-The [runtime measurements](results/2026-12-22/runtime.md) characterize **2.0.0-alpha01**.
+[Recorded runtime costs](results/2026-12-22/runtime.md) · [Gradle and R8 experiments](builds.md) ·
+[Recorded build costs](results/2026-12-22/builds.md)
+
+The measurements characterize **2.0.0-alpha01**.
 The benchmark projects live outside the repository build. By default they resolve Featured from Maven Central,
 use the repository's version catalog and never substitute the source checkout. Keep each output
 directory outside the checkout so that the generated consumers stay out of Spotless and source indexing.
