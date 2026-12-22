@@ -165,6 +165,23 @@ internal class FirebaseConfigValueProviderTest {
         }
 
     @Test
+    fun cancellingAQueuedActivationDoesNotStartAnotherSdkTask() =
+        runTest {
+            val pending = TaskCompletionSource<Boolean>()
+            every { sdk.activate() } returns pending.task
+            every { sdk.all } returns mapOf("size" to candidate("71"))
+            val first = async(start = CoroutineStart.UNDISPATCHED) { adapter.activate() }
+            val queued = async(start = CoroutineStart.UNDISPATCHED) { adapter.activate() }
+            queued.cancelAndJoin()
+            pending.setResult(true)
+            assertEquals(UpdateResult.Success, first.await())
+            assertFailsWith<CancellationException> { queued.await() }
+            assertEquals("71", adapter.active.value["size"])
+            verify(exactly = 1) { sdk.activate() }
+            verify(exactly = 1) { sdk.all }
+        }
+
+    @Test
     fun sdkCancellationAndStartFailureReleasePublicationWithoutCapturing() =
         runTest {
             val failure = IllegalArgumentException("cannot start")
@@ -277,6 +294,32 @@ internal class FirebaseConfigValueProviderTest {
             verify(exactly = 1) { right.remove() }
             verify(exactly = 0) { sdk.fetch() }
             verify(exactly = 0) { sdk.activate() }
+        }
+
+    @Test
+    fun fullBatchSurvivesDuplicatesAndDrainsBeforeTheListenerError() =
+        runTest {
+            val listener = slot<ConfigUpdateListener>()
+            val registration = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            every { sdk.addOnConfigUpdateListener(capture(listener)) } returns registration
+            val received = mutableListOf<PendingUpdate>()
+            val failure = mockk<FirebaseRemoteConfigException>(relaxed = true)
+            val collector =
+                async {
+                    assertFailsWith<FirebaseRemoteConfigException> {
+                        adapter.updates.collect { received += it }
+                    }
+                }
+            testScheduler.runCurrent()
+            val keys = (1..256).map { "k$it" }.toSet()
+            val change = mockk<ConfigUpdate>()
+            every { change.updatedKeys } returns keys
+            listener.captured.onUpdate(change)
+            listener.captured.onUpdate(change)
+            listener.captured.onError(failure)
+            assertEquals(failure, collector.await())
+            assertEquals(listOf(PendingUpdate(keys)), received)
+            verify(exactly = 1) { registration.remove() }
         }
 
     @Test

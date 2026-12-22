@@ -16,8 +16,13 @@ import dev.androidbroadcast.featured.Policy
 import dev.androidbroadcast.featured.Source
 import dev.androidbroadcast.featured.UpdateResult
 import dev.androidbroadcast.featured.generatedParam
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.util.Date
 import java.util.concurrent.Executor
@@ -102,6 +107,19 @@ internal class OfflineFirebaseSdkTest {
                     assertEquals(40, values[limit])
                     adapter.reloadActive()
                     assertEquals(42, values[limit])
+
+                    // Enter activate() before cancelling. The real task may win the race.
+                    // In either order the SDK version must arrive without another reload.
+                    stage("B", 4000)
+                    val activation = async(start = CoroutineStart.UNDISPATCHED) { session.activate() }
+                    activation.cancelAndJoin()
+                    if (!activation.isCancelled) assertEquals(UpdateResult.Success, activation.await())
+                    val published = withTimeout(10_000) { adapter.active.first { it["size"] == null } }
+                    assertEquals("0", published["timeout"])
+                    assertEquals("", published["title"])
+                    assertEquals(FirebaseRemoteConfig.VALUE_SOURCE_DEFAULT, sdk.getValue("size").source)
+                    assertEquals(40, values[limit])
+                    assertEquals(42, frozen[limit])
                 }
                 sdk.reset().await()
                 Unit
