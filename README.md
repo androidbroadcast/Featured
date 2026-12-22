@@ -1,81 +1,78 @@
-# Featured · 2.0.0-alpha01
+# Featured
 
-[![CI](https://github.com/AndroidBroadcast/Featured/actions/workflows/ci.yml/badge.svg)](https://github.com/AndroidBroadcast/Featured/actions/workflows/ci.yml)
-[![License MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flags that work offline. Start with a local default, then roll out a feature remotely without changing the Kotlin code that reads it.
 
-Featured provides typed feature flags and configuration values for Android, iOS and JVM. Declare a group in Gradle, open a user session and read values from memory. Each session can have its own remote provider. A test installation can share persistent overrides across accounts.
+[Documentation](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
-**2.0.0-alpha01 is available from Maven Central.** [Core](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-core/2.0.0-alpha01/featured-core-2.0.0-alpha01.pom) · [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha01/featured-bom-2.0.0-alpha01.pom). Start with the [integration guide in Russian](docs/specs/2.0-alpha01/07-integration.md), [API reference](docs/specs/2.0-alpha01/08-api.md) and [acceptance report](docs/specs/2.0-alpha01/09-acceptance.md). The [1.x documentation](https://github.com/AndroidBroadcast/Featured/wiki) describes an earlier contract.
+## 1. Add Featured
 
-## Android quick start
+Add `mavenCentral()` to both repository blocks in [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#repositories). Merge **one** snippet into your module’s `build.gradle.kts`.
 
-Add `mavenCentral()` to both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`. When copying the [local example](integration/android-quick-start/settings.gradle.kts), remove both `mavenLocal { ... }` lines to use the published build. In the application module apply `dev.androidbroadcast.featured.application` version `2.0.0-alpha01` alongside the Android plugin. Use `dev.androidbroadcast.featured` in libraries. The [complete build script](integration/android-quick-start/build.gradle.kts) pins the tested Kotlin plugin.
+**Android app** · minSdk 23+ · compileSdk 36+
 
 ```kotlin
+plugins {
+    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha01"
+}
+
 dependencies {
     implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
 }
+```
 
+**Kotlin Multiplatform library**
+
+```kotlin
+plugins {
+    id("dev.androidbroadcast.featured") version "2.0.0-alpha01"
+}
+
+dependencies {
+    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+}
+```
+
+## 2. Declare a flag
+
+In the same `build.gradle.kts`, give the new checkout a safe default and a remote key.
+
+```kotlin
 featured {
     packageName = "example.checkout"
     flags("CheckoutFlags") {
-        "maxItems"(key = "checkout.limit", default = 20) {
-            remoteKey("size")
-            defaultFor("debug", 40)
+        "newCheckout"(key = "checkout.enabled", default = false) {
+            remoteKey("checkout_enabled")
         }
     }
 }
 ```
 
-A plain Android rule selects an exact variant of the declaring module. Use `qaDebug` for a flavored app. A KMP rule selects a Kotlin target, for example `defaultFor(target("jvm"), 40)`. Export shared groups with `visibility = FeaturedVisibility.PUBLIC`.
+## 3. Read it in Kotlin
+
+Build the module once to generate the Kotlin API. Put this in `src/main/kotlin` on Android or `src/commonMain/kotlin` in a shared module.
 
 ```kotlin
+import dev.androidbroadcast.featured.ConfigReader
 import dev.androidbroadcast.featured.Featured
-import example.checkout.CheckoutFlags
-import example.checkout.getMaxItems
+import example.checkout.isNewCheckoutEnabled
 
-suspend fun checkoutLimit(): Int = Featured.create().use { session ->
-    val values = session.configValues
-    check(values[CheckoutFlags.maxItems] == values.getMaxItems())
-    values.getMaxItems()
+internal fun checkoutRoute(flags: ConfigReader): String =
+    if (flags.isNewCheckoutEnabled()) "checkout/v2" else "checkout"
+
+suspend fun tryCheckout() {
+    Featured.create().use { session ->
+        println(checkoutRoute(session.configValues)) // checkout
+    }
 }
 ```
 
-For a screen, keep the session for its owner's lifetime. Pass `session.configValues` to the screen and close the session on sign-out. Only explicit commands fetch or activate updates. `values.snapshot()` retains the active configuration and origins. `forceFor` alone allows compile-time substitution of generated readers. A default is still dynamic.
+Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, keep the session open until sign-out.
 
-## Build and test a local copy
+## How it works
 
-Use JDK 17 and the repository wrapper. Full publication including Apple targets needs macOS with Xcode. The two commands publish only to the local Maven repository. The second explicitly selects the included plugin build.
+- **Typed values.** Use `Boolean`, `Int`, `Long`, `Double` or `String`. The compiler checks each use.
+- **Reads stay in memory.** You decide when to [fetch and activate changes](https://github.com/androidbroadcast/Featured/wiki/V2-Updates) from [Firebase](https://github.com/androidbroadcast/Featured/wiki/V2-Firebase) or [your own provider](https://github.com/androidbroadcast/Featured/wiki/V2-Providers).
+- **Live or frozen.** [Observe changes in Compose](https://github.com/androidbroadcast/Featured/wiki/V2-Compose) or [take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions) to keep one checkout consistent.
+- **Test both paths.** [Set a flag in a test](https://github.com/androidbroadcast/Featured/wiki/V2-Testing) or [enable overrides in a QA build](https://github.com/androidbroadcast/Featured/wiki/V2-Overrides).
 
-```sh
-./gradlew publishToMavenLocal --max-workers=4
-./gradlew :featured-gradle-plugin:publishToMavenLocal
-python3 scripts/check-publications.py
-python3 scripts/check-consumer.py --compatibility
-```
-
-The Python script creates standalone projects under the system temporary directory and prints their location. It installs a small test AAR locally, runs the apps' unit tests, checks negative builds and inspects bytecode and APK contents. Add `--offline` once Gradle distributions, SDKs and dependencies are cached. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) shows how to verify a local build in an isolated Maven repository.
-
-## Examples
-
-| Goal | Start here |
-|---|---|
-| Run an app with two accounts, staged updates and snapshots | [Checkout lab](sample/README.md) |
-| Use an applied Kotlin script, an AAR, a KMP library and a BOM | [Standalone consumer](integration/maven-local) |
-| Observe flags in Compose | [featured-compose](featured-compose/README.md) |
-| Load Remote Config on Android | [Firebase adapter](providers/firebase/README.md) |
-| Enable persistent values in QA | [featured-overrides](featured-overrides/README.md) |
-| Test a branch or install a JUnit 4 session before Activity launch | [featured-testing](featured-testing/README.md) |
-| Validate declarations or inspect compiler output | [Gradle plugin](featured-gradle-plugin/README.md) |
-
-Use the alpha BOM for the libraries in the guide. Older providers, the inspector and platform factories still build against `legacy-core`. They share package names with the new runtime and must stay out of an alpha application.
-
-## Project
-
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Changelog](CHANGELOG.md)
-
-## Historical releases
-
-### Swift package v1.2.0
-
-The immutable v1.2.0 SwiftPM tag references the v1.1.1 binary. To use the v1.2.0 framework, download `FeaturedCore.xcframework.zip` from the [v1.2.0 release](https://github.com/AndroidBroadcast/Featured/releases/tag/v1.2.0), verify its SHA-256 is `a3a6237f766bc884bde21742429c60b9e6695a6af01c78b651be5a0802e826d2`, and add the extracted framework to your Xcode target in place of the package product. For subsequent releases, use an exact version whose tagged manifest references the matching asset.
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
