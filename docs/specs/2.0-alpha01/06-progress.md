@@ -95,3 +95,5 @@
 - На API 36 оба инструментальных теста также прошли с Espresso 3.7.0. Все выделенные устройства освобождены. Повторный полный прогон full4 прошёл за 2m12s, 750 задач. В XML JVM и Android unit 492 теста без ошибок и пропусков. Пороги Kover сохранены.
 
 - Добавлен MinSdkTest в qaDebug автономного клиента. Robolectric 4.16.1 на Android 6.0.1 API 23 проверил readers, перезагрузку файла после записи и сброса и отложенное чтение снимка. Нативного запуска на API 23 не было. Повторная чистая сборка клиента теперь с --rerun-tasks. В featured-independent-tkv0ldug проверена распакованная альфа, 14 Android unit, один JVM, два Quick Start, 471 задача при повторе, полный скрипт PASS.
+
+- Все 11 Android API-файлов генерируются с пустой строкой в конце и проверяются побайтно. Для **/api/android/*.api закреплены LF и допустимая строка формата Kotlin ABI в .gitattributes. checkAndroidApi :android-api-compat:test spotlessCheck и git diff --check develop прошли, сами эталоны не правились.
