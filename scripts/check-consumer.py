@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Exercise only Maven publications, in a new directory outside the source build."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("--offline", action="store_true")
+parser.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
+parser.add_argument("--ios", action="store_true", help="also run the Kotlin/Native simulator suite")
+args = parser.parse_args()
+WORK = Path(tempfile.mkdtemp(prefix="featured-independent-"))
+print("Consumer and logs:", WORK, flush=True)
+LOGS = WORK / "logs"
+LOGS.mkdir()
+
+
+def prepare(name):
+    target = WORK / name
+    shutil.copytree(ROOT / "integration" / name, target,
+                    ignore=shutil.ignore_patterns(".gradle", ".idea", "build", ".kotlin", "local.properties"))
+    shutil.copytree(ROOT / "gradle/wrapper", target / "gradle/wrapper")
+    for filename in ["gradlew", "gradlew.bat"]:
+        shutil.copy2(ROOT / filename, target)
+    for script in target.rglob("*.kts"):
+        text = script.read_text()
+        assert "includeBuild" not in text and str(ROOT) not in text
+    return target
+
+
+project = prepare("maven-local")
+
+
+def run(label, *tasks, failure=False, cwd=project):
+    command = ["./gradlew", "--console=plain", "--max-workers=4", "--build-cache", *tasks]
+    if args.offline:
+        command.append("--offline")
+    if args.repo:
+        command.append("-Dmaven.repo.local=" + str(args.repo.resolve()))
+    log = LOGS / (label + ".log")
+    print(label, *tasks, flush=True)
+    with log.open("w") as stream:
+        result = subprocess.run(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT)
+    out = log.read_text()
+    if (result.returncode != 0) != failure:
+        raise RuntimeError(f"Unexpected exit {result.returncode} in {log}\n{out[-3500:]}")
+    return out
+
+
+def replace(path, old, new):
+    text = path.read_text()
+    assert text.count(old) == 1, (path, old)
+    path.write_text(text.replace(old, new))
+
+
+def bytecode(mode):
+    source = next((project / "app/build/intermediates/built_in_kotlinc/prodStaging").rglob("MainActivityKt.class"))
+    text = subprocess.check_output(["javap", "-c", str(source)], text=True)
+    (LOGS / f"{mode}.javap").write_text(text)
+    assert "Function0.invoke" in text and "isSafeEnabled" in text
+    for name in ("isBannerEnabled", "isEntryEnabled"):
+        assert (name in text) == (mode == "off"), text
+    if mode == "on":
+        assert "iconst_0" in text and "iconst_1" in text
+
+
+run("binary", ":binary:publishToMavenLocal")
+matrix = [":app:assemble", ":app:test", ":client:test", ":client:run", ":shared:compileKotlinIosArm64"]
+if args.ios:
+    matrix.append(":shared:iosSimulatorArm64Test")
+assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
+bytecode("on")
+run("disabled", ":app:testProdStagingUnitTest", ":client:test", ":client:run", "-PwithoutIr")
+bytecode("off")
+fallback = prepare("version-fallback")
+out = run("unsupported", "run", "--info", cwd=fallback)
+assert "Featured IR disabled" in out and "Fallback OK" in out
+assert "featured-compiler-plugin-2.0.0-alpha01.jar" not in out
+app = project / "app"
+keys = app / "build/featured/qaDebug/keys.txt"
+apk = app / "build/outputs/apk/qa/debug/app-qa-debug.apk"
+assert keys.read_text().count("lib.entry=") == 1
+assert "binary.banner=" in keys.read_text()
+
+for variant in ["prodDebug", "prodRelease", "qaRelease", "qaDebug"]:
+    for kind in ["CompileClasspath", "RuntimeClasspath"]:
+        config = variant + kind
+        out = run(config, ":app:dependencies", "--configuration", config)
+        assert ("featured-overrides" in out) == (variant == "qaDebug")
+        assert "featured-testing" not in out and "featured-legacy-core" not in out and " FAILED" not in out
+
+for path in (app / "build/outputs/apk").rglob("*.apk"):
+    with zipfile.ZipFile(path) as archive:
+        dex = b"".join(archive.read(x) for x in archive.namelist() if x.endswith(".dex"))
+        assert dex and b"dev/androidbroadcast/featured/testing/" not in dex
+        assert (b"dev/androidbroadcast/featured/overrides/" in dex) == (path == apk), path
+        assert (b"FileOverrideStorage" in dex) == (path == apk), path
+
+prod = app / "src/prodDebug/kotlin/qa/app/Illegal.kt"
+prod.parent.mkdir(parents=True, exist_ok=True)
+prod.write_text((app / "src/qaDebug/kotlin/qa/app/QA.kt").read_text())
+out = run("production-negative", ":app:compileProdDebugKotlin", failure=True)
+assert "Unresolved reference" in out and "overrides" in out
+prod.unlink()
+bad = project / "client/src/test/kotlin/qa/client/Bad.kt"
+bad.write_text('''package qa.client
+import dev.androidbroadcast.featured.testing.testConfigValues
+import qa.shared.SharedFlags
+val bad = testConfigValues { set(SharedFlags.targetNumber, "not an Int") }
+''')
+out = run("wrong-type", ":client:compileTestKotlin", failure=True)
+assert "Bad.kt" in out and ("mismatch" in out or "inference" in out)
+bad.unlink()
+
+task = ":app:assembleQaDebug"
+verify = ":app:verifyFeaturedKeysQaDebug"
+run("first", task)
+out = run("warm", task)
+assert "Reusing configuration cache" in out and verify + " UP-TO-DATE" in out
+body = project / "bridge/src/main/kotlin/qa/bridge/Model.kt"
+replace(body, "41", "42")
+out = run("body", task)
+assert "Reusing configuration cache" in out and verify + " UP-TO-DATE" in out
+keys.unlink()
+assert verify + " FROM-CACHE" in run("cache", task)
+bridge = project / "bridge/build.gradle.kts"
+build = app / "build.gradle.kts"
+for label, path, old, new, left, right in [
+    ("app-duplicate", build, "app.limit", "lib.count", ":app", ":library"),
+    ("library-duplicate", bridge, "bridge.badge", "lib.entry", ":bridge", ":library"),
+    ("binary-duplicate", build, "app.checkout", "binary.banner", ":app", ":binary"),
+]:
+    apk.unlink(missing_ok=True)
+    replace(path, old, new)
+    out = run(label, task, failure=True)
+    message = next(line for line in out.splitlines() if "Duplicate Featured key" in line)
+    assert new in message and left in message and right in message and not apk.exists(), message
+    replace(path, new, old)
+    run(label + "-fixed", task)
+    assert apk.exists()
+
+original = bridge.read_text()
+bridge.write_text("\n".join(line for line in original.splitlines() if 'flags("BridgeFlags")' not in line) + "\n")
+run("remove-last", task)
+assert "bridge.badge=" not in keys.read_text()
+bridge.write_text(original)
+run("restore", task)
+assert "bridge.badge=" in keys.read_text()
+assert "JVM consumer: target=2, fixed=true, calls=1" in run("clean-repeat", "clean", *matrix)
+bytecode("on")
+print("PASS", WORK)

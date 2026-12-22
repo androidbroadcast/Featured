@@ -51,3 +51,5 @@
 
 - :app:assemble :app:test :shared:compileKotlinIosArm64 :client:run :client:test --continue --max-workers=4 --refresh-dependencies в независимой сборке пройдены, все шесть вариантов и QA-тест подмен. В prodStaging javap показывает iconst_1 и iconst_0 из двух библиотек, Function0.invoke и isSafeEnabled сохранены. G10 после сборки и открытия MainActivity: Android Studio CLI нашла AppFlags, библиотечный getCount и usages из MainActivity.
 - Изоляция Android-классов плагина проверена на чистом Kotlin/JVM без AGP, 2.4.20: предупреждение Featured IR disabled, Fallback OK. :featured-gradle-plugin:test, корневые test jvmTest checkAndroidApi :android-api-compat:test и assembleDebug lint прошли.
+
+- python3 scripts/check-consumer.py --offline: PASS, новая сборка featured-independent-86tt6cq6, без includeBuild. Положительные и отрицательные проверки G01–02, G04–06, G08–09, проверка DEX всех APK, последний ключ, clean repeat. Kotlin/JVM 2.3.0 также отработал с отключением IR. SpotlessApply исправил форматирование, полную проверку повторить после финальных правок.

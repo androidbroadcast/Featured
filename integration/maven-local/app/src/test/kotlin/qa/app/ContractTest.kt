@@ -1,0 +1,69 @@
+package qa.app
+
+import dev.androidbroadcast.featured.Featured
+import dev.androidbroadcast.featured.testing.junit4.FeaturedRule
+import dev.androidbroadcast.featured.testing.junit4.TestEnvironment
+import dev.androidbroadcast.featured.testing.testConfigValues
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import qa.library.LibraryFlags
+import qa.library.getCount
+import qa.library.getDuration
+import qa.library.getFactor
+import qa.library.readLabel
+import qa.shared.getTargetNumber
+
+class ContractTest {
+    private var installed: Featured? = null
+
+    @get:Rule val rule =
+        FeaturedRule(
+            TestEnvironment { session ->
+                installed = session
+                AutoCloseable { installed = null }
+            },
+        ) { remote { put("size", "71") } }
+
+    @Test fun ownVariantAndBinaryPolicy() {
+        val values = testConfigValues()
+        val debug = BuildConfig.BUILD_TYPE == "debug"
+        val expected =
+            when (BuildConfig.FLAVOR + BuildConfig.BUILD_TYPE) {
+                "qadebug" -> 40
+                "proddebug" -> 30
+                "qarelease" -> 22
+                "prodrelease" -> 21
+                "qastaging" -> 80
+                else -> 20
+            }
+        assertEquals(expected, values.getMaxItems())
+        assertEquals(if (debug) 2 else 3, values.getCount())
+        var calls = 0
+        assertEquals(
+            debug,
+            libraryProbe {
+                calls++
+                values
+            },
+        )
+        assertEquals(1, calls)
+        assertTrue(binaryProbe(values))
+        assertTrue(policyProbe(values))
+        assertEquals(1, values.getTargetNumber())
+        assertEquals("Pay", values.readHeading())
+        assertEquals("Hello", values.readLabel())
+        assertEquals(1.25, values.getRatio(), 0.0)
+        assertEquals(0.5, values.getFactor(), 0.0)
+        assertEquals(9000000000L, values.getDurationMs())
+        assertEquals(8000L, values.getDuration())
+        assertEquals(expected == 40, values.isCheckoutEnabled())
+        val live = checkNotNull(installed).configValues
+        assertEquals(71, live.getCount())
+        assertEquals(71, live.getMaxItems())
+        assertEquals(0, rule.remote.refreshCount)
+        val seeded = testConfigValues { set(LibraryFlags.safe, false) }
+        assertEquals(false, policyProbe(seeded))
+    }
+}

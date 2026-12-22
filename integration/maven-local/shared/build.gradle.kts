@@ -1,0 +1,41 @@
+import dev.androidbroadcast.featured.gradle.FeaturedVisibility
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+    id("dev.androidbroadcast.featured")
+}
+kotlin {
+    jvmToolchain(17)
+    jvm()
+    android {
+        namespace = "qa.shared"
+        compileSdk = 37
+        minSdk = 23
+    }
+    iosArm64()
+    iosSimulatorArm64()
+    sourceSets {
+        commonMain.dependencies {
+            api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation("dev.androidbroadcast.featured:featured-testing:2.0.0-alpha01")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+        }
+    }
+}
+featured {
+    packageName = "qa.shared"
+    visibility = FeaturedVisibility.PUBLIC
+    flags("SharedFlags") {
+        "targetNumber"(key = "shared.target", default = 0) {
+            defaultFor(target("android"), 1)
+            defaultFor(target("jvm"), 2)
+            defaultFor(target("iosArm64"), 3)
+            defaultFor(target("iosSimulatorArm64"), 4)
+        }
+        "locked"(key = "shared.locked", default = false) { forceFor(target("jvm"), true) }
+    }
+}
