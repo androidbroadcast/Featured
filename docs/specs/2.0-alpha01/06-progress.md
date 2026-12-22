@@ -83,3 +83,5 @@
 - CI. Сохранены существующие jobs, добавлены гейты legacy-core и overrides, проверка IR, сборка двух test APK, остальные Native tests и отдельный consumer с пустым Maven Local. actionlint .github/workflows/ci.yml успешно. GitHub Actions удалённо не запускались.
 
 - R01. Новый ResolverMatrixTest отработал через Maven Local при двух дефолтах × пяти политиках × четырёх состояниях источника на шести вариантах приложения. XML подтверждает 6 запусков без ошибок. Повторный scripts/check-consumer.py завершился PASS в featured-independent-hlux7xyb. Xcode подтвердил Release после 5 тестов Combine.
+
+- spotlessApply привёл модули и тесты к формату репозитория. Первый общий прогон после обновления руководств выявил отсутствие явного правила версионирования в CLAUDE.md. Политика восстановлена, повторный :android-api-compat:test прошёл. Все 9 KoverVerify успешны, у core 158/166 строк.

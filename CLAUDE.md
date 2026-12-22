@@ -10,3 +10,7 @@ Start with [AGENTS.md](AGENTS.md) for the module map, build conventions, testing
 - Resolve in the order force, override, built-in policy. Preserve immutable snapshots, distinct observations and independent user sessions. Only an explicit `forceFor` can enable IR substitution.
 - Keep `legacy-core` and its dependents isolated from alpha consumers. Retain the Android API gate, coverage floors, test fixtures and existing release infrastructure.
 - Use [CONTRIBUTING.md](CONTRIBUTING.md) for PR and release policy. Branch changes target `develop`. The alpha test workflow publishes locally only.
+
+## Compatibility policy
+
+Run `./gradlew checkAndroidApi :android-api-compat:test` against the [Android ABI baselines](docs/specs/api-compat-gate.md) before delivery. A breaking stable Android API change requires a major release. The gate does not compute the version bump. For preview targets, iOS and JVM public API may change in a minor release without a major bump.
