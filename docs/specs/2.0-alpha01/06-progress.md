@@ -79,3 +79,5 @@
 - Поставка. Добавлены 07-integration.md, 08-api.md, новые README библиотек и sample с проверенным изображением. На новом Pixel 9 повторно прошли CheckoutUiTest (Compose JUnit v2) и OfflineFirebaseSdkTest, переключение светлого status bar видно на снимке. APK из featured-independent-tkyzvoth дали qaDebug 40 / 2 и prodStaging 20 / 3.
 
 - Руководства для разработчиков, changelog, runbook IR и перечень 11 Android API-файлов обновлены. Предыдущие спецификации сохранены как история. SwiftLint 0 нарушений, линковка Apple-фреймворков и тест проверки динамической ветки Swift прошли. На iPhone 17 iOS 27.2 прошли 54 Kotlin-теста в шести модулях и один отдельный тест shared из Maven Local. Swift Combine прошёл 5 из 5.
+
+- CI. Сохранены существующие jobs, добавлены гейты legacy-core и overrides, проверка IR, сборка двух test APK, остальные Native tests и отдельный consumer с пустым Maven Local. actionlint .github/workflows/ci.yml успешно. GitHub Actions удалённо не запускались.
