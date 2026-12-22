@@ -169,15 +169,4 @@ public final class FeatureFlags: @unchecked Sendable {
         }
         .eraseToAnyPublisher()
     }
-
-    /// Persist a local override (highest priority).
-    public func override<T>(_ value: T, for flag: FeatureFlag<T>) async throws {
-        guard let configValues, let param = flag.param else { return }
-        try await configValues.override(param: param, value: value as Any)
-    }
-
-    /// Trigger remote config fetch and activate.
-    public func fetch() async throws {
-        try await configValues?.fetch()
-    }
 }
