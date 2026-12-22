@@ -79,16 +79,24 @@ if (useNewCheckout) NewCheckoutScreen() else ClassicCheckoutScreen()
 
 ## Configure the rollout
 
-Add a rule next to `remoteKey(...)` in the `"newCheckout"` block. Match your exact Android variant or Kotlin target name.
+Add a snippet after `remoteKey(...)` inside `"newCheckout"`. Use your [Android variant](https://github.com/androidbroadcast/Featured/wiki/V2-Builds) or [Kotlin Multiplatform target](https://github.com/androidbroadcast/Featured/wiki/V2-Multiplatform) names.
 
-| Goal | Gradle Kotlin DSL |
-| --- | --- |
-| Default to the new screen in [Android debug builds](https://github.com/androidbroadcast/Featured/wiki/V2-Builds) | `defaultFor("debug", true)` |
-| Always show the classic screen in Android release builds | `forceFor("release", false)` |
-| Default to the new screen on the [KMP JVM target](https://github.com/androidbroadcast/Featured/wiki/V2-Multiplatform) | `defaultFor(target("jvm"), true)` |
-| [Require server opt-in](https://github.com/androidbroadcast/Featured/wiki/V2-Resolution#choose-a-resolver) even with `default = true` | `resolver(Resolver.RemoteRequired)` |
+```kotlin
+// Android
+defaultFor("debug", true)  // The server can still turn it off.
+forceFor("release", false) // Always show the classic screen.
+```
 
-For the last example, import `dev.androidbroadcast.featured.gradle.Resolver` in `build.gradle.kts`.
+```kotlin
+// Kotlin Multiplatform
+defaultFor(target("jvm"), true) // Enable by default on JVM only.
+```
+
+For a [server-controlled rollout](https://github.com/androidbroadcast/Featured/wiki/V2-Resolution#choose-a-resolver), import `dev.androidbroadcast.featured.gradle.Resolver` in `build.gradle.kts`.
+
+```kotlin
+resolver(Resolver.RemoteRequired) // Off until the server returns true.
+```
 
 ## How it works
 
