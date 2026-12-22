@@ -4,6 +4,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import com.android.build.api.variant.Variant
 import org.gradle.api.Project
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
 import org.gradle.api.tasks.TaskProvider
 
 // Keep all AGP types out of the decorated plugin class on JVM-only classpaths.
@@ -30,7 +31,12 @@ internal fun wireAndroid(
                     "dev.androidbroadcast.featured:featured-overrides:$featuredVersion",
                 )
             }
-            verifyKeys(target, variant, extension)
+            val artifacts =
+                variant.runtimeConfiguration.incoming
+                    .artifactView { view ->
+                        view.attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar")
+                    }.files
+            variant.lifecycleTasks.registerPreBuild(verifyKeys(target, variant.name, artifacts, extension))
         }
     }
 }

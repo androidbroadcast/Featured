@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 output=sample/shared/build/ir-proof
 mkdir -p "$output"
 for mode in off on; do
-    args=()
+    args=(--build-cache)
     if [[ "$mode" == off ]]; then args+=(-PskipFeaturedIr); fi
     ./gradlew :sample:shared:jvmTest "${args[@]}"
     javap -c -classpath sample/shared/build/classes/kotlin/jvm/main \

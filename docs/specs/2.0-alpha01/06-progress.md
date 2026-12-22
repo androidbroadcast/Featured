@@ -59,3 +59,5 @@
 - R06 на iOS дополнен реальным циклом записи в приватный каталог симулятора, повторным открытием, заменой и очисткой файла. Все 3 теста featured-overrides на iOS прошли.
 
 - R02–R04, R07. После сбоя инициализации успешный fetch оставляет активный статус ERROR до activate или refresh. Проверены обновление во время первого чтения (41 → 42), завершение конечного потока updates, снятие подписки при close. :core:jvmTest :core:koverVerify, JVM-тесты Compose, testing и overrides прошли. На iPhone 17 прошли 8 тестов core.
+
+- G04, G05, G08. Проверка ключей подключена к jar/run JVM-приложения и preBuild Android. Повторный scripts/check-consumer.py --offline, PASS в featured-independent-w_s63blk. Совпадающие декларации bridge.badge, включая одинаковые имя и default, отклонены до APK. JVM-конфликт shared.target показал обоих владельцев. На Pixel 9 API 36 запущены APK этой сборки. Текст Compose в qaDebug — 40 / 2, prodDebug — 30 / 2, qaStaging — 80 / 3. Во всех трёх случаях группа показала Pay.

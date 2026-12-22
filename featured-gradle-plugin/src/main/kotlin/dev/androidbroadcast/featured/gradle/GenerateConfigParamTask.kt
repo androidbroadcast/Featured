@@ -81,11 +81,11 @@ internal fun FeaturedExtension.render(
                         appendLine("    public val ${p.name}: ConfigParam<${p.type}> = $value")
                     }
                     appendLine("}")
-                    appendLine("$visibility class $snapshot internal constructor(private val captured: ConfigSnapshot) {")
+                    appendLine("$visibility class $snapshot internal constructor(private val _captured: ConfigSnapshot) {")
                     for (p in group.flags) {
-                        appendLine("    public val ${p.name}: ${p.type} get() = captured[$name.${p.name}]")
+                        appendLine("    public val ${p.name}: ${p.type} get() = _captured[$name.${p.name}]")
                     }
-                    appendLine("    public fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> = captured.inspect(param)")
+                    appendLine("    public fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> = _captured.inspect(param)")
                     appendLine("}")
                 }
                 for (p in group.flags) {

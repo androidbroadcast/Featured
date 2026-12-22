@@ -61,6 +61,23 @@ public open class FeaturedExtension {
             val pkg = group.packageName ?: packageName
             pkg.split('.').forEach(::identifier)
             identifier(group.name)
+            require(
+                group.name !in
+                    setOf(
+                        "ConfigReader",
+                        "ConfigParam",
+                        "ConfigSnapshot",
+                        "ConfigGroup",
+                        "Policy",
+                        "FeaturedKeys",
+                        "FeaturedConstant",
+                        "Boolean",
+                        "Int",
+                        "Double",
+                        "Long",
+                        "String",
+                    ),
+            ) { "Reserved API name ${group.name}" }
             for (name in listOf(group.name, group.name + "Snapshot")) {
                 require(api.add("$pkg.$name")) { "Duplicate API $pkg.$name" }
             }
@@ -69,6 +86,8 @@ public open class FeaturedExtension {
                 val previous = declarations.put(flag.key, id)
                 require(previous == null) { "Duplicate Featured key '${flag.key}': $previous and $id" }
                 flag.validate(contexts)
+                val jvmName = flag.name.replaceFirstChar { it.uppercase() }
+                require(api.add("jvm:$pkg.${group.name}.get$jvmName")) { "Duplicate JVM property getter for $id" }
                 for (symbol in listOf("$pkg.${flag.getter}()", "$pkg.${group.name}.${flag.name}")) {
                     require(api.add(symbol)) { "Duplicate API $symbol" }
                 }

@@ -38,6 +38,10 @@ public class FeaturedPlugin : Plugin<Project> {
                 it.sources.set(sources)
             }
         }
+        target.pluginManager.withPlugin("application") {
+            val check = verifyKeys(target, "jvm", target.configurations.getByName("runtimeClasspath"), extension)
+            target.tasks.matching { it.name == "jar" || it.name == "run" }.configureEach { it.dependsOn(check) }
+        }
         target.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
             wireGeneratedSourcesToKotlinJvm(target, generate().flatMap { it.outputDir })
         }

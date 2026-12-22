@@ -1,10 +1,9 @@
 package dev.androidbroadcast.featured.gradle
 
-import com.android.build.api.variant.Variant
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
-import org.gradle.api.artifacts.type.ArtifactTypeDefinition
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.tasks.CacheableTask
@@ -12,6 +11,7 @@ import org.gradle.api.tasks.CompileClasspath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.TaskProvider
 import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
@@ -20,28 +20,22 @@ import java.util.zip.ZipFile
 
 internal fun verifyKeys(
     project: Project,
-    variant: Variant,
+    name: String,
+    artifacts: FileCollection,
     extension: FeaturedExtension,
-) {
+): TaskProvider<VerifyFeaturedKeys> {
     val owner = project.path
-    val artifacts =
-        variant.runtimeConfiguration.incoming
-            .artifactView { view ->
-                view.attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar")
-            }.files
     val local =
         project.provider {
             extension.groups.flatMap { group -> group.flags.map { it.key to "$owner:${group.name}.${it.name}" } }.toMap()
         }
-    val suffix = variant.name.replaceFirstChar { it.uppercase() }
-    val report = project.layout.buildDirectory.file("featured/${variant.name}/keys.txt")
-    val check =
-        project.tasks.register("verifyFeaturedKeys$suffix", VerifyFeaturedKeys::class.java) {
-            it.local.set(local)
-            it.classpath.from(artifacts)
-            it.report.set(report)
-        }
-    variant.lifecycleTasks.registerPreBuild(check)
+    val suffix = name.replaceFirstChar { it.uppercase() }
+    val report = project.layout.buildDirectory.file("featured/$name/keys.txt")
+    return project.tasks.register("verifyFeaturedKeys$suffix", VerifyFeaturedKeys::class.java) {
+        it.local.set(local)
+        it.classpath.from(artifacts)
+        it.report.set(report)
+    }
 }
 
 @CacheableTask
@@ -64,7 +58,7 @@ public abstract class VerifyFeaturedKeys : DefaultTask() {
             }
             if (file.isDirectory) {
                 file.walkTopDown().filter { it.extension == "class" }.forEach { index(it.readBytes()) }
-            } else {
+            } else if (file.isFile && file.extension in setOf("jar", "zip")) {
                 ZipFile(file).use { zip ->
                     zip.entries().asSequence().filter { it.name.endsWith(".class") }.forEach { entry ->
                         zip.getInputStream(entry).use { index(it.readBytes()) }

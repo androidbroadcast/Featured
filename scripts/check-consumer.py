@@ -117,6 +117,13 @@ out = run("wrong-type", ":client:compileTestKotlin", failure=True)
 assert "Bad.kt" in out and ("mismatch" in out or "inference" in out)
 bad.unlink()
 
+client = project / "client/build.gradle.kts"
+replace(client, "client.local", "shared.target")
+out = run("jvm-duplicate", ":client:jar", failure=True)
+assert "Duplicate Featured key 'shared.target'" in out and ":client:" in out and ":shared:" in out
+replace(client, "shared.target", "client.local")
+run("jvm-fixed", ":client:jar")
+
 task = ":app:assembleQaDebug"
 verify = ":app:verifyFeaturedKeysQaDebug"
 run("first", task)
@@ -143,6 +150,19 @@ for label, path, old, new, left, right in [
     replace(path, new, old)
     run(label + "-fixed", task)
     assert apk.exists()
+
+library = project / "library/featured.gradle.kts"
+original = library.read_text()
+identical = '    flags("BridgeFlags") { "badge"(key = "bridge.badge", default = false) }'
+assert identical in bridge.read_text()
+library.write_text(original.rstrip()[:-1] + identical + "\n}\n")
+apk.unlink(missing_ok=True)
+out = run("identical-duplicate", task, failure=True)
+message = next(line for line in out.splitlines() if "Duplicate Featured key" in line)
+assert "bridge.badge" in message and ":bridge" in message and ":library" in message and not apk.exists()
+library.write_text(original)
+run("identical-fixed", task)
+assert apk.exists()
 
 original = bridge.read_text()
 bridge.write_text("\n".join(line for line in original.splitlines() if 'flags("BridgeFlags")' not in line) + "\n")
