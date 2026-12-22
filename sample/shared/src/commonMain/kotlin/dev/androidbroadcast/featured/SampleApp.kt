@@ -45,7 +45,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private class DemoRemote(private val second: Boolean) : RemoteConfig {
+private class DemoRemote(
+    private val second: Boolean,
+) : RemoteConfig {
     private val initial = if (second) mapOf("size" to "70", "checkout_enabled" to "true") else emptyMap()
     override val active = MutableStateFlow<RemoteValues>(activeValues(initial))
     private val lock = Mutex()

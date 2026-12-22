@@ -15,7 +15,12 @@ android {
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        aarMetadata { minCompileSdk = libs.versions.alpha.minCompileSdk.get().toInt() }
+        aarMetadata {
+            minCompileSdk =
+                libs.versions.alpha.minCompileSdk
+                    .get()
+                    .toInt()
+        }
         minSdk =
             libs.versions.alpha.minSdk
                 .get()
@@ -42,7 +47,10 @@ android {
 
 val fixtureDirectory = layout.projectDirectory.dir("../../docs/specs/2.0-alpha01/fixtures")
 androidComponents.onVariants { variant ->
-    variant.androidTest?.sources?.assets?.addStaticSourceDirectory(fixtureDirectory.asFile.absolutePath)
+    variant.androidTest
+        ?.sources
+        ?.assets
+        ?.addStaticSourceDirectory(fixtureDirectory.asFile.absolutePath)
 }
 tasks.withType<Test>().configureEach {
     inputs.dir(fixtureDirectory)

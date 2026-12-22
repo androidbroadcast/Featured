@@ -293,15 +293,19 @@ internal class RuntimeTest {
     fun fetchDoesNotHealAnUnavailableActiveSource() =
         runTest {
             val notification = PendingUpdate(setOf("size"))
-            val remote = object : RemoteConfig {
-                override val active = MutableStateFlow<RemoteValues>(activeValues(emptyMap()))
-                override val updates = flowOf(notification)
+            val remote =
+                object : RemoteConfig {
+                    override val active = MutableStateFlow<RemoteValues>(activeValues(emptyMap()))
+                    override val updates = flowOf(notification)
 
-                override suspend fun initialize(): Unit = error("no cache")
-                override suspend fun fetch(): UpdateResult = UpdateResult.Success
-                override suspend fun activate(): UpdateResult = UpdateResult.NoChanges
-                override suspend fun refresh(): UpdateResult = activate()
-            }
+                    override suspend fun initialize(): Unit = error("no cache")
+
+                    override suspend fun fetch(): UpdateResult = UpdateResult.Success
+
+                    override suspend fun activate(): UpdateResult = UpdateResult.NoChanges
+
+                    override suspend fun refresh(): UpdateResult = activate()
+                }
             val app = Featured.create { provider(remote) }
             val before = app.configValues.snapshot()
             assertEquals(UpdateResult.Success, app.fetch())

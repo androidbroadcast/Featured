@@ -176,10 +176,11 @@ private fun <T> Flow<T>.untilClosed(closed: StateFlow<Boolean>): Flow<T> =
     channelFlow {
         if (closed.value) return@channelFlow
         val collector = launch { collect { send(it) } }
-        val watcher = launch {
-            closed.first { it }
-            collector.cancel()
-        }
+        val watcher =
+            launch {
+                closed.first { it }
+                collector.cancel()
+            }
         collector.join()
         watcher.cancel()
     }.buffer(0)
