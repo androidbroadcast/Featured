@@ -73,3 +73,5 @@
 - G01–09, R10. python3 scripts/check-consumer.py --compatibility --offline --repo /private/tmp/featured-compat-publish — PASS, featured-independent-eot7tm9n. Фактически выполнены 6 отрицательных конфигураций DSL, JVM 9.0.0, Android 9.0.0, прямая установка, матрица двух flavor и трёх build type, сравнение IR, проверка classpath и DEX, 4 отрицательных коллизии Android, коллизия JVM, восстановление из кеша и чистая повторная сборка.
 
 - G08–10. Повторный автономный прогон featured-independent-tkyzvoth — PASS. Проверены все 12 classpath шести вариантов, ровно 6 APK и сравнение javap с IR и без для Boolean, Int.MIN_VALUE, Long.MIN_VALUE, -0.0 и многострочной строки. Android Studio find-usages getCount нашёл обращения в MainActivity и в ContractTest независимого проекта. Сам список автодополнения не проверялся.
+
+- Desktop. :sample:desktop:jvmTest — CheckoutDesktopTest прошёл, повтор с Compose JUnit v2 прошёл без пропуска. Compose Desktop запущен через тестовый раннер, нажатия Fetch, Freeze, Activate, Refresh и смена пользователей дали 40 → 42 → 70 → 71 → 42. Снимок прежнего аккаунта скрыт.

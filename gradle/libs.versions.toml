@@ -47,6 +47,7 @@ asm = "9.10.1"
 
 [libraries]
 alpha-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "alpha-kotlin" }
+desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test-junit4-desktop", version.ref = "composeMultiplatform" }
 compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4", version = "1.11.0" }
 kotlin-compiler = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
