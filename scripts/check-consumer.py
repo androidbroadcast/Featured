@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise only Maven publications, in a new directory outside the source build."""
 import argparse
-import os
+import sys
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,6 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--offline", action="store_true")
+parser.add_argument("--compatibility", action="store_true", help="also test Gradle 9.0.0 JVM and AGP 9.0.0 Android")
 parser.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
 parser.add_argument("--ios", action="store_true", help="also run the Kotlin/Native simulator suite")
 args = parser.parse_args()
@@ -20,13 +21,19 @@ LOGS = WORK / "logs"
 LOGS.mkdir()
 
 
-def prepare(name):
-    target = WORK / name
+def prepare(name, destination=None, gradle=None):
+    target = WORK / (destination or name)
     shutil.copytree(ROOT / "integration" / name, target,
                     ignore=shutil.ignore_patterns(".gradle", ".idea", "build", ".kotlin", "local.properties"))
     shutil.copytree(ROOT / "gradle/wrapper", target / "gradle/wrapper")
     for filename in ["gradlew", "gradlew.bat"]:
         shutil.copy2(ROOT / filename, target)
+    if gradle:
+        props = target / "gradle/wrapper/gradle-wrapper.properties"
+        lines = props.read_text().splitlines()
+        url = f"https\\://services.gradle.org/distributions/gradle-{gradle}-bin.zip"
+        props.write_text("".join(("distributionUrl=" + url if line.startswith("distributionUrl=") else line) + "\n"
+                                 for line in lines))
     for script in target.rglob("*.kts"):
         text = script.read_text()
         assert "includeBuild" not in text and str(ROOT) not in text
@@ -71,9 +78,22 @@ def bytecode(mode):
 
 quick = prepare("android-quick-start")
 run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
+if args.compatibility:
+    minimum = prepare("android-quick-start", "agp-9", gradle="9.1.0")
+    out = run("agp-9", "assembleDebug", "assembleRelease", "testDebugUnitTest", "-PagpVersion=9.0.0",
+              "-PkotlinVersion=2.3.0", cwd=minimum)
+    assert "Featured IR disabled" in out and "error during rewriting of Kotlin metadata" not in out
+    jvm = prepare("version-fallback", "gradle-9", gradle="9.0.0")
+    out = run("gradle-9", "run", "-PkotlinVersion=2.3.0", cwd=jvm)
+    assert "Featured IR disabled" in out and "Fallback OK" in out
+
 run("binary", ":binary:publishToMavenLocal")
-matrix = [":app:assemble", ":app:test", ":client:test", ":client:run", ":shared:compileKotlinIosArm64"]
+matrix = [":app:assemble", ":app:test", ":client:test", ":client:run"]
+if sys.platform == "darwin":
+    matrix.append(":shared:compileKotlinIosArm64")
 if args.ios:
+    if sys.platform != "darwin":
+        parser.error("--ios needs macOS")
     matrix.append(":shared:iosSimulatorArm64Test")
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
 bytecode("on")
@@ -127,6 +147,23 @@ assert "Duplicate Featured key 'shared.target'" in out and ":client:" in out and
 replace(client, "shared.target", "client.local")
 run("jvm-fixed", ":client:jar")
 
+build = app / "build.gradle.kts"
+shared = project / "shared/build.gradle.kts"
+for label, path, old, new, diagnostic in [
+    ("bad-variant", build, 'defaultFor("prodDebug", 30)', 'defaultFor("debug", 30)', "Unknown target or variant"),
+    ("bad-target", shared, 'target("iosArm64")', 'target("iosUnknown")', "Unknown target or variant"),
+    ("force-default", build, 'defaultFor("qaDebug", 40)', 'defaultFor("qaDebug", 40)\n            forceFor("qaDebug", 1)',
+     "Conflicting forceFor"),
+    ("force-resolver", build, 'resolver(Resolver.RemoteRequired)', 'forceFor("qaDebug", true)', "Conflicting forceFor"),
+    ("no-remote", build, 'remoteKey("on")', '// missing remote key', "requires Boolean and remoteKey"),
+    ("bad-resolver", build, 'remoteKey("size")', 'remoteKey("size")\n            resolver(Resolver.AnyOf)',
+     "requires Boolean and remoteKey"),
+]:
+    replace(path, old, new)
+    out = run(label, ":app:generateConfigParamQaDebug", failure=True)
+    assert diagnostic in out, out[-1200:]
+    replace(path, new, old)
+
 task = ":app:assembleQaDebug"
 verify = ":app:verifyFeaturedKeysQaDebug"
 run("first", task)
@@ -139,7 +176,6 @@ assert "Reusing configuration cache" in out and verify + " UP-TO-DATE" in out
 keys.unlink()
 assert verify + " FROM-CACHE" in run("cache", task)
 bridge = project / "bridge/build.gradle.kts"
-build = app / "build.gradle.kts"
 for label, path, old, new, left, right in [
     ("app-duplicate", build, "app.limit", "lib.count", ":app", ":library"),
     ("library-duplicate", bridge, "bridge.badge", "lib.entry", ":bridge", ":library"),
