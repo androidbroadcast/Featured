@@ -30,8 +30,7 @@ fun firebaseAdapter(sdk: FirebaseRemoteConfig) = FirebaseConfigValueProvider(sdk
 
 fun binaryProbe(reader: ConfigReader): Boolean = reader.isBannerEnabled()
 
-fun fixedTypes(reader: ConfigReader): List<Any> =
-    listOf(reader.getLow(), reader.getDelay(), reader.getRate(), reader.getMessage())
+fun fixedTypes(reader: ConfigReader): List<Any> = listOf(reader.getLow(), reader.getDelay(), reader.getRate(), reader.getMessage())
 
 fun libraryProbe(reader: () -> ConfigReader): Boolean = reader().isEntryEnabled()
 

@@ -81,3 +81,5 @@
 - Руководства для разработчиков, changelog, runbook IR и перечень 11 Android API-файлов обновлены. Предыдущие спецификации сохранены как история. SwiftLint 0 нарушений, линковка Apple-фреймворков и тест проверки динамической ветки Swift прошли. На iPhone 17 iOS 27.2 прошли 54 Kotlin-теста в шести модулях и один отдельный тест shared из Maven Local. Swift Combine прошёл 5 из 5.
 
 - CI. Сохранены существующие jobs, добавлены гейты legacy-core и overrides, проверка IR, сборка двух test APK, остальные Native tests и отдельный consumer с пустым Maven Local. actionlint .github/workflows/ci.yml успешно. GitHub Actions удалённо не запускались.
+
+- R01. Новый ResolverMatrixTest отработал через Maven Local при двух дефолтах × пяти политиках × четырёх состояниях источника на шести вариантах приложения. XML подтверждает 6 запусков без ошибок. Повторный scripts/check-consumer.py завершился PASS в featured-independent-hlux7xyb. Xcode подтвердил Release после 5 тестов Combine.

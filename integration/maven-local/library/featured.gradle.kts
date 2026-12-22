@@ -19,3 +19,18 @@ extensions.configure<FeaturedExtension> {
         "safe"(key = "lib.safe", default = true) { resolver(Resolver.DefaultOnly) }
     }
 }
+
+extensions.configure<FeaturedExtension> {
+    flags("PolicyFlags") {
+        packageName = "qa.rules"
+        visibility = FeaturedVisibility.PUBLIC
+        for ((prefix, base) in listOf("off" to false, "on" to true)) {
+            for (policy in Resolver.entries) {
+                "$prefix${policy.name}"(key = "rule.$prefix.${policy.name}", default = base) {
+                    remoteKey("enabled")
+                    resolver(policy)
+                }
+            }
+        }
+    }
+}
