@@ -1,8 +1,5 @@
 package dev.androidbroadcast.featured.gradle
 
-import com.android.build.api.variant.ApplicationAndroidComponentsExtension
-import com.android.build.api.variant.LibraryAndroidComponentsExtension
-import com.android.build.api.variant.Variant
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.tasks.TaskProvider
@@ -53,25 +50,11 @@ public class FeaturedPlugin : Plugin<Project> {
                 }
             }
         }
-        fun android(variant: Variant) {
-            val context = Context(variant.name,false)
-            contexts += context
-            checkNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generate(context),GenerateConfigParamTask::outputDir)
-        }
         target.pluginManager.withPlugin("com.android.library") {
-            target.extensions.getByType(LibraryAndroidComponentsExtension::class.java).onVariants { android(it) }
+            wireAndroid(target,extension,contexts,false) { generate(it) }
         }
         target.pluginManager.withPlugin("com.android.application") {
-            target.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
-                android(variant)
-                if (variant.name in extension.storage.variants) {
-                    val scope = target.configurations.dependencyScope("featuredOverrides" + variant.name.replaceFirstChar { it.uppercase() })
-                    target.dependencies.add(scope.name, "dev.androidbroadcast.featured:featured-overrides:$featuredVersion")
-                    variant.compileConfiguration.extendsFrom(scope.get())
-                    variant.runtimeConfiguration.extendsFrom(scope.get())
-                }
-                verifyKeys(target,variant,extension)
-            }
+            wireAndroid(target,extension,contexts,true) { generate(it) }
         }
         target.afterEvaluate {
             extension.validate(owner,contexts,target.pluginManager.hasPlugin("com.android.application"))
