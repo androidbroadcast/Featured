@@ -17,7 +17,9 @@ fun adapterFor(sdk: FirebaseRemoteConfig) = FirebaseConfigValueProvider(sdk)
 2. `session.fetch()` delegates to the SDK and leaves the published map untouched. `session.activate()` waits for SDK activation and copies a complete active map under the adapter's publication lock. An explicit false from the SDK gives `NoChanges`. `session.refresh()` performs both steps. Network requests are not serialized by Featured.
 3. Collecting `session.updates` registers a real-time SDK listener. It emits pending remote keys. Decide when to call `activate()` in the app. Cancellation removes the listener. Listener errors terminate that collection. SDK initialization, listeners and fetch may involve the SDK's own network traffic.
 4. Route activations through one adapter. After a coordinated external activation, call `adapter.reloadActive()`. The adapter cannot synchronize an arbitrary concurrent external SDK write. Closing Featured leaves the Firebase instance owned by the app. Snapshots read the retained map.
-5. Check `session.initializationError` and `UpdateResult.Failure`. A failed update alone leaves active memory untouched. An explicitly cancelled request propagates cancellation. If a separate SDK task completed after cancellation, coordinate a reload before relying on its state.
+5. Check `session.initializationError` and `UpdateResult.Failure`. A failed update alone leaves active memory untouched. In the published alpha01, cancellation can leave an SDK activation running past a reload.
+
+On the development branch, cancelling the caller stops its wait immediately. Once the SDK has accepted an activation, its completion callback still captures and publishes the full map on success. A concurrent reload or another activation waits for that callback, even if the caller cancelled. Fetches remain independent. A failed SDK task or failed capture leaves the last published map intact. Use `reloadActive()` to reimport SDK state after a capture failure.
 
 ## Reproduce the checks
 

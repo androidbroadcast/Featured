@@ -9,12 +9,16 @@ import dev.androidbroadcast.featured.RemoteConfig
 import dev.androidbroadcast.featured.RemoteValues
 import dev.androidbroadcast.featured.UpdateResult
 import dev.androidbroadcast.featured.activeValues
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -51,15 +55,13 @@ public class FirebaseConfigValueProvider(
     }
 
     /** Reimport SDK state after a completed, externally coordinated activation. */
-    public suspend fun reloadActive(): Unit = publication.withLock { capture() }
+    public suspend fun reloadActive(): Unit = publication.withLock { withContext(Dispatchers.IO) { capture() } }
 
-    private suspend fun capture() {
+    private fun capture() {
         val values =
-            withContext(Dispatchers.IO) {
-                remoteConfig.all
-                    .filterValues { it.source == FirebaseRemoteConfig.VALUE_SOURCE_REMOTE }
-                    .mapValues { it.value.asString() }
-            }
+            remoteConfig.all
+                .filterValues { it.source == FirebaseRemoteConfig.VALUE_SOURCE_REMOTE }
+                .mapValues { it.value.asString() }
         data.value = activeValues(values)
     }
 
@@ -68,12 +70,30 @@ public class FirebaseConfigValueProvider(
         return UpdateResult.Success
     }
 
-    override suspend fun activate(): UpdateResult =
-        publication.withLock {
-            val changed = remoteConfig.activate().await()
-            capture()
-            if (changed) UpdateResult.Success else UpdateResult.NoChanges
+    override suspend fun activate(): UpdateResult {
+        publication.lock()
+        // Cancelling the waiter cannot cancel an SDK activation. Transfer the lock
+        // to the completion callback so a reload cannot overtake the SDK write.
+        return suspendCancellableCoroutine { waiter ->
+            try {
+                waiter.context.ensureActive()
+                remoteConfig.activate().addOnCompleteListener(Dispatchers.IO.asExecutor()) { task ->
+                    val result =
+                        runCatching {
+                            if (task.isCanceled) throw CancellationException("Firebase activation cancelled")
+                            task.exception?.let { throw it }
+                            capture()
+                            if (task.result) UpdateResult.Success else UpdateResult.NoChanges
+                        }
+                    publication.unlock()
+                    waiter.resumeWith(result)
+                }
+            } catch (failure: Throwable) {
+                publication.unlock()
+                throw failure
+            }
         }
+    }
 
     override suspend fun refresh(): UpdateResult {
         fetch()

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - After a shared provider publishes a fresh active version, every session reports missing keys
   consistently. The opening error and previously captured snapshots keep their original diagnostics. (#373)
+- Firebase keeps activation and map publication ordered when the caller cancels. Later reloads
+  and activations wait for the SDK task while fetches remain independent. (#372)
 
 ### Earlier development work before the alpha redesign
 

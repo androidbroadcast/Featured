@@ -2,6 +2,7 @@
 
 package dev.androidbroadcast.featured.firebase
 
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.remoteconfig.ConfigUpdate
 import com.google.firebase.remoteconfig.ConfigUpdateListener
@@ -18,12 +19,18 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -104,6 +111,94 @@ internal class FirebaseConfigValueProviderTest {
             assertEquals(42, values[limit])
             verify(exactly = 5) { sdk.all }
             app.close()
+        }
+
+    @Test
+    fun cancelledActivationKeepsPublicationOrderedWithReload() =
+        runTest {
+            val pending = TaskCompletionSource<Boolean>()
+            val a = mapOf("size" to candidate("42"))
+            val b = mapOf("size" to candidate("71"))
+            every { sdk.ensureInitialized() } returns Tasks.forResult(mockk<FirebaseRemoteConfigInfo>())
+            every { sdk.all } answers { if (pending.task.isComplete) b else a }
+            every { sdk.activate() } returns pending.task
+            every { sdk.fetch() } returns Tasks.forResult<Void>(null)
+            val limit = generatedParam("limit", 20, remote = "size")
+            Featured.create { provider(adapter) }.use { session ->
+                val old = session.configValues.snapshot()
+                val activation = async(start = CoroutineStart.UNDISPATCHED) { session.activate() }
+                activation.cancelAndJoin()
+                assertFailsWith<CancellationException> { activation.await() }
+                val reload = async(start = CoroutineStart.UNDISPATCHED) { adapter.reloadActive() }
+                assertEquals(UpdateResult.Success, session.fetch())
+                assertEquals(42, session.configValues[limit])
+                pending.setResult(true)
+                reload.await()
+                assertEquals(71, session.configValues[limit])
+                assertEquals(42, old[limit])
+                verify(exactly = 1) { sdk.activate() }
+                verify(exactly = 1) { sdk.fetch() }
+                verify(exactly = 3) { sdk.all }
+            }
+        }
+
+    @Test
+    fun cancelledWaiterCannotLetAnotherActivationOvertakeTheSdkTask() =
+        runTest {
+            val pending = TaskCompletionSource<Boolean>()
+            val failure = IllegalStateException("activation failed")
+            every { sdk.activate() } returns pending.task andThen Tasks.forException(failure)
+            every { sdk.all } returns mapOf("size" to candidate("71"))
+            val first = async(start = CoroutineStart.UNDISPATCHED) { adapter.activate() }
+            first.cancelAndJoin()
+            val second = async(start = CoroutineStart.UNDISPATCHED) { assertFailsWith<IllegalStateException> { adapter.activate() } }
+            try {
+                verify(exactly = 1) { sdk.activate() }
+            } finally {
+                pending.setResult(true)
+            }
+            assertEquals(failure.message, second.await().message)
+            assertEquals("71", adapter.active.value["size"])
+            verify(exactly = 1) { sdk.all }
+        }
+
+    @Test
+    fun sdkCancellationAndStartFailureReleasePublicationWithoutCapturing() =
+        runTest {
+            val failure = IllegalArgumentException("cannot start")
+            every { sdk.activate() } returns Tasks.forCanceled<Boolean>() andThenThrows failure andThen Tasks.forResult(false)
+            every { sdk.all } returns mapOf("size" to candidate("42"))
+            assertFailsWith<CancellationException> { adapter.activate() }
+            assertEquals(failure, assertFailsWith<IllegalArgumentException> { adapter.activate() })
+            assertEquals(UpdateResult.NoChanges, adapter.activate())
+            assertEquals("42", adapter.active.value["size"])
+            verify(exactly = 1) { sdk.all }
+        }
+
+    @Test
+    fun cancellationDuringCaptureStillPublishesTheCompleteVersion() =
+        runTest {
+            val capturing = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val b = mapOf("size" to candidate("71"), "title" to candidate(""))
+            every { sdk.activate() } returns Tasks.forResult(true)
+            every { sdk.all } answers {
+                capturing.complete(Unit)
+                check(release.await(10, TimeUnit.SECONDS))
+                b
+            } andThenThrows IllegalStateException("capture failed")
+            val first = async { adapter.activate() }
+            capturing.await()
+            try {
+                first.cancel()
+                assertEquals(null, adapter.active.value["size"])
+            } finally {
+                release.countDown()
+            }
+            assertFailsWith<CancellationException> { first.await() }
+            assertFailsWith<IllegalStateException> { adapter.activate() }
+            assertEquals("71", adapter.active.value["size"])
+            assertEquals("", adapter.active.value["title"])
         }
 
     @Test
