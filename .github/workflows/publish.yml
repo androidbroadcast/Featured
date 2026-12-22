@@ -9,6 +9,12 @@ on:
   # does not have SNAPSHOT deployment enabled — every push 403s. Re-add the branches trigger
   # (main/develop) after enabling SNAPSHOT support in Portal settings. Issue #223.
   workflow_dispatch:
+    inputs:
+      central_alpha:
+        description: "For Maven Central only, enter 2.0.0-alpha01 on branch 2.0. Leave empty for the snapshot workflow."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -20,8 +26,10 @@ concurrency:
 jobs:
   publish:
     name: Publish to Maven Central
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.central_alpha && 'macos-latest' || 'ubuntu-latest' }}
     environment: Main
+    env:
+      CENTRAL_ALPHA: ${{ inputs.central_alpha }}
 
     steps:
       - uses: actions/checkout@v7
@@ -31,7 +39,15 @@ jobs:
       - name: Determine version
         id: version
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+          set -euo pipefail
+          if [[ -n "$CENTRAL_ALPHA" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REF" != refs/heads/2.0 ||
+                  "$CENTRAL_ALPHA" != 2.0.0-alpha01 ]] || ! grep -Fxq "VERSION_NAME=$CENTRAL_ALPHA" gradle.properties; then
+              echo "::error::Manual Central publication requires 2.0.0-alpha01 on branch 2.0 with a matching VERSION_NAME."
+              exit 1
+            fi
+            VERSION="$CENTRAL_ALPHA"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             # Release: strip the leading "v" from the tag (e.g. v1.0.0 -> 1.0.0)
             VERSION="${GITHUB_REF_NAME#v}"
           else
@@ -54,14 +70,35 @@ jobs:
         # The bundle includes both plugin marker POMs. plugins {} resolves those markers
         # through the Plugin Portal's redirect to Maven Central; do not publish the impl
         # jar without them. Portal listing is a separate workflow and is not this path.
-        # On workflow_dispatch (manual): publishes a SNAPSHOT version (requires Portal SNAPSHOT support enabled).
+        # Manual dispatch defaults to a snapshot. The explicitly selected 2.0 alpha
+        # uses the same credentials and limits publication to the reviewed modules.
         # --no-configuration-cache for release-pipeline debuggability (runs once per tag, CC savings are zero).
-        run: ./gradlew --no-daemon publishToMavenCentral --no-configuration-cache
+        run: |
+          set -euo pipefail
+          if [[ -z "$CENTRAL_ALPHA" ]]; then
+            ./gradlew --no-daemon publishToMavenCentral --no-configuration-cache
+            exit 0
+          fi
+          modules=(core featured-bom featured-gradle-plugin featured-compiler-plugin
+            featured-overrides featured-compose featured-testing featured-testing-junit4
+            providers:firebase)
+          stage=()
+          publish=()
+          for module in "${modules[@]}"; do
+            stage+=(":${module}:publishToMavenLocal")
+            publish+=(":${module}:publishToMavenCentral")
+          done
+          repo=$(mktemp -d)
+          args=(--no-daemon --no-configuration-cache --no-build-cache --max-workers=3)
+          ./gradlew "${args[@]}" -Dmaven.repo.local="$repo" "${stage[@]}"
+          python3 scripts/check-publications.py --repo "$repo"
+          ./gradlew "${args[@]}" -PmavenCentralAutomaticPublishing=true \
+            -PmavenCentralDeploymentValidation=PUBLISHED "${publish[@]}"
 
   publish-xcframework:
     name: Publish XCFramework to GitHub Release
     # Only runs for version tags — not for SNAPSHOT pushes to main.
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') && !inputs.central_alpha
     runs-on: macos-latest
     permissions:
       contents: write

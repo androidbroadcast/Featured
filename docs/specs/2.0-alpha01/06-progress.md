@@ -140,3 +140,9 @@
 - Все 11 Android API-файлов генерируются с пустой строкой в конце и проверяются побайтно. Для `**/api/android/*.api` закреплены LF и допустимая строка формата Kotlin ABI в .gitattributes. checkAndroidApi :android-api-compat:test spotlessCheck и git diff --check develop прошли, сами эталоны не правились.
 
 - Стандартный scripts/check-consumer.py --compatibility --offline повторно прошёл в featured-independent-bh94ck58. Распакованы две поставки в пустой каталог. С --no-build-cache и собственными wrapper успешно прошли Quick Start, публикация AAR потребителя, clean :app:assemble :app:test :client:run :client:test и JVM fallback. Проверены все 41 ID и ссылки в новой документации. Сводка и ограничения в 09-acceptance.md.
+
+## Публикация в Maven Central по отдельному запросу
+
+- После локальной приёмки ветка `2.0` на `7f8309f` отправлена в origin. По последующему запросу владельца начата отдельная публикация `2.0.0-alpha01` только в Maven Central. Слияние веток, создание тегов, GitHub Release и Gradle Plugin Portal не предусмотрены.
+- В чистой копии `7f8309f` все 363 задачи сборки публикаций выполнены без Build Cache. Проверены 27 координат, 138 подписей, 71 ссылка Gradle Module Metadata. Модули Android и JVM совпадают с локально проверенной поставкой, в KLIB изменились пути исходников сборки. Автономный `check-consumer.py --compatibility --offline` прошёл. В Maven Central на момент проверки этой версии нет.
+- Локальная загрузка отклонена Central Portal до создания deployment. Для существующего workflow Publish добавлен явный параметр `central_alpha`. Проверены точная версия и ветка, отклонение другой ветки, версии и запуска по тегу с заполненным параметром, сохранение прежних веток исполнения при пустом вводе. `actionlint` и `--offline --dry-run` прошли. В графе ровно 27 публикаций из 9 Gradle-проектов.
