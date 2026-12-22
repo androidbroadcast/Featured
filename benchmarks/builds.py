@@ -137,6 +137,19 @@ def schedule(case, count, order, modes):
                 yield i, mode
 
 
+def batches(case, args, modes):
+    count = args.warmups + args.runs
+    if args.order != "isolated":
+        yield 0, schedule(case, count, args.order, modes)
+        return
+    # One fresh daemon per mode, never three resident daemons. Repeat with
+    # each mode in every position to separate classpath changes from host drift.
+    for block in range(len(modes)):
+        start = (CASES.index(case) + block) % len(modes)
+        for mode in modes[start:] + modes[:start]:
+            yield block, schedule(case, count, "blocked", (mode,))
+
+
 def series(args, n, writer, stream):
     work = args.out / str(n)
     modes = MODES[1:] if args.ir_pair else MODES
@@ -149,16 +162,18 @@ def series(args, n, writer, stream):
                   ["--no-build-cache", "--configuration-cache", *(["--offline"] if args.offline else []), ASSEMBLE])
             keys(project, n)
     for case in args.cases:
-        with isolated(work):
-            for i, mode in schedule(case, args.warmups + args.runs, args.order, modes):
-                run = i + 1 - args.warmups
-                result = sample(work / mode, n, case, i + 1, run > 0)
-                print(n, case, mode, run, *result[:6], flush=True)
-                if run > 0:
-                    if result[-1]:
-                        raise RuntimeError(f"Daemon restarted during {case} {mode} round {run}")
-                    writer.writerow([n, case, mode, run, *result])
-                    stream.flush()
+        for block, batch in batches(case, args, modes):
+            with isolated(work):
+                for i, mode in batch:
+                    run = i + 1 - args.warmups
+                    step = block * (args.warmups + args.runs) + i + 1
+                    result = sample(work / mode, n, case, step, run > 0)
+                    print(n, case, mode, block, run, *result[:6], flush=True)
+                    if run > 0:
+                        if result[-1]:
+                            raise RuntimeError(f"Daemon restarted during {case} {mode} round {run}")
+                        writer.writerow([n, case, mode, block * args.runs + run, *result])
+                        stream.flush()
 
 
 def main():
@@ -168,7 +183,8 @@ def main():
     parser.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
     parser.add_argument("--warmups", type=int, default=2)
     parser.add_argument("--runs", type=int, default=6)
-    parser.add_argument("--order", choices=("rotating", "blocked"), default="rotating")
+    parser.add_argument("--order", choices=("rotating", "blocked", "isolated"), default="rotating",
+                        help="isolated repeats a fresh daemon per mode with each mode in every position")
     parser.add_argument("--ir-pair", action="store_true", help="compare only the two Featured consumers")
     parser.add_argument("--offline", action="store_true", help="also use the local cache during preparation")
     args = parser.parse_args()
