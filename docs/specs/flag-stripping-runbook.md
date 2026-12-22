@@ -13,6 +13,8 @@ design:
 
 # Spec: Sample flag-stripping runbook
 
+> Earlier Featured contract. For 2.0.0-alpha01 use the [integration guide](2.0-alpha01/07-integration.md) and [current API](2.0-alpha01/08-api.md).
+
 Date: 2026-11-07
 Status: draft
 Slug: flag-stripping-runbook

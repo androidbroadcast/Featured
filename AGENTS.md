@@ -1,186 +1,86 @@
-## Context
+# Featured repository guide
 
-Featured is a Kotlin Multiplatform feature-flag and configuration library for Android, iOS, and JVM/Desktop. It combines typed parameters, reactive providers, Compose integrations, and Gradle-generated flag accessors and release-optimization inputs. The `sample/` modules demonstrate the intended multi-module integration.
+## Contract and scope
 
-## Commands and workflow
+Featured 2.0.0-alpha01 provides typed configuration for Android, iOS and JVM/Desktop. Start with [the alpha specification](docs/specs/2.0-alpha01/02-spec.md), [resolver table](docs/specs/2.0-alpha01/01-domain.md), [testing contract](docs/specs/2.0-alpha01/03-testing.md) and [acceptance criteria](docs/specs/2.0-alpha01/04-acceptance.md). The alpha contract supersedes the older scope, alias, warm-up, build-type and default-stripping designs. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) and [API reference](docs/specs/2.0-alpha01/08-api.md) explain the current consumer model.
 
-Run Gradle commands from the repository root using the wrapper. Use JDK 17, matching CI and the JVM toolchains; take Kotlin, Android SDK, and dependency versions from `gradle/libs.versions.toml` and Gradle itself from `gradle/wrapper/gradle-wrapper.properties`.
+Read root and relevant module `CLAUDE.md`, [CONTRIBUTING.md](CONTRIBUTING.md) and the actual build scripts. Follow [.claude/rules/ast-index.md](.claude/rules/ast-index.md) for navigation. Use the symbol, usage and outline queries first and update the index after branch or source changes. Keep text searches scoped and omit generated output unless checking it directly.
 
-Run these checks before submitting code changes:
+## Development commands
 
-```bash
-# JVM/Android unit tests, KMP JVM tests, and the separate plugin build's tests
-./gradlew test jvmTest :featured-gradle-plugin:test
+Use the repository Gradle Wrapper with JDK 17. Shared dependency versions live in `gradle/libs.versions.toml`. Gradle itself is pinned in `gradle/wrapper/gradle-wrapper.properties`. The alpha libraries compile with the project Kotlin compiler and target the Kotlin 2.3 language level. The optional IR plugin tracks the exact tested compiler. Keep the existing AGP built-in Kotlin and KMP Android plugins.
 
-# Formatting and Android build/lint gates
+Run the relevant checks while iterating and the full applicable set before submitting changes.
+
+```sh
+./gradlew test jvmTest :featured-gradle-plugin:test :featured-shrinker-tests:test
+./gradlew checkAndroidApi :android-api-compat:test
 ./gradlew spotlessCheck
 ./gradlew assembleDebug lint
-
-# Coverage gates used by CI
-./gradlew :core:koverVerify \
-  :providers:datastore:koverVerify \
-  :providers:sharedpreferences:koverVerify \
-  :providers:firebase:koverVerify \
-  :providers:appmetrica:koverVerify \
-  :featured-compose:koverVerify \
-  :featured-testing:koverVerify
+./gradlew :sample:android-app:assembleRelease :sample:android-app:assembleDebugAndroidTest \
+  :providers:firebase:assembleDebugAndroidTest
+bash scripts/verify-ir.sh
+./gradlew :core:koverVerify :legacy-core:koverVerify \
+  :providers:datastore:koverVerify :providers:sharedpreferences:koverVerify \
+  :providers:firebase:koverVerify :providers:appmetrica:koverVerify \
+  :featured-compose:koverVerify :featured-testing:koverVerify :featured-overrides:koverVerify
 ```
 
-Use `./gradlew spotlessApply` to format Kotlin and Gradle Kotlin DSL changes. For targeted iterations, use the actual module path and target-specific test task:
+- `test` selects traditional JVM and Android unit tests. Include KMP `jvmTest` and the separate included Gradle plugin test task explicitly.
+- Run `./gradlew spotlessApply` for formatting. Root Spotless scans Kotlin and Kotlin DSL files outside build directories. Keep temporary consumers and nested worktrees outside the checkout.
+- For a focused change use `./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.RuntimeTest'`, `:featured-testing-junit4:test`, `:sample:desktop:jvmTest` or the actual module test task.
+- Inspect [CI](.github/workflows/ci.yml) and [Android API baselines](docs/specs/api-compat-gate.md). Review public signature changes and use `updateAndroidApi` only for intentional changes. CI checks the committed baselines.
+- Preserve the line coverage gates. Core and legacy core use 90%, DataStore 70%, SharedPreferences 80%, Firebase 95%, AppMetrica 70%, Compose 65%, testing 80% and overrides 80%.
+- Keep `ANDROID_HOME` or `ANDROID_SDK_ROOT` configured. Building a test APK does not execute it. Run `CheckoutUiTest` and `OfflineFirebaseSdkTest` on an available test emulator through AndroidJUnitRunner. The Firebase instrumentation APK has INTERNET removed. Never commit credentials or upload the fixture templates.
 
-```bash
-./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.ConfigValuesTest'
-./gradlew :featured-debug-ui:jvmTest
-./gradlew :providers:sharedpreferences:testDebugUnitTest
-./gradlew :featured-gradle-plugin:test
-./gradlew :featured-shrinker-tests:test
-./gradlew :core:koverHtmlReport
-```
+On macOS with Apple Silicon and Xcode also run the following.
 
-Do not treat `./gradlew test` as the complete suite: it selects conventional JVM/Android test tasks, not KMP `jvmTest` tasks, and does not select the included build's tests. CI selects `jvmTest` and the included plugin tests explicitly. The macOS job also runs the core and NSUserDefaults simulator tests. Use `:module:allTests` for KMP cross-target verification where the host supports the configured native targets.
-
-For Apple-facing changes, run the applicable simulator tests and CI's framework/Xcode checks on macOS:
-
-```bash
-./gradlew :core:iosSimulatorArm64Test \
-  :providers:nsuserdefaults:iosSimulatorArm64Test
-swiftlint lint --strict --config .swiftlint.yml
-./gradlew :core:linkDebugFrameworkIosSimulatorArm64 \
-  :core:linkDebugFrameworkIosArm64 \
+```sh
+./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test \
+  :featured-overrides:iosSimulatorArm64Test :featured-compose:iosSimulatorArm64Test \
+  :featured-testing:iosSimulatorArm64Test :sample:shared:iosSimulatorArm64Test
+./gradlew :core:linkDebugFrameworkIosSimulatorArm64 :core:linkDebugFrameworkIosArm64 \
   :providers:datastore:linkDebugFrameworkIosSimulatorArm64 \
   :providers:datastore:linkDebugFrameworkIosArm64
-xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
-  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+./gradlew :featured-swift-dce-tests:test -PrequireSwiftDce=true
+swiftlint lint --strict --config .swiftlint.yml
+bash .github/scripts/test-sample-ios.sh
 ```
 
-## Testing instructions
+For an isolated simulator set, use the device manager to run each `linkDebugTestIosSimulatorArm64` output and pass the allocated ID as `IOS_SIMULATOR_UDID` to the Xcode script. The script accepts `SIMLOCK_IOS_DEVICE_SET` on Xcode 27. The supported Apple targets are `iosArm64` and `iosSimulatorArm64`. Preserve the Kotlin/Native out-of-process compiler configuration. The release xcconfig inherits its conditions without flag-derived defaults.
 
-- Put portable runtime and provider tests in `src/commonTest`; put JVM-only cases in `src/jvmTest`, native storage tests in `src/iosTest`, and conventional JVM/Android module tests in `src/test`.
-- Use `kotlin.test`, coroutine `runTest`, and Turbine for shared flow tests. Use camelCase test names in shared/native source sets; reserve backtick names for JVM-only tests.
-- Cover default/local/remote resolution, value source, override/reset/clear behavior, initialization/fetch, converters, cancellation, and provider failures when changing these contracts. For observation changes, assert emission order/count and source as well as value, including recovery and unrelated-key changes.
-- Use `fakeConfigValues { set(param, value) }` or `ConfigValues.fake { ... }` from `featured-testing` for consumer tests. These are suspend factories returning real `ConfigValues` over in-memory providers. A seeded REMOTE parameter resolves with source REMOTE; LOCAL and ANY receive local overrides. The factories do not return a `FakeConfigValues` class. Keep this module in test dependencies.
-- Use Robolectric for SharedPreferences tests and MockK for Firebase SDK interactions. Keep preference stores isolated and clean them between tests.
-- Test plugin generators and DSL validation directly; use Gradle TestKit and `featured-gradle-plugin/src/test/fixtures/` for task wiring, generated compilation, manifests, publication metadata, and aggregation.
-- Preserve configuration-cache reuse, build-cache invalidation after DSL changes, and Project Isolation regression coverage when changing plugin inputs or wiring.
-- Ensure `ANDROID_HOME` or `ANDROID_SDK_ROOT` is present when validating Android TestKit fixtures. Those tests use assumptions to skip without an SDK; a passing plugin test task alone does not prove Android integration ran.
-- Run `featured-shrinker-tests` for changes to generated accessor signatures or R8 rules. These tests synthesize bytecode with ASM, run R8 directly, and inspect output classes/references; plugin TestKit tests separately cover Android app/AAR wiring.
-- Preserve the configured line-coverage floors: core 90%, DataStore 70%, SharedPreferences 80%, Firebase 95%, AppMetrica 70%, Compose 65%, and testing helpers 80%. Coverage exclusions and rules live in each module's `build.gradle.kts`.
+## Publication verification
 
-CI is defined in `.github/workflows/ci.yml`: test/coverage, Android assemble/lint, Spotless, and macOS framework/Xcode checks are separate jobs. CodeQL and dependency review have separate workflows under `.github/workflows/`.
+Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build reads that version. Preserve both plugin markers and the existing publishing infrastructure. Alpha integration uses Maven Local only.
 
-## Project layout and module map
-
-- `settings.gradle.kts` is the authoritative Gradle module list. Use `:providers:datastore`-style project paths, not published artifact names such as `datastore-provider`.
-- `core/`: parameter/value descriptors, resolution strategies, provider interfaces, converters, in-memory storage, and runtime contracts. Keep portable behavior in `src/commonMain`; isolate platform logging and other actual implementations in platform source sets.
-- `providers/`: storage and remote-service implementations depending on core. DataStore and ConfigCat are KMP; Firebase and SharedPreferences are Android libraries; Java Preferences is JVM-only; NSUserDefaults is iOS-only.
-- `featured-compose/` and `featured-debug-ui/`: Compose adapters and the flag inspector, depending on core rather than concrete persistence providers.
-- `featured-testing/`: test builders over core's in-memory provider.
-- `featured-platform/`: `defaultLocalProvider` expect/actual factories. Android uses DataStore with a `Context`, iOS uses NSUserDefaults, and JVM uses Java Preferences.
-- `featured-gradle-plugin/`: a separate included build, not a normal root subproject. Find DSL/resolution, generators/tasks, `manifest/`, and `aggregation/` under its main Kotlin package. Its tests live alongside the plugin, not under core.
-- `featured-lint-rules/` and `featured-detekt-rules/`: published static-analysis integrations. Register checks through Lint's issue registry or Detekt's rule-set provider; preserve their JAR manifest/service registration.
-- `featured-shrinker-tests/`: standalone JVM tests of release dead-code elimination.
-- `featured-bom/`: published version-alignment constraints; include new published library modules here.
-- `sample/feature-*/`: feature-owned DSL declarations, public observer bridges, and ViewModels. `sample/shared/` aggregates manifests and hosts shared Compose UI. `sample/android-app/` and `sample/desktop/` are platform shells.
-- `iosApp/`: Swift consumer of the sample framework, with SwiftUI/Combine bridge code.
-- `gradle/`: version catalog and wrapper. `docs/specs/` and `docs/cc-verification/`: plugin design and verification references.
-
-Read root and module-local `CLAUDE.md` files for additional context and `CONTRIBUTING.md` for contribution/release policy. Resolve discrepancies in task names and API examples against build scripts and source.
-
-For code navigation, follow `.claude/rules/ast-index.md`: use `ast-index` before text search, prefer symbol/usage/outline queries, and update the index after source or branch changes. Scope text searches to the relevant module/source set and exclude generated build output.
-
-## Architecture notes
-
-### Runtime and provider contracts
-
-- Keep `ConfigParam<T>` a typed descriptor and `ConfigValue<T>` a value plus source. Storage and the snapshot are keyed by scope plus key (`LOCAL:FEATURE_X`, `REMOTE:FEATURE_X`, `ANY:FEATURE_X`), not the bare public key. The same name in `localFlags` and `remoteFlags` is no longer one store. Across scopes, the same public key is two slots and may have different types. Within one scope, aliases sharing a slot must agree on type, including the enum FQN; the aggregator diagnoses incompatible types and identifies both producers. Compatible aliases remain last-write-wins. A previously stored bare key is not that slot. Remote providers still look up the public key.
-- Use `ConfigValues` to compose providers. For `FlagScope.ANY` (the constructor and factory that omit `scope`), the default precedence is **local override, then remote, then declared default**, and `ValueResolutionStrategy` runs after both providers have been read. `LOCAL` does not read remote (`remoteValue` is null). `REMOTE` does not read local during resolution (`localValue` is null). The strategy stays a pure selection function.
-- Return `null` from a provider read when no stored value exists. Let `ConfigValues` perform fallback; do not turn an absent local value into a stored override.
-- Preserve the read-path error boundary: provider read failures are reported through `onProviderError` and fall back; coroutine cancellation propagates. Explicit fetch/initialization failures and custom resolution-strategy exceptions propagate to the caller.
-- Keep local `observe` flows alive until cancellation. Emit the current local value or DEFAULT immediately, then signal writes/removals; storage/converter failures must not permanently terminate observation.
-- Preserve `ConfigValues.observe`'s trigger model: local emissions trigger a full resolution, rather than becoming the effective value directly. Deduplicate using the entire `ConfigValue`, including source.
-- Preserve the atomic snapshot/warm-set updates across KMP targets when changing caching or concurrency.
-
-### Feature ownership and aggregation
-
-- Declare application flags in each owning module's `featured { localFlags { ... }; remoteFlags { ... } }` DSL.
-- Keep generated objects/accessors `internal` by default. Expose deliberate public `ConfigValues` observer/setter bridges from feature modules instead of reaching into another module's generated declarations.
-- Construct a `ConfigValues` per feature and share provider instances across them. Give a cross-feature debug surface its own container over the same providers and `GeneratedFeaturedRegistry.all`.
-- Apply `dev.androidbroadcast.featured` to flag-producing modules; apply `dev.androidbroadcast.featured.application` to the aggregator. Add producers through `featuredAggregation(project(...))`.
-- Keep aggregation declarative through manifest artifacts and schema attributes. Do not inspect or mutate other projects from plugin configuration.
-- The producer and aggregator plugins add generated Kotlin to compilation themselves. KMP `commonMain` and Kotlin/JVM `main` receive `generateConfigParam` (base default). Android application and library compilations receive `build/generated/featured/buildType/<buildType>`, not the AGP `main` source set; the aggregator's `generateFeaturedRegistry` is still wired into AGP `main`. Do not add a manual `srcDir` for `generateConfigParam` or `generateFeaturedRegistry`. The registry is written to `build/generated/featured/registry`, separate from `generateConfigParam`'s `build/generated/featured/commonMain`.
-
-- Add a normal `implementation`/`api` dependency as well as `featuredAggregation` when a manifest references an enum defined in the producer. The manifest dependency does not expose that enum on the compile classpath.
-- Keep plugin task state provider-backed and serializable. Snapshot project metadata during configuration; avoid execution-time `Project` access. Keep DSL descriptors lazy so default/package/visibility changes invalidate generated outputs and caches.
-
-### Release optimization
-
-- Keep generated synchronous accessors synchronous: they use `getValueCached`, and R8 rules target their exact JVM signatures. Local Boolean accessors return `Boolean`; other local accessors return the raw type; remote accessors return `ConfigValue<T>`. If a remote getter would collide with a local getter in the same package, it adds `_remote`.
-- Treat the release effective default as the release-build constant when generated R8 rules apply: the `defaultFor("release", ...)` override if one exists, otherwise the base default. Float and Double accessors receive no R8 return assumption and retain runtime resolution. A debug build-type default is not that constant. Use remote flags for behavior that must remain runtime-controlled in release builds.
-- Keep generator output names and R8 targets aligned. Extension-file JVM names derive from the module path; changing generated object names does not rename extension files.
-- Preserve AGP-specific consumer-rule wiring for both ordinary and KMP Android libraries. Library rules must reach the consuming app's R8 through the AAR, and explicit generator task dependencies are required in addition to variant file providers.
-- Keep Swift `DISABLE_<FLAG>` compilation conditions and generated iOS constants aligned with the base default, not a release build-type override. Include generated xcconfig in the appropriate Release configuration; merely generating a file does not configure Xcode.
-
-## Code style and build conventions
-
-- Keep public library/plugin declarations explicit in visibility and exposed types; explicit API mode is enabled for library modules, including compiler flags in Android-only providers.
-- Write code comments and KDoc in English. Let root Spotless/ktlint format Kotlin and `.kts`; use `.swiftlint.yml` for the Swift sample.
-- Use `gradle/libs.versions.toml` for shared dependency versions and aliases. Keep the Android Lint artifact aligned with AGP using the relationship documented in the catalog.
-- Keep release versioning in root `gradle.properties` under `VERSION_NAME`; the included plugin build reads it from there.
-- Follow the AGP built-in Kotlin/KMP Android plugin setup already present. Do not add a separate Kotlin Android plugin to modules using built-in Kotlin.
-
-## Common workflows
-
-### Add or change a sample feature flag
-
-1. Edit the owning `sample/feature-*/build.gradle.kts` DSL. The same public name may appear in both `localFlags` and `remoteFlags`. Within one scope the same key is still one slot.
-2. Add/update its public observer/setter bridge and feature ViewModel; consume those from shared UI.
-3. For a new feature module, include it in root settings, add aggregator and normal code dependencies to `sample/shared`, and export it from the sample Apple framework when Swift needs its public types.
-4. Reuse the shell's shared provider; register enum converters before any reads/writes.
-5. Run code generation through the consuming build, test the affected behavior, and validate release shrinking if changing a local flag's release behavior.
-
-Use these sample entry points:
-
-```bash
-./gradlew :sample:android-app:installDebug
-./gradlew :sample:desktop:run
-./gradlew :sample:android-app:assembleRelease
+```sh
+./gradlew publishToMavenLocal --max-workers=4
+./gradlew :featured-gradle-plugin:publishToMavenLocal
+python3 scripts/check-consumer.py --compatibility
 ```
 
-The commands that show a disabled local flag stripped from the sample apps are in [docs/flag-stripping-runbook.md](docs/flag-stripping-runbook.md).
+The verification script stages a clean standalone project and log files in a temporary directory. Add `--ios` on a macOS host with an available standard simulator. For an isolated repository use the same `-Dmaven.repo.local=...` for both publications and `--repo ...` for the script. It tests plugin resolution, both styles of DSL, Android variants, AAR and JVM key validation, fallback compilers, IR bytecode, DEX contents, classpaths, build cache and configuration cache. Its intentional negative cases must produce the expected diagnostics. Keep source substitution confined to the in-repository sample.
 
-Build the Swift sample with the Xcode command above; its build phase invokes `:sample:shared:embedAndSignAppleFrameworkForXcode`. The sample framework is `FeaturedSampleApp`; the distributable core framework is `FeaturedCore`.
+## Module map
 
-### Inspect or change code generation
+- `:core` owns immutable declarations, resolution, live readers, snapshots and provider contracts. `:providers:firebase` adapts Android Remote Config.
+- `:featured-overrides` contains the mutable QA API, coordinator and file storage. Attach one application-scoped coordinator to all accounts using a store. Production must work with this artifact absent.
+- `:featured-compose` provides common Compose Runtime adapters. `:featured-testing` owns portable helpers. `:featured-testing-junit4` owns the JUnit installation rule.
+- `featured-gradle-plugin/` is an included build. `:featured-compiler-plugin` is the Kotlin IR extension. `:featured-bom` aligns the six consumer libraries.
+- `sample/feature-*/` owns example flags. `:sample:shared` contains a local demo provider and common UI. `:sample:android-app` and `:sample:desktop` are platform shells. `iosApp/` embeds the Swift/Compose sample. See [sample instructions](sample/README.md).
+- `:legacy-core` keeps earlier providers, `:featured-debug-ui` and `:featured-platform` buildable during the transition. They share package names with alpha core and must stay outside the same consumer graph.
+- Preserve lint and detekt registrations, Android API build logic, Swift and R8 regression tests. Standalone shrinker fixtures exercise the optimizers. The alpha plugin generates no assume-values rules for defaults.
 
-- Run `./gradlew resolveFeatureFlags` to resolve DSL flags across matching modules; use module-qualified invocations for focused work.
-- Inspect outputs under the producer's `build/featured/` and `build/generated/featured/`; change the DSL or generators, not generated Kotlin.
-- Use `generateConfigParam`, `generateFeaturedProguardRules`, `generateIosConstVal`, `generateXcconfig`, and `generateFeaturedManifest` on producers, and `generateFeaturedRegistry` on the aggregator.
-- Use `generation { }` for package/visibility defaults and per-section overrides. Set custom `className` only in `localFlags`/`remoteFlags`, not in the module-wide generation block. Keep custom package/class pairs unique across modules.
-- Keep expiry verification date-sensitive: `verifyExpiredFlags` runs before code/optimization generators, warns by default, and supports `ExpiredFlagsMode.ERROR`. Do not cache away date-based checks.
+## Architecture and tests
 
-For local artifact testing, root `./gradlew publishToMavenLocal` also forwards to the included plugin build. For distribution, use `:core:zipXCFramework` and the release process in `CONTRIBUTING.md`; `Package.swift` is a binary distribution manifest whose URL/checksum must match the staged ZIP before tagging.
+- Declare flags in a required group in Gradle Kotlin DSL. Use exact Android variant names or declared KMP targets of the owning module. Plain JVM supports base declarations. Groups default to internal. Expose a shared group explicitly with `FeaturedVisibility.PUBLIC` and an API dependency on core.
+- A key has one owner even if the other declaration is textually identical. A repeated path to one producer is valid. Several application keys may read one remote key. Validate before packaging against the selected artifact graph. Keep Gradle inputs provider-backed and configuration-cache safe. Avoid inspecting adjacent project models during configuration.
+- Generate source directories directly via AGP or Kotlin APIs. Do not add a runtime registry or use reflection for lookup. Keep IR optional. Fold only annotated generated getters with an active `forceFor`, evaluating the receiver exactly once. Dynamic defaults, `DefaultOnly` and flags without remote keys stay dynamic.
+- `Featured.create` prepares state asynchronously. Synchronous reads consult memory. Resolve force, then override, then the declared policy. No implicit network operations, polling, TTL or application-wide singleton. Preserve coroutine cancellation and unsupported operation semantics.
+- The application owns the provider. Publish whole immutable versions. Snapshots must survive session close. Observers deduplicate by value. Exercise races using controlled barriers and cover the initial frame when an account or parameter changes.
+- Use `testConfigValues { set(param, value) }` for a single decision and `TestRemoteConfig` for real resolver tests. Install `FeaturedRule` after DI setup and before Activity launch. Never add either testing artifact to production.
+- Put shared contracts in `commonTest`, JVM-specific checks in `jvmTest`, native storage tests in `iosTest`, Android unit tests in `test` and device tests in `androidTest`. Prefer `kotlin.test`, `runTest`, Turbine, MockK for SDK seams and Robolectric for SharedPreferences. Use camelCase names in shared and native tests.
 
-## Known pitfalls
+## Code and contribution conventions
 
-- Warm each container's synchronous snapshot before depending on generated getters: call `initialize()` for cached remote state, then `warmUp(params)`. A cold `getValueCached` returns the declared default without provider I/O; fetch/initialize automatically refresh only registered warm parameters. With a shared remote, fetch once and call refresh() on each peer container to update its warmed snapshot and observers.
-- Write through `ConfigValues.override` when the caller's synchronous cache must update immediately. Direct provider writes reach active observers but do not synchronously update every container's snapshot.
-- Do not assume `clearOverrides()` clears cached values. It clears provider storage. Re-resolve affected parameters with `getValue` or `warmUp` to publish the effective value and source, including DEFAULT.
-- On Android, call `defaultLocalProvider(context)` for persistent DataStore storage. The no-argument Android overload is deprecated and returns in-memory storage.
-- Register `enumConverter<E>()` with persistent local providers before using enum flags. Generating an enum descriptor alone does not configure serialization.
-- Avoid broad `-keep`/`@Keep` rules on code expected to disappear: they can retain unreachable classes despite correctly folded flag branches.
-- Keep nested checkouts/worktrees outside the checkout used for formatting. Root Spotless targets all `**/*.kt` and `**/*.kts`, excludes build directories, and can scan ignored/untracked nested repositories.
-- Kotlin/Native targets are `iosArm64` (device) and `iosSimulatorArm64` (Apple Silicon simulator). Do not add `iosX64`; the published XCFramework has no Intel-simulator slice. The sample Xcode project excludes simulator `x86_64` so a generic simulator build does not request that slice.
-- Preserve the out-of-process Kotlin/Native compiler configuration in `gradle.properties`; concurrent framework links otherwise share the Gradle daemon's heap.
-- Before opening a clean Release build in Xcode, run `./gradlew :sample:feature-checkout:generateXcconfig`. The app’s Release.xcconfig directly includes the producer output.
-- Publish both Gradle plugin marker artifacts to Maven Central. `plugins { id(...) version }` resolves through the Plugin Portal, which 303-redirects unlisted plugins to Central. Portal `publishPlugins` is only the catalog listing and can succeed while the plugin stays unresolvable until Gradle approves the id. Do not disable the marker Maven Central tasks.
-
-## PR and Git instructions
-
-- Branch from and target `develop` for feature, fix, and documentation PRs; keep each PR focused. Use squash merges into `develop`.
-- Use the checklist in `.github/pull_request_template.md`: tests, documentation/KDoc, changelog, and Spotless. Review public API changes explicitly. Android signatures are checked by `checkAndroidApi` (module list in `docs/specs/api-compat-gate.md`). The gate does not compute the version bump. iOS and JVM public API may change in a minor release without a major bump.
-- Follow `CONTRIBUTING.md` for versioning: stable Android breaking changes require a major version; preview iOS/JVM APIs may change in minor releases. Do not invent a deprecation/migration window.
-- Keep release branch operations distinct: release `develop` into `main` with a real merge, not a squash; synchronize back through the documented squash-PR procedure.
-
-## Maintain this document
-
-Keep `AGENTS.md` accurate whenever project changes affect these instructions. Correct stale commands and contracts, and add durable repository-specific guidance as it becomes verifiable. Keep it concise and under roughly 400 lines; omit temporary status, timestamps, feature inventories, machine-specific details, secrets, generic advice, and one-time setup instructions.
+Use explicit visibility and return types for public API. Write comments and KDoc in English. Follow Spotless, ktlint and SwiftLint. Keep Android lint aligned with the catalog's AGP version. Keep examples, docs and the changelog aligned with changes. Use [the PR checklist](.github/pull_request_template.md) and target `develop` for feature work. Follow CONTRIBUTING for release procedures and version policy. The Android ABI gate does not decide the release number. Keep this guide concise, current and below 400 lines.

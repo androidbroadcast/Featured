@@ -1,5 +1,7 @@
 # featured-debug-ui
 
+> Earlier Featured contract. For 2.0.0-alpha01 use the [integration guide](../docs/specs/2.0-alpha01/07-integration.md) and [current API](../docs/specs/2.0-alpha01/08-api.md).
+
 Ready-made Compose screen for runtime flag inspection and override. Intended for debug builds only.
 
 ## Setup

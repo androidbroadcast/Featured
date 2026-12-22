@@ -14,12 +14,14 @@ cd Featured
 
 ## Running Tests
 
+Follow [AGENTS.md](AGENTS.md) for all gates. For the 2.0.0-alpha01 integration workflow use [Maven Local](docs/specs/2.0-alpha01/07-integration.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work.
+
 ```bash
 # JVM/Android, Kotlin Multiplatform JVM, and included Gradle plugin tests
 ./gradlew test jvmTest :featured-gradle-plugin:test
 
 # Targeted JVM and Android examples
-./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.ConfigValuesTest'
+./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.RuntimeTest'
 ./gradlew :providers:sharedpreferences:testDebugUnitTest :providers:datastore:jvmTest
 
 # Core line coverage (minimum 90%)
