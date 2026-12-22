@@ -5,24 +5,11 @@
 
 Featured provides typed feature flags and configuration values for Android, iOS and JVM. Declare a group in Gradle, open a user session and read values from memory. Each session can have its own remote provider. A test installation can share persistent overrides across accounts.
 
-**This branch is a Maven Local integration alpha.** Start with the [integration guide in Russian](docs/specs/2.0-alpha01/07-integration.md), [API reference](docs/specs/2.0-alpha01/08-api.md) and [acceptance report](docs/specs/2.0-alpha01/09-acceptance.md). The [1.x documentation](https://github.com/AndroidBroadcast/Featured/wiki) describes an earlier contract.
-
-## Try it locally
-
-Use JDK 17 and the repository wrapper. Full publication including Apple targets needs macOS with Xcode. The two commands publish only to the local Maven repository. The second explicitly selects the included plugin build.
-
-```sh
-./gradlew publishToMavenLocal --max-workers=4
-./gradlew :featured-gradle-plugin:publishToMavenLocal
-python3 scripts/check-publications.py
-python3 scripts/check-consumer.py --compatibility
-```
-
-The Python script creates standalone projects under the system temporary directory and prints their location. It installs a small test AAR locally, runs the apps' unit tests, checks negative builds and inspects bytecode and APK contents. Add `--offline` once Gradle distributions, SDKs and dependencies are cached. For a smaller first experiment, copy [android-quick-start](integration/android-quick-start) and the Gradle wrapper into a fresh directory as described in the guide.
+**2.0.0-alpha01 is available from Maven Central.** [Core](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-core/2.0.0-alpha01/featured-core-2.0.0-alpha01.pom) · [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha01/featured-bom-2.0.0-alpha01.pom). Start with the [integration guide in Russian](docs/specs/2.0-alpha01/07-integration.md), [API reference](docs/specs/2.0-alpha01/08-api.md) and [acceptance report](docs/specs/2.0-alpha01/09-acceptance.md). The [1.x documentation](https://github.com/AndroidBroadcast/Featured/wiki) describes an earlier contract.
 
 ## Android quick start
 
-Put `mavenLocal()` before the other repositories under both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories` in [settings.gradle.kts](integration/android-quick-start/settings.gradle.kts). In the application module apply `dev.androidbroadcast.featured.application` version `2.0.0-alpha01` alongside the Android plugin. Use `dev.androidbroadcast.featured` in libraries. The [complete build script](integration/android-quick-start/build.gradle.kts) pins the tested Kotlin plugin.
+Add `mavenCentral()` to both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`. When copying the [local example](integration/android-quick-start/settings.gradle.kts), remove both `mavenLocal { ... }` lines to use the published build. In the application module apply `dev.androidbroadcast.featured.application` version `2.0.0-alpha01` alongside the Android plugin. Use `dev.androidbroadcast.featured` in libraries. The [complete build script](integration/android-quick-start/build.gradle.kts) pins the tested Kotlin plugin.
 
 ```kotlin
 dependencies {
@@ -55,6 +42,19 @@ suspend fun checkoutLimit(): Int = Featured.create().use { session ->
 ```
 
 For a screen, keep the session for its owner's lifetime. Pass `session.configValues` to the screen and close the session on sign-out. Only explicit commands fetch or activate updates. `values.snapshot()` retains the active configuration and origins. `forceFor` alone allows compile-time substitution of generated readers. A default is still dynamic.
+
+## Build and test a local copy
+
+Use JDK 17 and the repository wrapper. Full publication including Apple targets needs macOS with Xcode. The two commands publish only to the local Maven repository. The second explicitly selects the included plugin build.
+
+```sh
+./gradlew publishToMavenLocal --max-workers=4
+./gradlew :featured-gradle-plugin:publishToMavenLocal
+python3 scripts/check-publications.py
+python3 scripts/check-consumer.py --compatibility
+```
+
+The Python script creates standalone projects under the system temporary directory and prints their location. It installs a small test AAR locally, runs the apps' unit tests, checks negative builds and inspects bytecode and APK contents. Add `--offline` once Gradle distributions, SDKs and dependencies are cached. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) shows how to verify a local build in an isolated Maven repository.
 
 ## Examples
 

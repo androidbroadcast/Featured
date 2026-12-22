@@ -1,8 +1,14 @@
-# Подключение Featured 2.0.0-alpha01 через Maven Local
+# Подключение Featured 2.0.0-alpha01
 
 Начните с чистого приложения [android-quick-start](../../../integration/android-quick-start). Для проверки вариантов, KMP, Firebase, Compose, JUnit 4 и транзитивного AAR используйте [maven-local](../../../integration/maven-local). Оба проекта собираются за пределами исходников Featured. В [демо](../../../sample/README.md) зависимости заменяются проектами текущей сборки для разработки библиотеки.
 
-## 1. Собрать и опубликовать на своём компьютере
+## Maven Central
+
+Версия `2.0.0-alpha01` доступна в Maven Central. [Ядро](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-core/2.0.0-alpha01/featured-core-2.0.0-alpha01.pom) и [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha01/featured-bom-2.0.0-alpha01.pom) опубликованы вместе с [двумя маркерами Gradle и плагином компилятора](08-api.md). Для существующего приложения перейдите к шагу 3. Сборка Featured из исходников и локальная публикация не нужны.
+
+Для проверки с нуля скопируйте Quick Start по шагу 2. В многомодульном примере уберите репозиторий `mavenLocal` из `pluginManagement` и `buildSrc`. В `dependencyResolutionManagement` оставьте в Maven Local только группу `local.featured.qa` для тестового AAR.
+
+## 1. Собрать свою версию для Maven Local, если нужно
 
 В корне ветки `2.0` используйте JDK 17, Android SDK 36 и 37, заданный `ANDROID_HOME` и Gradle Wrapper. Для полного набора KMP-артефактов и проверок Apple нужна macOS на Apple Silicon с Xcode. На этой машине использовался JBR 17.0.9.
 
@@ -45,11 +51,12 @@ repo="$PWD/repo"
 
 ## 2. Проверить подключение в одной Activity
 
-Команды рассчитаны на обычную публикацию в Maven Local. При отдельном каталоге добавляйте `-Dmaven.repo.local="$repo"` к каждой команде wrapper. На Windows используйте `gradlew.bat`.
+Команда с `sed` убирает из копии оба локальных репозитория, чтобы проверить загрузку из Maven Central. Для теста собственной сборки через Maven Local пропустите эту строку. Если используете отдельный локальный каталог, добавляйте `-Dmaven.repo.local="$repo"` к каждой команде wrapper. На Windows используйте `gradlew.bat`.
 
 ```sh
 client=$(mktemp -d)
 cp -R integration/android-quick-start/. "$client/"
+sed '/mavenLocal/d' integration/android-quick-start/settings.gradle.kts > "$client/settings.gradle.kts"
 cp gradlew gradlew.bat "$client/"
 mkdir -p "$client/gradle"
 cp -R gradle/wrapper "$client/gradle/"
@@ -61,12 +68,11 @@ echo "$client"
 
 ## 3. Перенести настройки в приложение
 
-Оставьте имеющиеся репозитории. В [settings.gradle.kts](../../../integration/android-quick-start/settings.gradle.kts) добавьте Maven Local в **обоих** местах. Фильтр захватывает также подгруппу маркера `.application` и ограничивает влияние локальной публикации.
+В `settings.gradle.kts` проверьте наличие `mavenCentral()` **в обоих блоках**. Первый нужен для плагинов, второй — для библиотек. Сохраните остальные репозитории своего приложения. При локальной разработке дополнительно поставьте `mavenLocal { content { includeGroupAndSubgroups("dev.androidbroadcast.featured") } }` первым в каждом блоке, как в [локальном примере](../../../integration/android-quick-start/settings.gradle.kts).
 
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal { content { includeGroupAndSubgroups("dev.androidbroadcast.featured") } }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -79,7 +85,6 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal { content { includeGroupAndSubgroups("dev.androidbroadcast.featured") } }
         google()
         mavenCentral()
     }
@@ -157,7 +162,7 @@ suspend fun inspectCheckout(remote: RemoteConfig) {
 
 Каждый прикладной ключ объявляйте один раз. В библиотеке примените `dev.androidbroadcast.featured` и экспортируйте `api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")`, если другие модули читают её параметры. Укажите `visibility = FeaturedVisibility.PUBLIC` на группе или модуле. Импортируйте и объект группы, и нужные функции расширения. В приложении оставьте плагин в том числе при отсутствии собственных деклараций. Он проверит ключи в активной конфигурации.
 
-**Отдельный скрипт.** В [buildSrc/build.gradle.kts](../../../integration/maven-local/buildSrc/build.gradle.kts) подключены оба маркера, AGP и Kotlin Gradle Plugin через `implementation` с явными версиями. У `buildSrc` свой блок репозиториев с Maven Local. В этом варианте в `plugins` проекта используйте идентификаторы без повторного указания версий. Общий classpath делает типы расширения доступными применяемому скрипту. Скопируйте вместе [настройки](../../../integration/maven-local/settings.gradle.kts), [корневой build](../../../integration/maven-local/build.gradle.kts), [модуль библиотеки](../../../integration/maven-local/library/build.gradle.kts) и [его декларации](../../../integration/maven-local/library/featured.gradle.kts).
+**Отдельный скрипт.** В [buildSrc/build.gradle.kts](../../../integration/maven-local/buildSrc/build.gradle.kts) подключены оба маркера, AGP и Kotlin Gradle Plugin через `implementation` с явными версиями. У `buildSrc` свой блок репозиториев. Для публичной версии также укажите там `mavenCentral()`. В этом варианте в `plugins` проекта используйте идентификаторы без повторного указания версий. Общий classpath делает типы расширения доступными применяемому скрипту. Скопируйте вместе [настройки](../../../integration/maven-local/settings.gradle.kts), [корневой build](../../../integration/maven-local/build.gradle.kts), [модуль библиотеки](../../../integration/maven-local/library/build.gradle.kts) и [его декларации](../../../integration/maven-local/library/featured.gradle.kts).
 
 ```kotlin
 // library/build.gradle.kts, after applying the Featured plugin
@@ -239,7 +244,7 @@ featured {
 
 | Наблюдение | Действие |
 |---|---|
-| Gradle не находит plugin marker | Проверьте отдельную публикацию included build и `pluginManagement.repositories`, путь Maven и фильтр подгрупп |
+| Gradle не находит plugin marker | Проверьте `mavenCentral()` в `pluginManagement.repositories` и фильтр подгрупп. Для Maven Local проверьте также публикацию `:featured-gradle-plugin:publishToMavenLocal` |
 | DSL недоступен в applied script | Используйте типизированный `extensions.configure<FeaturedExtension>` и согласованный classpath из примера `buildSrc` |
 | Значение библиотеки отличается от ожидания | Проверьте собственный вариант библиотеки, fallback и `values.inspect(param)` |
 | Duplicate Featured key | В сообщении указаны владельцы. Экспортируйте общую декларацию. Для независимых параметров задайте разные `key`, одинаковый `remoteKey` допустим |

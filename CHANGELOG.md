@@ -7,14 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 2.0.0-alpha01 · local integration build
-
-- Introduced grouped Gradle declarations for Boolean, Int, Long, Double and String, exact module variants and KMP targets. Application keys now have one owner across the selected binary graph.
-- Added asynchronous Featured sessions, synchronous readers, five built-in Boolean policies, diagnostics, explicit remote commands, coherent snapshots and Compose Runtime adapters.
-- Added the Android Firebase adapter, isolated QA persistence, portable testing helpers and a JUnit 4 installation rule.
-- Added opt-in configuration of automatic Kotlin IR folding for fixed getters. Ordinary defaults remain dynamic. Removed generated default-based R8 and Swift conditions.
-- Added independent Maven Local consumers, a two-account demo and [integration instructions](docs/specs/2.0-alpha01/07-integration.md). The new contract is incompatible with the earlier runtime. Legacy modules remain isolated.
-
 ### Earlier development work before the alpha redesign
 
 ### Added
@@ -112,6 +104,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `iosSimulatorArm64` (Apple Silicon simulator) stay. The next XCFramework release has no
   Intel-simulator slice. The sample Xcode project excludes simulator `x86_64`, because a generic
   simulator build otherwise asks Compose to sync resources for the removed target.
+
+## [2.0.0-alpha01](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha01/featured-bom-2.0.0-alpha01.pom) - 2026-12-22
+
+### Maven Central
+
+- Introduced grouped Gradle declarations for Boolean, Int, Long, Double and String, exact module variants and KMP targets. Application keys now have one owner across the selected binary graph.
+- Added asynchronous Featured sessions, synchronous readers, five built-in Boolean policies, diagnostics, explicit remote commands, coherent snapshots and Compose Runtime adapters.
+- Added the Android Firebase adapter, isolated QA persistence, portable testing helpers and a JUnit 4 installation rule.
+- Added opt-in configuration of automatic Kotlin IR folding for fixed getters. Ordinary defaults remain dynamic. Removed generated default-based R8 and Swift conditions.
+- Added independent Maven Local consumers, a two-account demo and [integration instructions](docs/specs/2.0-alpha01/07-integration.md). The new contract is incompatible with the earlier runtime. Legacy modules remain isolated.
 
 ## [1.2.0] - 2026-06-13
 

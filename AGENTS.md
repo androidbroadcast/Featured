@@ -51,7 +51,7 @@ For an isolated simulator set, use the device manager to run each `linkDebugTest
 
 ## Publication verification
 
-Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build reads that version. Preserve both plugin markers and the existing publishing infrastructure. Alpha integration uses Maven Local only.
+Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build reads that version. Preserve both plugin markers and the existing publishing infrastructure. Use Maven Local for development checks. To verify the published alpha, resolve Featured exclusively from Maven Central in an independent consumer.
 
 ```sh
 ./gradlew publishToMavenLocal --max-workers=4
