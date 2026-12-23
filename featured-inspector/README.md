@@ -5,6 +5,19 @@ the effective value and its source, the build and base defaults, and the remote 
 status when applicable. It updates as the active session changes. Opening or using it sends no
 remote requests.
 
+## Application profiles
+
+Select `inspector()` in an [application profile](../docs/specs/2.0/dsl.md) to generate a
+read-only screen. It shows existing overrides even when the session already has a writer.
+For editing, add `overrides()` to that same profile and install a shared store on the session.
+Without both, the generated screen offers no edit, row reset or bulk reset controls.
+The profile controls the generated UI. Applications that explicitly add the write API or
+build their own screen remain responsible for their own access decisions.
+
+Desktop local launchers include groups from debug-only dependencies. On iOS only the
+generated catalog can reference internal groups in other modules. Application QA code
+retains the same visibility rules as the rest of the application.
+
 ## Android app
 
 In a Compose-enabled app, apply `dev.androidbroadcast.featured.application` and select the

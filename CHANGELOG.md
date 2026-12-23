@@ -43,6 +43,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A failed initialization can no longer hide a concurrent publication. Inspector diagnostics
+  also recover after a successful refresh or activation that keeps the current version.
+  The sample updates live sources on equal-value overrides and resets while preserving snapshots.
+- Android and JVM packaging now reject calls to a policy whose declaration was stripped
+  from a dependency, including method-body changes that leave public signatures intact.
+- Compose Desktop launchers use the local profile. Debug-only flag dependencies now supply
+  both the inspector catalog and the corresponding decisions.
+- Generated inspectors require `overrides()` and a store for editing. Native QA code can
+  no longer access internal members of libraries through the inspector's friend paths.
+- Gradle registers separate editor sources for each [typed rules file](docs/specs/2.0/dsl.md#работа-с-правилами-в-ide).
+  Editor preparation does not execute application rules or package them with the application.
 - Android apps and libraries can keep rules for variants disabled through `beforeVariants`.
   Featured still rejects unknown names and conflicting rules.
 - After a shared provider publishes a fresh active version, every session reports missing keys
