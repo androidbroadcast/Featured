@@ -9,6 +9,7 @@ val apple = providers.gradleProperty("apple").isPresent
 val product = project.name
 val useIr = providers.gradleProperty("ir").isPresent
 val panel = providers.gradleProperty("panel").isPresent
+val readOnly = providers.gradleProperty("readOnlyPanel").isPresent
 if (panel) pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
 
 kotlin {
@@ -37,7 +38,7 @@ featured {
                 policy(FlagCategory.Rollout) { dynamic() }
                 if (panel) {
                     inspector()
-                    overrides()
+                    if (!readOnly) overrides()
                 }
             }
         val production =

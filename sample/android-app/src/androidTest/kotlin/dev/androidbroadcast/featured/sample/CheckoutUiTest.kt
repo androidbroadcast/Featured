@@ -52,7 +52,11 @@ class CheckoutUiTest {
         ui.waitUntil(5000) { ui.onAllNodesWithTag("classic-checkout").fetchSemanticsNodes().isNotEmpty() }
         flags.remote.respondWith(mapOf("size" to "42", "checkout_enabled" to "true"))
         ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
-        ui.onNodeWithTag("refresh").performScrollTo().assertIsDisplayed().performClick()
+        ui
+            .onNodeWithTag("refresh")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         awaitLimit(42)
         ui.onNodeWithTag("new-checkout").performScrollTo().assertIsDisplayed()
         assertEquals(1, flags.remote.refreshCount)

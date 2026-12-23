@@ -49,7 +49,7 @@ internal fun wireAndroid(
                     .use(policy)
                     .toAppend(ScopedArtifact.CLASSES, GenerateApplicationPolicy::jar)
             }
-            if (inspector) wireInspector(target, variant, extension, check)
+            if (inspector) wireInspector(target, variant, extension, check, profile?.enableOverrides ?: true)
         }
     }
 }
@@ -59,6 +59,7 @@ private fun wireInspector(
     variant: Variant,
     extension: FeaturedExtension,
     check: TaskProvider<VerifyFeaturedKeys>,
+    allowOverrides: Boolean,
 ) {
     val name = variant.name
     target.dependencies.add("${name}Implementation", "dev.androidbroadcast.featured:featured-inspector:$featuredVersion")
@@ -69,7 +70,7 @@ private fun wireInspector(
                 "${pkg.replace('.', '/')}/${group.name}"
             }
         }
-    val generator = jvmInspector(target, name, check)
+    val generator = jvmInspector(target, name, check, allowOverrides)
     generator.configure { it.localGroups.set(local) }
     checkNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generator, GenerateFeaturedInspector::sources)
     // Keep the generated class out of the runtime graph used to discover its own inputs.

@@ -20,6 +20,11 @@ class CheckoutDesktopTest {
     @get:Rule val files = TemporaryFolder()
 
     @Test
+    fun writesRequireBothTheProfileAndAStore() {
+        ui.exerciseReadOnlyInspector(files.root.resolve("overrides.flags").absolutePath) { ui.setContent(it) }
+    }
+
+    @Test
     fun allEightFlagsInOnePanel() {
         val store = FeaturedOverrides(FileOverrideStorage(files.root.resolve("overrides.flags").absolutePath))
         ui.setContent { DebugSampleApp(store) }

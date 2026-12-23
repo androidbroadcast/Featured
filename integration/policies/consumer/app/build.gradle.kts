@@ -52,6 +52,7 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+val readOnly = providers.gradleProperty("readOnlyPanel").isPresent
 featured {
     packageName = "probe.app"
     flags("LocalFlags") {
@@ -63,7 +64,7 @@ featured {
             profile("qa") {
                 policy(FlagCategory.Experimental) { dynamic() }
                 policy(FlagCategory.Rollout) { dynamic() }
-                overrides()
+                if (!readOnly) overrides()
                 inspector()
             }
         val locked =

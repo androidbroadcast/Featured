@@ -40,6 +40,7 @@ import dev.androidbroadcast.featured.CandidateStatus
 import dev.androidbroadcast.featured.ConfigGroup
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.FeaturedInternalApi
 import dev.androidbroadcast.featured.Source
 import dev.androidbroadcast.featured.overrides.canOverride
 import dev.androidbroadcast.featured.overrides.override
@@ -47,6 +48,9 @@ import dev.androidbroadcast.featured.overrides.resetOverride
 import dev.androidbroadcast.featured.remoteKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.jvm.JvmSynthetic
+import kotlin.native.HiddenFromObjC
 
 /**
  * Inspects the generated [groups] for the supplied session. Map keys are section labels.
@@ -59,11 +63,26 @@ public fun FeatureFlagsDebugScreen(
     groups: Map<String, ConfigGroup<*>>,
     modifier: Modifier = Modifier,
 ) {
+    FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides = true)
+}
+
+/** Entry point for the application's generated screen. A profile can only restrict access. */
+@OptIn(ExperimentalObjCRefinement::class)
+@FeaturedInternalApi
+@JvmSynthetic
+@HiddenFromObjC
+@Composable
+public fun FeatureFlagsDebugScreen(
+    configValues: ConfigValues,
+    groups: Map<String, ConfigGroup<*>>,
+    modifier: Modifier,
+    allowOverrides: Boolean,
+) {
     val flags = remember(groups) { inspectorFlags(groups) }
     var query by rememberSaveable { mutableStateOf("") }
     var overriddenOnly by rememberSaveable { mutableStateOf(false) }
-    key(configValues, flags) {
-        Inspector(configValues, flags, query, { query = it }, overriddenOnly, { overriddenOnly = it }, modifier)
+    key(configValues, flags, allowOverrides) {
+        Inspector(configValues, flags, query, { query = it }, overriddenOnly, { overriddenOnly = it }, modifier, allowOverrides)
     }
 }
 
@@ -76,6 +95,7 @@ private fun Inspector(
     overriddenOnly: Boolean,
     onFilterChange: (Boolean) -> Unit,
     modifier: Modifier,
+    allowOverrides: Boolean,
 ) {
     val scope = rememberCoroutineScope()
     val params = remember(flags) { flags.map { it.param } }
@@ -84,7 +104,7 @@ private fun Inspector(
     val rows = flags.zip(readings, ::FlagReading)
     val overrides = rows.filter { it.overridden }
     val visible = rows.filter { it.flag.matches(query.trim()) && (!overriddenOnly || it.overridden) }
-    val writable = values.canOverride
+    val writable = allowOverrides && values.canOverride
     var pending by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
@@ -93,7 +113,7 @@ private fun Inspector(
         failureMessage: String,
         operation: suspend () -> Unit,
     ) {
-        if (pending) return
+        if (!writable || pending) return
         pending = true
         failure = null
         scope.launch {
@@ -109,7 +129,7 @@ private fun Inspector(
         }
     }
 
-    if (confirmReset) {
+    if (writable && confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             modifier = Modifier.padding(horizontal = 24.dp),
@@ -133,7 +153,9 @@ private fun Inspector(
 
     Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Feature flags", style = MaterialTheme.typography.headlineSmall)
-        if (!writable) {
+        if (!allowOverrides) {
+            Text("Read only. This profile disables overrides.", style = MaterialTheme.typography.bodyMedium)
+        } else if (!writable) {
             Text("Read only. This session has no FeaturedOverrides store.", style = MaterialTheme.typography.bodyMedium)
         }
         OutlinedTextField(

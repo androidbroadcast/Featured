@@ -306,6 +306,36 @@ def check_native_visibility(consumer, build):
         source.unlink()
 
 
+def check_read_only_panel(consumer, build, args):
+    flags = ["-Ppanel", "-PreadOnlyPanel"]
+    if args.ios:
+        # The unmodified QA entry point writes through the overrides API.
+        task = ":alpha:compileFeaturedDebugFrameworkQaKotlinIosSimulatorArm64"
+        build("no-transitive-writer", flags + [task], expected="Unresolved reference 'overrides'")
+    sources = [consumer / f"alpha/src/{platform}Debug/kotlin/Panel.kt" for platform in ("jvm", "ios")]
+    tasks = [":app:generateFeaturedInspectorAlphaDebug", ":alpha:runFeaturedDebug"]
+    if args.ios:
+        tasks.append(":alpha:linkDebugFrameworkIosSimulatorArm64")
+    try:
+        for path in sources:
+            shutil.copy2(FIXTURE / "ReadOnlyPanel.kt", path)
+        require("QA passed" in build("read-only-panel", flags + tasks), "Read-only catalog cannot be loaded")
+        for project, output in (("app", "generateFeaturedInspectorAlphaDebug"), ("alpha", "jvmDebug")):
+            files = (consumer / project / "build").rglob("GeneratedFeaturedInspector.kt")
+            source, = (p for p in files if output in p.parts)
+            require("allowOverrides = false" in source.read_text(), f"Writable inspector for {output}")
+        if args.ios:
+            output = consumer / "alpha/build"
+            source, = (output / "generated/featuredInspectorScreen").glob("iosSimulatorArm64*/FeaturedInspectorScreen.kt")
+            require("allowOverrides = false" in source.read_text(), "Writable iOS inspector")
+            if args.simlock_udid:
+                root = output / "bin/iosSimulatorArm64/debugFramework/Removal.framework"
+                launch_simulator(root, "dynamic", args.simlock_udid, panel=True)
+    finally:
+        for path in sources:
+            shutil.copy2(FIXTURE / "Panel.kt", path)
+
+
 def save_results(work, args, before, after):
     evidence = work / "evidence"
     catalog = (ROOT / "gradle/libs.versions.toml").read_text()
@@ -428,6 +458,8 @@ def main():
             launch_simulator(framework, "dynamic", args.simlock_udid, panel=True)
         if args.ios and args.negative:
             check_native_visibility(consumer, build)
+        if args.negative:
+            check_read_only_panel(consumer, build, args)
     after = inventory(repo, args.ios)
     require(before == after, "An application modified the producer")
     save_results(work, args, before, after)

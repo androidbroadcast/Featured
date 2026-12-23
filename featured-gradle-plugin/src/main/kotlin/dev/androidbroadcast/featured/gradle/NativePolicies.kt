@@ -34,6 +34,7 @@ internal fun wireNativePolicies(
                             "featured${binary}Qa",
                             profile.enableInspector,
                             profile.enableOverrides,
+                            framework,
                         )
                     framework.export(main.output.classesDirs)
                 }

@@ -1,5 +1,6 @@
 package dev.androidbroadcast.featured.sample
 
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -12,8 +13,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import dev.androidbroadcast.featured.exerciseEqualOverride
 import dev.androidbroadcast.featured.exerciseInspector
+import dev.androidbroadcast.featured.exerciseReadOnlyInspector
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -22,6 +25,15 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], qualifiers = "w412dp-h920dp-xhdpi")
 class InspectorEditingTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule val files = TemporaryFolder()
+
+    @Test
+    fun writesRequireBothTheProfileAndAStore() {
+        ui.exerciseReadOnlyInspector(files.root.resolve("overrides.flags").absolutePath) { content ->
+            ui.runOnIdle { ui.activity.setContent(content = content) }
+        }
+    }
 
     @Test
     fun allEightFlagsInOnePanel() {
@@ -36,7 +48,11 @@ class InspectorEditingTest {
     @Config(qualifiers = "w320dp-h480dp-xhdpi")
     fun compactScreenCanReachRefreshAndInspectTheRemoteCandidate() {
         awaitText("Limit: 30")
-        ui.onNodeWithTag("refresh").performScrollTo().assertIsDisplayed().performClick()
+        ui
+            .onNodeWithTag("refresh")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         ui.waitUntil(5000) { ui.onAllNodesWithText("Limit: 42").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
         ui.onNodeWithText("Search flags").performTextReplacement("size")

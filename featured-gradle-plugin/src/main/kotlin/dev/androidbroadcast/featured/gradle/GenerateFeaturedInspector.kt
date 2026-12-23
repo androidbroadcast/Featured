@@ -5,6 +5,7 @@ import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
@@ -23,6 +24,7 @@ internal fun jvmInspector(
     project: Project,
     name: String,
     check: TaskProvider<VerifyFeaturedKeys>,
+    allowOverrides: Boolean,
 ): TaskProvider<GenerateFeaturedInspector> {
     val index = project.layout.buildDirectory.file("featured/$name/inspector-groups.txt")
     check.configure { it.inspectorIndex.set(index) }
@@ -31,6 +33,7 @@ internal fun jvmInspector(
         it.group = "featured"
         it.dependencyGroups.set(check.flatMap { task -> task.inspectorIndex })
         it.localGroups.convention(emptyList())
+        it.allowOverrides.set(allowOverrides)
     }
 }
 
@@ -41,6 +44,8 @@ public abstract class GenerateFeaturedInspector : DefaultTask() {
     public abstract val dependencyGroups: RegularFileProperty
 
     @get:Input public abstract val localGroups: ListProperty<String>
+
+    @get:Input public abstract val allowOverrides: Property<Boolean>
 
     @get:OutputFile public abstract val groupsJar: RegularFileProperty
 
@@ -58,11 +63,11 @@ public abstract class GenerateFeaturedInspector : DefaultTask() {
             .get()
             .file("GeneratedFeaturedInspector.kt")
             .asFile
-            .writeText(inspectorScreen)
+            .writeText(inspectorScreen(allowOverrides.get()))
     }
 }
 
-internal val inspectorScreen: String =
+internal fun inspectorScreen(allowOverrides: Boolean): String =
     """
     package dev.androidbroadcast.featured.inspector
 
@@ -71,13 +76,14 @@ internal val inspectorScreen: String =
     import androidx.compose.ui.Modifier
     import dev.androidbroadcast.featured.ConfigValues
 
+    @OptIn(dev.androidbroadcast.featured.FeaturedInternalApi::class)
     @Composable
     internal fun FeatureFlagsDebugScreen(
         configValues: ConfigValues,
         modifier: Modifier = Modifier,
     ) {
         val groups = remember { GeneratedInspectorGroups.groups() }
-        FeatureFlagsDebugScreen(configValues, groups, modifier)
+        FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides = $allowOverrides)
     }
     """.trimIndent()
 

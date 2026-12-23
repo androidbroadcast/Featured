@@ -60,7 +60,7 @@ internal fun configureDesktop(
     val check = verifyKeys(project, name, project.files(runtime, main.output.classesDirs), compiledApplication = profile != null)
     val bindings = project.files()
     if (inspector) {
-        val generate = jvmInspector(project, name, check)
+        val generate = jvmInspector(project, name, check, overrides)
         generate.configure {
             it.sources.set(output)
             it.groupsJar.set(jar)

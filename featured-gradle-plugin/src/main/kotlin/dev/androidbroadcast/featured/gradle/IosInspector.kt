@@ -39,6 +39,7 @@ internal fun createIosDebug(
     compilation: String = "debug",
     inspector: Boolean = true,
     overrides: Boolean = true,
+    framework: Framework? = null,
 ): KotlinNativeCompilation {
     val debug = main.target.compilations.create(compilation)
     val sources = debug.defaultSourceSet
@@ -54,7 +55,11 @@ internal fun createIosDebug(
         .extendsFrom(configurations.getByName(main.defaultSourceSet.implementationConfigurationName))
     sources.dependencies {
         api(main.output.classesDirs)
-        if (inspector) implementation("dev.androidbroadcast.featured:featured-inspector:$featuredVersion")
+        if (inspector) {
+            implementation("dev.androidbroadcast.featured:featured-inspector:$featuredVersion") {
+                if (!overrides) exclude(mapOf("module" to "featured-overrides"))
+            }
+        }
         if (overrides) implementation("dev.androidbroadcast.featured:featured-overrides:$featuredVersion")
     }
 
@@ -83,7 +88,18 @@ internal fun createIosDebug(
     // modules. Never grant the application's iosDebug sources these friend paths.
     val catalog = main.target.compilations.create("${compilation}InspectorCatalog")
     catalog.defaultSourceSet.kotlin.setSrcDirs(listOf(generate.flatMap { it.sources }))
-    catalog.compileDependencyFiles = libraries
+    // Native otherwise puts the inspector's implementation dependencies on the
+    // user compiler path. Keep the optional writer private to the final link.
+    if (!overrides) {
+        catalog.defaultSourceSet.dependencies {
+            implementation("dev.androidbroadcast.featured:featured-overrides:$featuredVersion")
+        }
+        val linkOnly = catalog.compileDependencyFiles
+        requireNotNull(framework).linkTaskProvider.configure { it.libraries.from(linkOnly) }
+        catalog.compileDependencyFiles = libraries + linkOnly
+    } else {
+        catalog.compileDependencyFiles = libraries
+    }
     val friendOptions =
         generate.flatMap { it.friendIndices }.zip(libraries.elements) { index, entries ->
             val files = entries.toList()
@@ -95,7 +111,7 @@ internal fun createIosDebug(
     val screen =
         project.tasks.register("generateFeaturedInspectorScreen$suffix", GenerateConfigParamTask::class.java) {
             it.outputDir.set(project.layout.buildDirectory.dir("generated/featuredInspectorScreen/$name"))
-            it.sources.set(mapOf("FeaturedInspectorScreen.kt" to inspectorScreen))
+            it.sources.set(mapOf("FeaturedInspectorScreen.kt" to inspectorScreen(overrides)))
         }
     sources.kotlin.srcDir(screen.flatMap { it.outputDir })
     return debug
