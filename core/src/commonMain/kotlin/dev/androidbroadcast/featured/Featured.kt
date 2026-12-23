@@ -159,11 +159,22 @@ public class ConfigValues internal constructor(
 
     public suspend fun <S : Any> snapshot(group: ConfigGroup<S>): S = group.project(snapshot())
 
-    private fun changes(remote: Boolean): Flow<Unit> =
-        combine(
-            if (remote) provider?.active ?: flowOf(null) else flowOf(null),
-            binding?.state ?: flowOf(null),
-        ) { _, _ -> Unit }.untilClosed(closed)
+    private fun changes(
+        remote: Boolean,
+        diagnostics: Boolean = false,
+    ): Flow<Unit> {
+        val active = if (remote) provider?.active ?: flowOf(null) else flowOf(null)
+        val layer = binding?.state ?: flowOf(null)
+        // A successful command can clear a startup failure without changing either
+        // input. Only diagnostic subscribers need that one additional transition.
+        val events =
+            if (diagnostics && remote && failedVersion.value != null) {
+                combine(active, layer, failedVersion) { _, _, _ -> Unit }
+            } else {
+                combine(active, layer) { _, _ -> Unit }
+            }
+        return events.untilClosed(closed)
+    }
 
     public fun <T : Any> observe(param: ConfigParam<T>): Flow<T> =
         changes(param.usesRemote())
@@ -184,7 +195,7 @@ public class ConfigValues internal constructor(
     @JvmSynthetic
     @HiddenFromObjC
     public fun observeInspections(params: List<ConfigParam<*>>): Flow<List<ConfigValue<*>>> =
-        changes(params.any { it.usesRemote() })
+        changes(params.any { it.usesRemote() }, diagnostics = true)
             .map { inspectAll(params) }
             .distinctUntilChanged()
 
