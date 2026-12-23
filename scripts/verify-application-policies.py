@@ -293,6 +293,19 @@ def check_desktop_launchers(consumer, build):
     require(suite.get("tests") == "1" and suite.get("skipped") == "0", "Missing local JVM test")
 
 
+def check_native_visibility(consumer, build):
+    source = consumer / "alpha/src/iosDebug/kotlin/Visibility.kt"
+    shutil.copy2(FIXTURE / "Visibility.kt", source)
+    try:
+        task = ":alpha:compileFeaturedDebugFrameworkQaKotlinIosSimulatorArm64"
+        result = build("private-kotlin-api", ["-Ppanel", task], expected="Cannot access")
+        for symbol in ("BridgeFlags", "isBridgeEnabled", "privateUtility"):
+            require(any("Cannot access" in line and "internal" in line and symbol in line
+                        for line in result.splitlines()), f"QA can access private {symbol}")
+    finally:
+        source.unlink()
+
+
 def save_results(work, args, before, after):
     evidence = work / "evidence"
     catalog = (ROOT / "gradle/libs.versions.toml").read_text()
@@ -413,6 +426,8 @@ def main():
         if args.simlock_udid:
             framework = consumer / "alpha/build/bin/iosSimulatorArm64/debugFramework/Removal.framework"
             launch_simulator(framework, "dynamic", args.simlock_udid, panel=True)
+        if args.ios and args.negative:
+            check_native_visibility(consumer, build)
     after = inventory(repo, args.ios)
     require(before == after, "An application modified the producer")
     save_results(work, args, before, after)

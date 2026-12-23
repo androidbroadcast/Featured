@@ -79,14 +79,24 @@ internal fun createIosDebug(
             it.sources.set(output)
             it.friendIndices.set(friends)
         }
-    sources.kotlin.srcDir(generate.flatMap { it.sources })
-    // Only the debug compilation gets friend access to KLIBs that declare internal groups.
+    // Only this generated catalog can reference internal declarations from other
+    // modules. Never grant the application's iosDebug sources these friend paths.
+    val catalog = main.target.compilations.create("${compilation}InspectorCatalog")
+    catalog.defaultSourceSet.kotlin.setSrcDirs(listOf(generate.flatMap { it.sources }))
+    catalog.compileDependencyFiles = libraries
     val friendOptions =
         generate.flatMap { it.friendIndices }.zip(libraries.elements) { index, entries ->
             val files = entries.toList()
             val paths = index.asFile.readLines().map { files[it.toInt()].asFile.absolutePath }
             if (paths.isEmpty()) emptyList() else listOf("-friend-modules=" + paths.joinToString(File.pathSeparator))
         }
-    debug.compileTaskProvider.configure { it.compilerOptions.freeCompilerArgs.addAll(friendOptions) }
+    catalog.compileTaskProvider.configure { it.compilerOptions.freeCompilerArgs.addAll(friendOptions) }
+    debug.compileDependencyFiles += catalog.output.classesDirs
+    val screen =
+        project.tasks.register("generateFeaturedInspectorScreen$suffix", GenerateConfigParamTask::class.java) {
+            it.outputDir.set(project.layout.buildDirectory.dir("generated/featuredInspectorScreen/$name"))
+            it.sources.set(mapOf("FeaturedInspectorScreen.kt" to inspectorScreen))
+        }
+    sources.kotlin.srcDir(screen.flatMap { it.outputDir })
     return debug
 }

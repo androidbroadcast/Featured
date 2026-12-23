@@ -169,10 +169,10 @@ private fun File.forEachFragment(
 
 internal fun nativeInspectorSource(groups: Collection<String>): String =
     buildString {
-        appendLine(inspectorScreen)
+        appendLine("package dev.androidbroadcast.featured.inspector")
         appendLine()
-        appendLine("internal object GeneratedInspectorGroups {")
-        appendLine("    fun groups(): Map<String, dev.androidbroadcast.featured.ConfigGroup<*>> = linkedMapOf(")
+        appendLine("public object GeneratedInspectorGroups {")
+        appendLine("    public fun groups(): Map<String, dev.androidbroadcast.featured.ConfigGroup<*>> = linkedMapOf(")
         for ((group, label) in inspectorLabels(groups)) {
             appendLine("        ${label.quoted()} to ${group.replace('/', '.')},")
         }
