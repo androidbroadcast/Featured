@@ -62,6 +62,7 @@ These published modules ship an artifact Android application or Android test cod
 | `:core` | `dev.androidbroadcast.featured:featured-core` | KMP `android` (`commonMain` + `androidMain`) |
 | `:featured-compose` | `dev.androidbroadcast.featured:featured-compose` | KMP `android` |
 | `:featured-debug-ui` | `dev.androidbroadcast.featured:featured-debug-ui` | KMP `android` |
+| `:featured-inspector` | `dev.androidbroadcast.featured:featured-inspector` | KMP `android` |
 | `:featured-platform` | `dev.androidbroadcast.featured:featured-platform` | KMP `android` |
 | `:featured-testing` | `dev.androidbroadcast.featured:featured-testing` | KMP `android` |
 | `:featured-overrides` | `dev.androidbroadcast.featured:featured-overrides` | KMP `android` |
@@ -71,7 +72,7 @@ These published modules ship an artifact Android application or Android test cod
 | `:providers:firebase` | `dev.androidbroadcast.featured:featured-firebase-provider` | Android library main source set |
 | `:providers:sharedpreferences` | `dev.androidbroadcast.featured:featured-sharedpreferences-provider` | Android library main source set |
 
-`:featured-testing` is in the gate because Android tests link its published API. `:featured-debug-ui` is in the gate because Android debug builds link it. Both are stable Android surface, not sample code.
+`:featured-testing` is in the gate because Android tests link its published API. `:featured-debug-ui` and `:featured-inspector` are in the gate because Android debug builds link them.
 
 Committed baseline, one file per gated module. CI compares that file and no other dump:
 
@@ -80,6 +81,7 @@ Committed baseline, one file per gated module. CI compares that file and no othe
 | `:core` | `core/api/android/featured-core.api` |
 | `:featured-compose` | `featured-compose/api/android/featured-compose.api` |
 | `:featured-debug-ui` | `featured-debug-ui/api/android/featured-debug-ui.api` |
+| `:featured-inspector` | `featured-inspector/api/android/featured-inspector.api` |
 | `:featured-platform` | `featured-platform/api/android/featured-platform.api` |
 | `:featured-testing` | `featured-testing/api/android/featured-testing.api` |
 | `:featured-overrides` | `featured-overrides/api/android/featured-overrides.api` |
@@ -124,7 +126,7 @@ The gate does not freeze preview surfaces. A later slice may add a non-blocking 
 
 ## Check
 
-The check is a dump-and-check of the eleven baseline files above.
+The check is a dump-and-check of the twelve baseline files above.
 
 1. Build the public JVM signatures of each gated module's Android compilation.
 2. Compare that dump to the committed baseline.
@@ -137,13 +139,13 @@ A public signature change in a gated module fails that CI job until the matching
 
 ### What is not an acceptable check
 
-Stock `apiCheck` from `org.jetbrains.kotlinx.binary-compatibility-validator` 0.18.x is not this gate. That plugin does not register API tasks for an Android target created by `com.android.kotlin.multiplatform.library` (Kotlin/binary-compatibility-validator#315). A green `apiCheck` can mean the Android compilation was skipped. Eight of the eleven gated modules use that plugin.
+Stock `apiCheck` from `org.jetbrains.kotlinx.binary-compatibility-validator` 0.18.x is not this gate. That plugin does not register API tasks for an Android target created by `com.android.kotlin.multiplatform.library` (Kotlin/binary-compatibility-validator#315). A green `apiCheck` can mean the Android compilation was skipped. Eight of the twelve gated modules use that plugin.
 
 Unmodified `checkKotlinAbi` on a KMP module is not this gate. Kotlin Gradle plugin 2.4.20, the version on `develop`, does see the Android-KMP compilation (KT-85950), but the same task also dumps the `jvm` target and klib targets, including iOS. `checkKotlinAbi` fails when any of those reference dumps is missing or different. Wiring that task into CI as-is would put preview iOS and JVM under this gate.
 
 `binariesSource = MAVEN_PUBLICATIONS` is not required. Kotlin 2.4.20 reports that Android publications are not supported as an ABI input. The dump input is the Android compilation output, which is the bytecode Android consumers link.
 
-The dumper may be Kotlin Gradle plugin ABI validation of the Android compilation, or another dumper of the same public JVM signatures. The CI failure condition is a difference in the eleven Android baseline files. JVM and klib dumps, if a tool writes them, are not baselines and must not fail CI.
+The dumper may be Kotlin Gradle plugin ABI validation of the Android compilation, or another dumper of the same public JVM signatures. The CI failure condition is a difference in the twelve Android baseline files. JVM and klib dumps, if a tool writes them, are not baselines and must not fail CI.
 
 Do not take a third-party bridge plugin as a requirement of this spec.
 
@@ -151,7 +153,7 @@ Do not take a third-party bridge plugin as a requirement of this spec.
 
 ## Acceptance criteria
 
-- [ ] **AC-1.** The failing check covers exactly the eleven modules and eleven baseline paths in "Modules in the gate". No other module fails this check.
+- [ ] **AC-1.** The failing check covers exactly the twelve modules and twelve baseline paths in "Modules in the gate". No other module fails this check.
 - [ ] **AC-2.** Each baseline is a generated dump of that module's current Android public JVM signatures and is committed. `core/api/android/featured-core.api` is non-empty. A missing or empty baseline fails the check.
 - [ ] **AC-3.** CI on pull requests to `develop` and `main` runs the check on a Linux runner. The check does not compile Apple targets.
 - [ ] **AC-4.** On an unmodified tree the check passes. Adding a public function to `:core` `commonMain` without updating `core/api/android/featured-core.api` makes the check fail. Updating that baseline, or restoring the source, makes it pass. The temporary source change is not left in the tree.

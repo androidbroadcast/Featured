@@ -1,34 +1,53 @@
 # Checkout lab
 
-This sample uses real generated flags, a local demonstration provider, a shared Compose screen and two independent user sessions. It works without Firebase credentials. The [separate Maven Local examples](../integration) exercise actual publications. This source build substitutes its own projects for the compiler and QA libraries.
+One Compose checkout, three KMP feature modules and one [application policy](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
 
-<img src="checkout-lab.png" width="290" alt="Android debug screen for Alex with limit 30, update controls and persistent QA overrides">
+<img src="checkout-lab.png" width="270" alt="Debug checkout with the Inspect feature flags button"> <img src="inspector.png" width="270" alt="The same app's inspector with a search field and editable flags">
 
 ## Run
 
-| Target | Command or entry point |
-|---|---|
-| Android | `./gradlew :sample:android-app:assembleDebug`, then run `:sample:android-app` in Android Studio |
-| Android instrumentation | Run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner on a test device |
-| Desktop | `./gradlew :sample:desktop:run` |
-| Desktop UI test | `./gradlew :sample:desktop:jvmTest` |
-| iOS | Open [iosApp.xcodeproj](../iosApp/iosApp.xcodeproj) on Apple Silicon. Select the iosApp scheme and an iPhone simulator |
-| Swift tests | `bash .github/scripts/test-sample-ios.sh` from the repository root with Xcode and an available simulator |
+Use the repository Gradle Wrapper with JDK 17 and a configured Android SDK. The iOS app also requires Apple Silicon and Xcode.
 
-The sample uses Android minSdk 24 and compileSdk 37. The alpha libraries target minSdk 23. The debug APK is `sample/android-app/build/outputs/apk/debug/android-app-debug.apk`. The release build uses R8 and excludes the override dependency.
+| Platform | Debug | Release |
+|---|---|---|
+| Android | Run `:sample:android-app` in Android Studio or build with `./gradlew :sample:android-app:assembleDebug` | `./gradlew :sample:android-app:assembleRelease :sample:android-app:bundleRelease` runs R8. The APK is unsigned. |
+| Desktop | `./gradlew :sample:desktop:run` or `:sample:desktop:runFeaturedDebug` | `./gradlew :sample:desktop:runRelease` runs the ProGuard output. Use `:sample:desktop:packageReleaseUberJarForCurrentOS` for the standalone JAR. |
+| iOS | Open [iosApp.xcodeproj](../iosApp/iosApp.xcodeproj), select the `iosApp` scheme and an iPhone simulator | Select Release for the scheme's Run action. Xcode links the optimized framework from [the iOS launcher](ios-app/build.gradle.kts). |
 
-## Reproduce the behavior
+## What changes between builds
 
-1. Open a clean installation as Alex. Read the initial limit. Android shows 30, Desktop 40 and iOS Simulator 35. The declared device iOS value is 25. No request runs at startup.
-2. Select **Freeze current limit**, then **Fetch**. The first snapshot and live value still agree. **Activate** publishes the new checkout, limit 42 and free shipping. The frozen limit and its original source stay unchanged.
-3. **Refresh** loads and activates the next response. The limit key disappears and the target default returns. **Activate** again reports no changes.
-4. Switch to Sam. The initial remote limit is 70. Refresh once to get 71. Switch to Alex to see the other account's current data. Each screen starts with its own values and hides the previous account's snapshot.
-5. On Android debug only, select **Set limit to 6**. Both users now see the override. Force-stop the app in Android settings and reopen it. The first value is 6. Switch to Sam, refresh once, then **Reset limit**. Sam sees 71. Alex sees 30 on a fresh process. Force-stop again and verify 30 on restart. Recreating the Activity alone checks a different lifecycle.
+[Checkout](feature-checkout/build.gradle.kts), [promotions](feature-promotions/build.gradle.kts) and [header](feature-ui/build.gradle.kts) declare their own groups. The [shared screen](shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt) depends on all three. Each launcher applies `dev.androidbroadcast.featured.application` and `checkout-lab.policies`. The latter is a sample convention plugin. Edit its two profiles to change the product for every platform. The libraries have no debug or release profile.
 
-## Source map
+| Declaration | Debug | Release |
+|---|---|---|
+| `checkout.enabled`, `checkout.restricted`, `ui.compact` · Experimental | Dynamic, editable | `force(false)`. The new checkout, restricted preview and compact header branches disappear. |
+| `promo.banner` · Rollout | Dynamic, editable | Dynamic. The provider can still turn free shipping on and off. |
+| `checkout.limit`, `checkout.timeout`, `checkout.factor`, `checkout.title` | Editable Int, Long, Double and String | Ordinary runtime settings. Target defaults still apply. |
 
-- [Checkout flags](feature-checkout/build.gradle.kts), [promotions](feature-promotions/build.gradle.kts) and [header](feature-ui/build.gradle.kts) own their keys and build rules.
-- [Shared UI](shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt) owns demo sessions and renders a supplied test session when present.
-- [Debug](android-app/src/debug/kotlin/dev/androidbroadcast/featured/sample/Debug.kt) installs a process-wide coordinator over an app-private file. [Release](android-app/src/release/kotlin/dev/androidbroadcast/featured/sample/Release.kt) renders the same UI without QA controls.
-- [Desktop UI test](desktop/src/jvmTest/kotlin/dev/androidbroadcast/featured/CheckoutDesktopTest.kt) clicks through the two accounts. [Swift example](../iosApp/iosApp/FeatureFlags.swift) and [Combine tests](../iosApp/iosAppTests/FeatureFlagsCombineTests.swift) cover the Apple bridge.
-- [Compiler probe](shared/src/jvmMain/kotlin/CompilerProbe.kt) compares a fixed flag with a dynamic one. Run `bash scripts/verify-ir.sh` at the repository root.
+The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroadcast/featured/sample/checkout/Checkout.kt) and [header decision](feature-ui/src/commonMain/kotlin/dev/androidbroadcast/featured/sample/ui/Header.kt) use direct generated Boolean getters in library code. The [removal guarantee](../docs/specs/2.0/removal.md) applies to unreachable branches in optimized outputs. Key names, metadata and Swift exports may remain.
+
+## Try it
+
+1. Start as Alex with no overrides. The limit is 30 on Android, 40 on Desktop, 35 on the iOS simulator and 25 on iPhone. No request runs at startup. Select **Freeze current limit** and **Fetch**. The first snapshot and live value still agree.
+2. Select **Activate**. Both builds show 42 and **Free shipping**. Debug switches to **New checkout**. Release keeps **Classic checkout** and **Standard access**. The snapshot keeps the original value and source.
+3. Select **Refresh**. The limit returns to its target default and free shipping disappears. Only Debug switches to the compact header.
+4. In Debug, open **Inspect feature flags**. This [single panel](debug/kotlin/dev/androidbroadcast/featured/DebugSampleApp.kt) uses the generated catalog from the selected dependency graph. Search for `checkout.limit`, choose **Edit override** and save 6. Switch to Sam. Both accounts see 6 even after a refresh or an app restart.
+5. Filter by **Overrides only** and reset the override. Sam returns to 70, or 71 after the first refresh. **Reset all** also clears overrides hidden by search. The accounts keep separate remote state. Release has no inspector, override storage or testing dependency.
+
+## Verify the sample
+
+Run these commands at the repository root. The Android UI tests use Robolectric. The Desktop UI tests exercise the local launcher and the distribution policy before shrinking.
+
+```sh
+./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+  :sample:shared:jvmTest :sample:android-app:testDebugUnitTest :sample:android-app:testReleaseUnitTest \
+  :sample:android-app:assembleDebug :sample:android-app:assembleRelease :sample:android-app:bundleRelease \
+  :sample:desktop:jvmTest :sample:desktop:testDistribution :sample:desktop:packageReleaseUberJarForCurrentOS
+python3 scripts/verify-sample-policies.py
+```
+
+The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
+
+On macOS run `bash .github/scripts/test-sample-ios.sh` with an available iPhone simulator. It runs the [Combine tests](../iosApp/iosAppTests/FeatureFlagsCombineTests.swift) and [Debug and Release UI tests](../iosApp/iosAppUITests/CheckoutPolicyTests.swift), then checks the linked simulator and unsigned device apps, Swift headers and Kotlin/Native branch targets. Set `CHECKOUT_UI_ATTACHMENTS` to a fresh directory to keep the UI screenshots.
+
+To check the optional IR plugin independently, run `bash scripts/verify-ir.sh`. The [test-only probe](shared/src/jvmTest/kotlin/CompilerProbe.kt) keeps both application-controlled reads intact and checks folding of an explicitly annotated test getter.

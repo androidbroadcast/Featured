@@ -1,5 +1,7 @@
 # Checkout lab
 
-Use [the sample guide](README.md). Change declarations in the owning feature module. Export shared groups explicitly. Keep the two demo sessions independent, share the QA coordinator only in Android debug, and keep the injected JUnit session isolated from real storage.
+Follow the [sample guide](README.md). Declare flags and categories in the owning feature module. Keep shared groups public and `:sample:shared` independent of the product profile. Change the profiles and platform bindings together in [CheckoutPolicies](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt).
 
-The in-repo sample substitutes the compiler and overrides projects before publication. Keep the separate integration builds free of source substitution. Test `:sample:shared:jvmTest`, `:sample:desktop:jvmTest`, Android debug and release, Android UI and affected Apple targets. Run `bash scripts/verify-ir.sh` after changing the JVM probe.
+The three launchers compile [the same debug screen](debug/kotlin/dev/androidbroadcast/featured/DebugSampleApp.kt) with a generated catalog. Share one QA coordinator across the two accounts per installation. Keep their provider state independent and the injected JUnit session isolated from real storage. Release must work without the inspector or overrides.
+
+Only the in-repository sample substitutes the compiler and QA projects before publication. Keep the independent integration builds free of source substitution. Run the [UI and artifact checks](README.md#verify-the-sample) on all affected platforms and `bash scripts/verify-ir.sh` for changes to the JVM probe.

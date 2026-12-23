@@ -20,4 +20,17 @@ The first committed frame reads the current value synchronously. Changing the se
 
 Use `CompositionLocalProvider(LocalConfigValues provides values)` when passing values through a subtree. The owner creates and closes the session outside the collector. No collector fetches data.
 
+## Boolean flags on the development branch
+
+With the matching generator and runtime, subscribe to the group and branch directly on
+the generated getter. The provider must publish immutable versions for snapshots.
+
+```kotlin
+val checkout: ConfigReader = values.collectAsState(CheckoutFlags).value ?: values
+if (checkout.isNewCheckoutEnabled()) NewCheckoutScreen() else ClassicCheckoutScreen()
+```
+
+Only changes within the subscribed group invalidate this state. For a second group,
+subscribe to it separately. The subscription itself can survive branch removal.
+
 See [Checkout lab](../sample/shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt) and the [first-frame test](src/commonTest/kotlin/dev/androidbroadcast/featured/compose/CollectAsStateTest.kt).

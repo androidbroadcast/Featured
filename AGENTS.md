@@ -38,7 +38,8 @@ On macOS with Apple Silicon and Xcode also run the following.
 ```sh
 ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test \
   :featured-overrides:iosSimulatorArm64Test :featured-compose:iosSimulatorArm64Test \
-  :featured-testing:iosSimulatorArm64Test :sample:shared:iosSimulatorArm64Test
+  :featured-testing:iosSimulatorArm64Test :featured-inspector:iosSimulatorArm64Test \
+  :sample:shared:iosSimulatorArm64Test
 ./gradlew :core:linkDebugFrameworkIosSimulatorArm64 :core:linkDebugFrameworkIosArm64 \
   :providers:datastore:linkDebugFrameworkIosSimulatorArm64 \
   :providers:datastore:linkDebugFrameworkIosArm64
@@ -56,7 +57,7 @@ Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build r
 ```sh
 ./gradlew publishToMavenLocal --max-workers=4
 ./gradlew :featured-gradle-plugin:publishToMavenLocal
-python3 scripts/check-publications.py
+python3 scripts/check-publications.py --include-inspector
 python3 scripts/check-consumer.py --compatibility
 ```
 
@@ -66,9 +67,9 @@ The verification script stages a clean standalone project and log files in a tem
 
 - `:core` owns immutable declarations, resolution, live readers, snapshots and provider contracts. `:providers:firebase` adapts Android Remote Config.
 - `:featured-overrides` contains the mutable QA API, coordinator and file storage. Attach one application-scoped coordinator to all accounts using a store. Production must work with this artifact absent.
-- `:featured-compose` provides common Compose Runtime adapters. `:featured-testing` owns portable helpers. `:featured-testing-junit4` owns the JUnit installation rule.
-- `featured-gradle-plugin/` is an included build. `:featured-compiler-plugin` is the Kotlin IR extension. `:featured-bom` aligns the six consumer libraries.
-- `sample/feature-*/` owns example flags. `:sample:shared` contains a local demo provider and common UI. `:sample:android-app` and `:sample:desktop` are platform shells. `iosApp/` embeds the Swift/Compose sample. See [sample instructions](sample/README.md).
+- `:featured-compose` provides common Compose Runtime adapters. `:featured-inspector` is the optional Compose Multiplatform debug screen. In Android apps, `inspector { enableFor("debug") }` adds the UI, overrides and generated group bindings only to selected variants. `:featured-testing` owns portable helpers. `:featured-testing-junit4` owns the JUnit installation rule.
+- `featured-gradle-plugin/` is an included build. `:featured-compiler-plugin` is the Kotlin IR extension. `:featured-bom` aligns the consumer libraries.
+- `sample/feature-*/` owns example flags. `:sample:shared` contains a local demo provider and common UI. `:sample:android-app`, `:sample:ios-app` and `:sample:desktop` apply the same profiles from `sample/build-logic/`. `iosApp/` embeds the iOS framework. See [sample checks](sample/README.md#verify-the-sample).
 - `:legacy-core` keeps earlier providers, `:featured-debug-ui` and `:featured-platform` buildable during the transition. They share package names with alpha core and must stay outside the same consumer graph.
 - Preserve lint and detekt registrations, Android API build logic, Swift and R8 regression tests. Standalone shrinker fixtures exercise the optimizers. The alpha plugin generates no assume-values rules for defaults.
 
@@ -77,6 +78,7 @@ The verification script stages a clean standalone project and log files in a tem
 - Declare flags in a required group in Gradle Kotlin DSL. Use exact Android variant names or declared KMP targets of the owning module. Plain JVM supports base declarations. Groups default to internal. Expose a shared group explicitly with `FeaturedVisibility.PUBLIC` and an API dependency on core.
 - A key has one owner even if the other declaration is textually identical. A repeated path to one producer is valid. Several application keys may read one remote key. Validate before packaging against the selected artifact graph. Keep Gradle inputs provider-backed and configuration-cache safe. Avoid inspecting adjacent project models during configuration.
 - Generate source directories directly via AGP or Kotlin APIs. Do not add a runtime registry or use reflection for lookup. Keep IR optional. Fold only annotated generated getters with an active `forceFor`, evaluating the receiver exactly once. Dynamic defaults, `DefaultOnly` and flags without remote keys stay dynamic.
+- The [2.0 branch contract](docs/specs/2.0/README.md) supersedes alpha01 for Boolean reads and application profiles. Bind categorized flags at the final Android, iOS or Desktop output. Run [the binary checks](docs/specs/2.0/removal.md#проверка-готовой-библиотеки) with IR on and off. Never specialize a shared producer for one consumer.
 - `Featured.create` prepares state asynchronously. Synchronous reads consult memory. Resolve force, then override, then the declared policy. No implicit network operations, polling, TTL or application-wide singleton. Preserve coroutine cancellation and unsupported operation semantics.
 - The application owns the provider. Publish whole immutable versions. Snapshots must survive session close. Observers deduplicate by value. Exercise races using controlled barriers and cover the initial frame when an account or parameter changes.
 - Use `testConfigValues { set(param, value) }` for a single decision and `TestRemoteConfig` for real resolver tests. Install `FeaturedRule` after DI setup and before Activity launch. Never add either testing artifact to production.

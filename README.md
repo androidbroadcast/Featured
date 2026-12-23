@@ -4,6 +4,11 @@ Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flag
 
 [Documentation](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
+**On the 2.0 development branch**, [application profiles](docs/specs/2.0/README.md)
+let two applications keep different branches of the same compiled KMP feature.
+The [verification project](integration/policies) checks optimized Android, iOS and
+Desktop outputs. The published alpha01 setup below predates profiles.
+
 ## 1. Add Featured
 
 In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#repositories), include `mavenCentral()` in both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`. Merge **one** snippet into your module’s `build.gradle.kts`.
@@ -68,16 +73,24 @@ suspend fun tryCheckout() {
 
 Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, open one session per user and close it on sign-out.
 
-## Switch screens in Compose
+## Switch screens in Compose · development branch
 
-Add `implementation("dev.androidbroadcast.featured:featured-compose:2.0.0-alpha01")` to your Compose module. Pass `session.configValues` as `values` to your composable. [Full example with imports](https://github.com/androidbroadcast/Featured/wiki/V2-Compose#switch-checkout-screens)
+With the current generator and the matching `featured-compose` module, subscribe to the group.
+Read its flags through the same generated getter as in plain Kotlin. The live reader supplies
+the first frame until the first group snapshot arrives. This requires an immutable provider
+version. See the [sample](sample/shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt)
+and the [published alpha01 example](https://github.com/androidbroadcast/Featured/wiki/V2-Compose#switch-checkout-screens).
 
 ```kotlin
-val useNewCheckout by values.collectAsState(CheckoutFlags.newCheckout)
-if (useNewCheckout) NewCheckoutScreen() else ClassicCheckoutScreen()
+val reader: ConfigReader = values.collectAsState(CheckoutFlags).value ?: values
+if (reader.isNewCheckoutEnabled()) NewCheckoutScreen() else ClassicCheckoutScreen()
 ```
 
 ## Configure the rollout
+
+Only an explicit force can make a flag constant. For branch removal, keep the generated
+getter directly in the condition and optimize the final application. See the
+[platform requirements](docs/specs/2.0/removal.md).
 
 Add a snippet after `remoteKey(...)` inside `"newCheckout"`. Use your [Android variant](https://github.com/androidbroadcast/Featured/wiki/V2-Builds) or [Kotlin Multiplatform target](https://github.com/androidbroadcast/Featured/wiki/V2-Multiplatform) names.
 
@@ -104,5 +117,6 @@ resolver(Resolver.RemoteRequired) // Off until the server returns true.
 - **Reads stay in memory.** You decide when to [fetch and activate changes](https://github.com/androidbroadcast/Featured/wiki/V2-Updates) from [Firebase](https://github.com/androidbroadcast/Featured/wiki/V2-Firebase) or [your own provider](https://github.com/androidbroadcast/Featured/wiki/V2-Providers).
 - **Snapshots.** [Take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions#take-one-snapshot-per-order) to keep the same screen and cart limit for an entire order.
 - **Test both paths.** [Set a flag in a test](https://github.com/androidbroadcast/Featured/wiki/V2-Testing) or [enable overrides in a QA build](https://github.com/androidbroadcast/Featured/wiki/V2-Overrides).
+- **Inspect flags in a debug build.** In the upcoming alpha02, `inspector { enableFor("debug") }` collects flags across Android app dependencies for search, live diagnostics and local overrides. [Featured Inspector](featured-inspector/README.md)
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

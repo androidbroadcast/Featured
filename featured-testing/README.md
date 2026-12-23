@@ -15,6 +15,11 @@ check(values.isNewCheckoutEnabled())
 
 This synchronous helper creates isolated in-memory final values. An unset parameter follows its ordinary rules without a remote candidate. A forced parameter rejects any assignment, including an equal value.
 
+On the development branch, `CheckoutFlags.newCheckout` is an opaque `FeatureFlag`.
+The example above works unchanged. If you implement `TestValuesBuilder` yourself,
+provide `set(flag: FeatureFlag, value: Boolean)` alongside the generic parameter overload.
+To exercise both branches, run the test in a build where the flag is dynamic.
+
 ## A changing provider
 
 ```kotlin

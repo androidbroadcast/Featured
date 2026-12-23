@@ -1,5 +1,7 @@
 # Featured 2.0 · проверка перед alpha02
 
+> [Спецификация Featured 2.0](../2.0/README.md) и [проверки удаления кода](../2.0/removal.md) описывают дальнейшее развитие. Версия поставки этой модели пока не назначена.
+
 22 декабря 2026 года · [2.0.0-alpha02](https://github.com/androidbroadcast/Featured/milestone/5) ·
 [2.0.0-alpha03](https://github.com/androidbroadcast/Featured/milestone/6)
 
