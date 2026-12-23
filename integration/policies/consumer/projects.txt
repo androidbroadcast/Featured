@@ -1,1 +1,2 @@
 include(":app", ":bridge", ":alpha", ":beta", ":control")
+if (providers.gradleProperty("desktopProbe").isPresent) include(":desktop")

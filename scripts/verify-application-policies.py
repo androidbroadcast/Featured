@@ -272,6 +272,20 @@ def check_edge_cases(consumer, build, args):
     print("PASS typed exceptions, sibling isolation, missing bindings, stale references and disabled variants", flush=True)
 
 
+def check_desktop_launchers(consumer, build):
+    tasks = ["-PdesktopProbe", ":desktop:run", ":desktop:jvmRun", ":desktop:runFeaturedDebug",
+             ":desktop:jvmTest", ":desktop:runPackaged"]
+    for label in ("desktop-launchers", "desktop-launchers-repeat"):
+        output = build(label, tasks)
+        require(output.count("Desktop policy = true") == 3, "A launcher lost the local profile")
+        require(output.count("Desktop policy = false") == 1, "The packaged JAR lost the distribution profile")
+        if label.endswith("repeat"):
+            require("Configuration cache entry reused" in output, "Desktop configuration was not reused")
+    test = consumer / "desktop/build/test-results/jvmTest/TEST-probe.desktop.LocalPolicyTest.xml"
+    suite = ElementTree.parse(test).getroot()
+    require(suite.get("tests") == "1" and suite.get("skipped") == "0", "Missing local JVM test")
+
+
 def save_results(work, args, before, after):
     evidence = work / "evidence"
     catalog = (ROOT / "gradle/libs.versions.toml").read_text()
@@ -377,6 +391,7 @@ def main():
     if args.negative:
         check_edge_cases(consumer, build, args)
     if args.panel:
+        check_desktop_launchers(consumer, build)
         tasks = ["-Ppanel", ":alpha:runFeaturedDebug"]
         if args.ios:
             tasks.append(":alpha:linkDebugFrameworkIosSimulatorArm64")

@@ -69,11 +69,17 @@ internal fun wireDesktopPolicies(
             .withType(Jar::class.java)
             .matching { it.name == jarName }
             .configureEach { it.from(archive) }
-        project.tasks
-            .withType(JavaExec::class.java)
-            .matching {
-                it.name in setOf("run", "${prefix}Run", "runFeaturedDebug")
-            }.configureEach { it.classpath = project.files(files, it.classpath) }
+        // Compose creates run after project evaluation and assigns the distribution
+        // JAR. Configure it after that assignment, retaining its extra runtime files.
+        project.afterEvaluate {
+            val packaged = project.files(project.tasks.named(jarName))
+            project.tasks
+                .withType(JavaExec::class.java)
+                .matching { it.name in setOf("run", "${prefix}Run", "runFeaturedDebug") }
+                .configureEach {
+                    it.classpath = project.files(files, main.output.allOutputs, it.classpath.minus(packaged))
+                }
+        }
         project.tasks
             .withType(Test::class.java)
             .matching {
