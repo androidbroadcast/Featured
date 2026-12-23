@@ -45,25 +45,31 @@ internal fun applicationPolicy(
             null
         }
     val suffix = output.replaceFirstChar { it.uppercase() }
-    return project.tasks.register("generateFeaturedPolicy$suffix", GenerateApplicationPolicy::class.java) {
-        it.group = "featured"
-        it.product.set(owner)
-        it.outputName.set(output)
-        it.profileName.set(profile.name)
-        it.decisions.set(policy)
-        it.schema.set(schema)
-        it.report.set(directory.map { dir -> dir.file("policy.txt") })
-        it.api.set(directory.map { dir -> dir.dir("rules-api") })
-        if (compiler != null) {
-            it.rules.set(rules)
-            it.compiler.from(compiler)
+    val task =
+        project.tasks.register("generateFeaturedPolicy$suffix", GenerateApplicationPolicy::class.java) {
+            it.group = "featured"
+            it.product.set(owner)
+            it.outputName.set(output)
+            it.profileName.set(profile.name)
+            it.decisions.set(policy)
+            it.schema.set(schema)
+            it.report.set(directory.map { dir -> dir.file("policy.txt") })
+            it.api.set(directory.map { dir -> dir.dir("rules-api") })
+            if (compiler != null) {
+                it.rules.set(rules)
+                it.compiler.from(compiler)
+            }
+            if (native) {
+                it.sources.set(directory.map { dir -> dir.dir("bindings") })
+            } else {
+                it.jar.set(directory.map { dir -> dir.file("bindings.jar") })
+            }
         }
-        if (native) {
-            it.sources.set(directory.map { dir -> dir.dir("bindings") })
-        } else {
-            it.jar.set(directory.map { dir -> dir.file("bindings.jar") })
-        }
+    if (compiler != null) {
+        val model = profile.rulesModel ?: FeaturedRulesModel(project, profile.name).also { profile.rulesModel = it }
+        model.add(schema, task)
     }
+    return task
 }
 
 internal fun resolveProduct(

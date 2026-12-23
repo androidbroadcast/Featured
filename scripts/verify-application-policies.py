@@ -171,6 +171,17 @@ def check_edge_cases(consumer, build, args):
     android_rules = consumer / "app/src/featured/control/Rules.kt"
     original = path.read_text()
     require(original == android_rules.read_text(), "Expected the same rules in both product modules")
+    editor = build("editor", [":control:prepareFeaturedRulesControl", ":app:prepareFeaturedRulesControl"])
+    require(":generateFeaturedPolicy" not in editor, "Import executed product rules")
+    for module in ("control", "app"):
+        source = consumer / module / "build/featured/rules/control/rules-api/RulesApi.kt"
+        api = source.read_text()
+        require("object express : FlagRef" in api and "object limit " not in api, f"Bad editor types for {module}")
+        require("rules.configure()" not in api, f"Executable rules in the editor model for {module}")
+    for jar in (consumer / "control/build/desktop").glob("*.jar"):
+        with ZipFile(jar) as archive:
+            require(not any(name.startswith("featured/rules/") for name in archive.namelist()),
+                    f"Rule classes entered {jar.name}")
     tasks = [":control:desktopInputs", ":alpha:desktopInputs"]
     relink = [*tasks, ":app:assembleControlRelease", ":app:bundleControlRelease", ":app:assembleAlphaRelease"]
     unaffected = [":bridge:compileKotlinJvm", ":alpha:jvmJar", ":control:compileKotlinJvm",

@@ -34,6 +34,7 @@ public class ProductProfile internal constructor(
     internal val name: String,
 ) {
     internal val decisions = mutableMapOf<FlagCategory, Decision>()
+    internal var rulesModel: FeaturedRulesModel? = null
     internal var enableOverrides = false
         private set
     internal var enableInspector = false
