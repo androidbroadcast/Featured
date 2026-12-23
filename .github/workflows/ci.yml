@@ -34,7 +34,7 @@ jobs:
           :providers:appmetrica:koverVerify
           :featured-compose:koverVerify
           :featured-testing:koverVerify
-      - name: Compare dynamic and fixed JVM readers with and without IR
+      - name: Check IR folding and preserve application policy lookups
         run: bash scripts/verify-ir.sh
       - uses: actions/upload-artifact@v7
         if: always()
@@ -52,9 +52,15 @@ jobs:
       - uses: ./.github/actions/setup-build-env
       - name: Assemble and Lint
         run: >-
-          ./gradlew assembleDebug lint :sample:android-app:assembleRelease
+          ./gradlew assembleDebug lint :sample:android-app:assembleRelease :sample:android-app:bundleRelease
           :sample:android-app:assembleDebugAndroidTest
           :providers:firebase:assembleDebugAndroidTest
+      - name: Check sample release behavior and optimized Android and Desktop outputs
+        run: |
+          ./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+            :sample:android-app:testReleaseUnitTest :sample:desktop:jvmTest \
+            :sample:desktop:testDistribution :sample:desktop:packageReleaseUberJarForCurrentOS
+          python3 scripts/verify-sample-policies.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -100,6 +106,7 @@ jobs:
           ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
           :featured-overrides:iosSimulatorArm64Test :featured-testing:iosSimulatorArm64Test
           :featured-compose:iosSimulatorArm64Test :sample:shared:iosSimulatorArm64Test
+          :featured-inspector:iosSimulatorArm64Test
           --max-workers=2
 
       - uses: actions/upload-artifact@v7
@@ -134,7 +141,7 @@ jobs:
             :providers:datastore:linkDebugFrameworkIosSimulatorArm64 \
             :providers:datastore:linkDebugFrameworkIosArm64
 
-      - name: Test sample Combine bridge and Release build
+      - name: Test the sample inspector, Combine bridge and optimized iOS apps
         run: bash .github/scripts/test-sample-ios.sh
 
       - name: Check standalone Maven Local consumers
@@ -145,6 +152,11 @@ jobs:
             :featured-gradle-plugin:publishToMavenLocal :featured-compiler-plugin:publishToMavenLocal \
             :featured-overrides:publishToMavenLocal :featured-compose:publishToMavenLocal \
             :featured-testing:publishToMavenLocal :featured-testing-junit4:publishToMavenLocal \
+            :featured-inspector:publishToMavenLocal \
             :providers:firebase:publishToMavenLocal
-          python3 scripts/check-publications.py --repo "$repo"
+          python3 scripts/check-publications.py --repo "$repo" --include-inspector
           python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility
+          python3 scripts/verify-flag-removal.py --repo "$repo" --ios
+          python3 scripts/verify-flag-removal.py --repo "$repo" --ios --ir
+          python3 scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel
+          python3 scripts/verify-application-policies.py --repo "$repo" --ios --ir

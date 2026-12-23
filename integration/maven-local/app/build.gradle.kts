@@ -50,7 +50,7 @@ dependencies {
 }
 featured {
     packageName = "qa.app"
-    overrides { enableFor("qaDebug") }
+    inspector { enableFor("qaDebug") }
     compilerPlugin { enabled = !providers.gradleProperty("withoutIr").isPresent }
     flags("AppFlags") {
         "checkout"(key = "app.checkout", default = true) {

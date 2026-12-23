@@ -31,4 +31,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "FeaturedConsumer"
-include(":app", ":library", ":bridge", ":binary", ":shared", ":client")
+include(":app", ":library", ":bridge", ":binary", ":shared", ":client", ":hidden")

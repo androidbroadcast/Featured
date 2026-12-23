@@ -10,12 +10,13 @@ import zipfile
 GROUP = "dev.androidbroadcast.featured"
 VERSION = "2.0.0-alpha01"
 MULTIPLATFORM = {"featured-core", "featured-compose", "featured-testing", "featured-overrides"}
-LIBRARIES = MULTIPLATFORM | {"featured-firebase-provider", "featured-testing-junit4"}
 TARGETS = {"android": "aar", "jvm": "jar", "iosarm64": "klib", "iossimulatorarm64": "klib"}
 PLUGINS = {"featured-gradle-plugin", "featured-compiler-plugin"}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--repo", type=Path, default=Path.home() / ".m2/repository")
-repo = parser.parse_args().repo.expanduser().resolve()
+parser.add_argument("--include-inspector", action="store_true", help="require the inspector and its BOM entry")
+args = parser.parse_args()
+repo = args.repo.expanduser().resolve()
 
 
 def check(condition, message):
@@ -60,6 +61,14 @@ def inspect_classes(archive, module):
             check(b"resetOverride" not in code, f"Unexpected QA API in {name}")
 
 
+bom = pom("featured-bom")
+managed = {dep.findtext("artifactId") for dep in bom.findall("dependencyManagement/dependencies/dependency")}
+# Published alpha01 has six libraries. CI requires the inspector for the next alpha.
+if args.include_inspector or "featured-inspector" in managed:
+    MULTIPLATFORM.add("featured-inspector")
+libraries = MULTIPLATFORM | {"featured-firebase-provider", "featured-testing-junit4"}
+check(managed == libraries, f"BOM entries differ: {managed ^ libraries}")
+
 modules = {name: "jar" for name in MULTIPLATFORM | PLUGINS | {"featured-testing-junit4"}}
 modules["featured-firebase-provider"] = "aar"
 for name in MULTIPLATFORM:
@@ -78,7 +87,8 @@ for module, extension in sorted(modules.items()):
     if extension == "aar":
         with zipfile.ZipFile(path) as aar:
             properties = aar.read("META-INF/com/android/build/gradle/aar-metadata.properties").splitlines()
-            check(b"minCompileSdk=36" in properties, f"Unexpected Android SDK metadata: {module}")
+            sdk = 37 if module == "featured-inspector-android" else 36
+            check(f"minCompileSdk={sdk}".encode() in properties, f"Unexpected Android SDK metadata: {module}")
             with zipfile.ZipFile(io.BytesIO(aar.read("classes.jar"))) as classes:
                 inspect_classes(classes, module)
     elif module.endswith("-jvm") or module == "featured-testing-junit4":
@@ -86,9 +96,6 @@ for module, extension in sorted(modules.items()):
             inspect_classes(classes, module)
     print(f"OK {module} ({extension})")
 
-bom = pom("featured-bom")
-managed = {dep.findtext("artifactId") for dep in bom.findall("dependencyManagement/dependencies/dependency")}
-check(managed == LIBRARIES, f"BOM entries differ: {managed ^ LIBRARIES}")
 with zipfile.ZipFile(artifact("featured-gradle-plugin", "jar")) as plugin:
     check(plugin.read("dev/androidbroadcast/featured/version.txt").decode().strip() == VERSION, "Plugin version")
     for plugin_id in (GROUP, GROUP + ".application"):

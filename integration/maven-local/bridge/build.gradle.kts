@@ -8,6 +8,7 @@ android {
     defaultConfig { minSdk = 23 }
 }
 dependencies {
+    implementation(project(":hidden"))
     api(project(":library"))
     api("local.featured.qa:binary:1.0")
 }

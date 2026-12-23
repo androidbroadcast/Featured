@@ -77,7 +77,8 @@ def bytecode(mode):
 
 
 quick = prepare("android-quick-start")
-run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
+out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
+assert "generateFeaturedInspector" not in out  # Overrides alone must work without the UI.
 if args.compatibility:
     minimum = prepare("android-quick-start", "agp-9", gradle="9.1.0")
     out = run("agp-9", "assembleDebug", "assembleRelease", "testDebugUnitTest", "-PagpVersion=9.0.0",
@@ -88,6 +89,10 @@ if args.compatibility:
     assert "Featured IR disabled" in out and "Fallback OK" in out
 
 run("binary", ":binary:publishToMavenLocal")
+app = project / "app"
+out = run("release-only", ":app:assembleProdRelease")
+assert "generateFeaturedInspector" not in out
+assert not list((app / "build").rglob("inspector-groups.txt"))
 matrix = [":app:assemble", ":app:test", ":client:test", ":client:run"]
 if sys.platform == "darwin":
     matrix.append(":shared:compileKotlinIosArm64")
@@ -97,23 +102,30 @@ if args.ios:
     matrix.append(":shared:iosSimulatorArm64Test")
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
 bytecode("on")
-run("disabled", ":app:testProdStagingUnitTest", ":client:test", ":client:run", "-PwithoutIr")
+run("disabled", ":app:testProdStagingUnitTest", ":app:testQaDebugUnitTest", ":client:test", ":client:run", "-PwithoutIr")
 bytecode("off")
 fallback = prepare("version-fallback")
 out = run("unsupported", "run", "--info", cwd=fallback)
 assert "Featured IR disabled" in out and "Fallback OK" in out
 assert "featured-compiler-plugin-2.0.0-alpha01.jar" not in out
-app = project / "app"
 keys = app / "build/featured/qaDebug/keys.txt"
+groups = keys.with_name("inspector-groups.txt")
 apk = app / "build/outputs/apk/qa/debug/app-qa-debug.apk"
 assert keys.read_text().count("lib.entry=") == 1
 assert "binary.banner=" in keys.read_text()
+assert groups.read_text().splitlines() == [
+    "qa/binary/BinaryFlags", "qa/bridge/BridgeFlags", "qa/hidden/LibraryFlags",
+    "qa/library/LibraryFlags", "qa/rules/PolicyFlags", "qa/shared/SharedFlags",
+]
 
 for variant in ["prodDebug", "prodRelease", "qaRelease", "qaDebug", "qaStaging", "prodStaging"]:
+    assert (app / f"build/featured/{variant}/inspector-groups.txt").exists() == (variant == "qaDebug")
     for kind in ["CompileClasspath", "RuntimeClasspath"]:
         config = variant + kind
         out = run(config, ":app:dependencies", "--configuration", config)
         assert ("featured-overrides" in out) == (variant == "qaDebug")
+        assert ("featured-inspector" in out) == (variant == "qaDebug")
+        assert ("project :hidden" in out) == (kind == "RuntimeClasspath")
         assert "featured-testing" not in out and "featured-legacy-core" not in out and " FAILED" not in out
         assert "org.jetbrains.kotlin:kotlin-reflect:" not in out
 
@@ -124,6 +136,8 @@ for path in apks:
         dex = b"".join(archive.read(x) for x in archive.namelist() if x.endswith(".dex"))
         assert dex and b"dev/androidbroadcast/featured/testing/" not in dex
         assert (b"dev/androidbroadcast/featured/overrides/" in dex) == (path == apk), path
+        assert (b"dev/androidbroadcast/featured/inspector/" in dex) == (path == apk), path
+        assert (b"dev/androidbroadcast/featured/inspector/GeneratedInspectorGroups;" in dex) == (path == apk), path
         assert (b"FileOverrideStorage" in dex) == (path == apk), path
 
 prod = app / "src/prodDebug/kotlin/qa/app/Illegal.kt"
@@ -132,6 +146,71 @@ prod.write_text((app / "src/qaDebug/kotlin/qa/app/QA.kt").read_text())
 out = run("production-negative", ":app:compileProdDebugKotlin", failure=True)
 assert "Unresolved reference" in out and "overrides" in out
 prod.unlink()
+
+# Compile as an ordinary consumer, with working imports and no infrastructure opt-in.
+# Each line must fail independently, including reads of flags that are dynamic in this build.
+forbidden = [
+    "values[AppFlags.checkout]",
+    "values.inspect(AppFlags.checkout)",
+    "values.defaultValue(AppFlags.checkout)",
+    "values.observe(AppFlags.checkout)",
+    "values.collectAsState(AppFlags.checkout)",
+    "snapshot.checkout",
+    "AppFlags.checkout.defaultValue",
+    "AppFlags.checkout.parameter()",
+    "values[qa.library.LibraryFlags.entry]",
+    "values[qa.shared.SharedFlags.locked]",
+    "values[qa.binary.BinaryFlags.banner]",
+]
+header = """package qa.app
+import androidx.compose.runtime.Composable
+import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.compose.collectAsState
+import dev.androidbroadcast.featured.parameter
+@Composable
+internal fun illegal(values: ConfigValues, snapshot: AppFlagsSnapshot) {
+"""
+prod.write_text(header + "".join(f"    {read}\n" for read in forbidden) + "}\n")
+out = run("flag-read-negative", ":app:compileProdDebugKotlin", failure=True)
+assert "Featured infrastructure only" in out and "FeatureFlag" in out
+for line, read in enumerate(forbidden, start=header.count("\n") + 1):
+    assert f"Illegal.kt:{line}:" in out, (read, out[-4000:])
+prod.unlink()
+
+# Kotlin opt-in alone has no effect on a Java caller.
+bad_java = project / "client/src/main/java/qa/client/Bypass.java"
+bad_java.parent.mkdir(parents=True, exist_ok=True)
+bad_java.write_text("""package qa.client;
+import dev.androidbroadcast.featured.*;
+import qa.shared.SharedFlags;
+class Bypass {
+    Object descriptor() { return ConfigParamKt.parameter(SharedFlags.INSTANCE.getLocked()); }
+    Object fields() { return ConfigParamKt.parameters(SharedFlags.INSTANCE); }
+    Object factory() { return ConfigParamKt.generatedParam("x", true, true, null, Policy.Standard, null); }
+    Object manual() { return new ConfigParam<Boolean>("x", true, true, null, Policy.Standard, null); }
+}
+""")
+out = run("java-flag-negative", ":client:compileJava", failure=True)
+for line in range(5, 9):
+    assert f"Bypass.java:{line}:" in out, out[-4000:]
+bad_java.unlink()
+
+# A custom testing builder must never receive the raw descriptor via a default implementation.
+capture = project / "client/src/test/kotlin/qa/client/Capture.kt"
+capture.write_text("""package qa.client
+import dev.androidbroadcast.featured.ConfigParam
+import dev.androidbroadcast.featured.FeatureFlag
+import dev.androidbroadcast.featured.testing.TestValuesBuilder
+class Capture : TestValuesBuilder {
+    lateinit var descriptor: ConfigParam<*>
+    override fun <T : Any> set(param: ConfigParam<T>, value: T) { descriptor = param }
+    override fun set(flag: FeatureFlag, value: Boolean) = super.set(flag, value)
+}
+""")
+out = run("flag-builder-negative", ":client:compileTestKotlin", failure=True)
+assert "Capture.kt:8:" in out and "abstract" in out.lower(), out[-4000:]
+capture.unlink()
+
 bad = project / "client/src/test/kotlin/qa/client/Bad.kt"
 bad.write_text('''package qa.client
 import dev.androidbroadcast.featured.testing.testConfigValues
@@ -152,6 +231,7 @@ run("jvm-fixed", ":client:jar")
 build = app / "build.gradle.kts"
 shared = project / "shared/build.gradle.kts"
 for label, path, old, new, diagnostic in [
+    ("bad-inspector", build, 'enableFor("qaDebug")', 'enableFor("debug")', "Unknown inspector variants"),
     ("bad-variant", build, 'defaultFor("prodDebug", 30)', 'defaultFor("debug", 30)', "Unknown target or variant"),
     ("bad-target", shared, 'target("iosArm64")', 'target("iosUnknown")', "Unknown target or variant"),
     ("force-default", build, 'defaultFor("qaDebug", 40)', 'defaultFor("qaDebug", 40)\n            forceFor("qaDebug", 1)',
@@ -168,15 +248,22 @@ for label, path, old, new, diagnostic in [
 
 task = ":app:assembleQaDebug"
 verify = ":app:verifyFeaturedKeysQaDebug"
+generate = ":app:generateFeaturedInspectorQaDebug"
 run("first", task)
 out = run("warm", task)
 assert "Reusing configuration cache" in out and verify + " UP-TO-DATE" in out
+assert generate + " UP-TO-DATE" in out
 body = project / "bridge/src/main/kotlin/qa/bridge/Model.kt"
 replace(body, "41", "42")
 out = run("body", task)
 assert "Reusing configuration cache" in out and verify + " UP-TO-DATE" in out
+assert generate + " UP-TO-DATE" in out
 keys.unlink()
-assert verify + " FROM-CACHE" in run("cache", task)
+source, = (app / "build/generated").rglob("GeneratedFeaturedInspector.kt")
+source.unlink()
+out = run("cache", task)
+assert verify + " FROM-CACHE" in out and generate + " FROM-CACHE" in out
+assert source.is_file()
 bridge = project / "bridge/build.gradle.kts"
 for label, path, old, new, left, right in [
     ("app-duplicate", build, "app.limit", "lib.count", ":app", ":library"),
@@ -209,9 +296,11 @@ original = bridge.read_text()
 bridge.write_text("\n".join(line for line in original.splitlines() if 'flags("BridgeFlags")' not in line) + "\n")
 run("remove-last", task)
 assert "bridge.badge=" not in keys.read_text()
+assert "qa/bridge/BridgeFlags" not in groups.read_text()
 bridge.write_text(original)
 run("restore", task)
 assert "bridge.badge=" in keys.read_text()
+assert "qa/bridge/BridgeFlags" in groups.read_text()
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("clean-repeat", "clean", *matrix, "--rerun-tasks")
 bytecode("on")
 print("PASS", WORK)
