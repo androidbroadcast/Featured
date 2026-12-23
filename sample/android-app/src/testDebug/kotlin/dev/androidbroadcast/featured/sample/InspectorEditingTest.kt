@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import dev.androidbroadcast.featured.exerciseEqualOverride
 import dev.androidbroadcast.featured.exerciseInspector
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +28,9 @@ class InspectorEditingTest {
         awaitText("Limit: 30")
         ui.exerciseInspector()
     }
+
+    @Test
+    fun equalOverrideUpdatesTheSourceAndLeavesTheSnapshotFrozen() = ui.exerciseEqualOverride(30)
 
     @Test
     @Config(qualifiers = "w320dp-h480dp-xhdpi")

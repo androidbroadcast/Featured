@@ -26,6 +26,31 @@ final class CheckoutPolicyTests: XCTestCase {
     }
 
     #if DEBUG
+    func testEqualOverrideChangesOnlyTheLiveSource() {
+        continueAfterFailure = false
+        app.launchArguments.append("-checkoutLabUITest")
+        app.launch()
+        expect("DEFAULT · build default 35")
+        expect("Inspect feature flags").tap()
+        let search = expect("Search flags")
+        search.tap()
+        search.typeText("checkout.limit")
+        expect("Edit override").tap()
+        app.buttons["Save"].tap()
+        expect("35 · Override")
+        expect("Close inspector").tap()
+        expect("OVERRIDE · build default 35")
+        expect("Freeze current limit").tap()
+        expect("Snapshot: 35 · OVERRIDE")
+        expect("Inspect feature flags").tap()
+        expect("Reset all").tap()
+        expect("Reset 1 override?")
+        app.buttons["Reset"].tap()
+        expect("Close inspector").tap()
+        expect("DEFAULT · build default 35")
+        expect("Snapshot: 35 · OVERRIDE")
+    }
+
     func testOneInspectorForAllModules() {
         continueAfterFailure = false
         app.launchArguments.append("-checkoutLabUITest")

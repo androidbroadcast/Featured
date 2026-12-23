@@ -78,7 +78,17 @@ class CheckoutUiTest {
         ui.waitUntil(5000) { ui.onAllNodesWithText("20 · Override").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Close inspector").performClick()
         ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
+        awaitSource("OVERRIDE")
+        runBlocking { flags.reset(CheckoutFlags.maxItems) }
+        awaitSource("REMOTE")
+        ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
         assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount)
+    }
+
+    private fun awaitSource(source: String) {
+        val label = "$source · build default 30"
+        ui.waitUntil(5000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText(label).performScrollTo().assertIsDisplayed()
     }
 
     private fun awaitLimit(limit: Int) {

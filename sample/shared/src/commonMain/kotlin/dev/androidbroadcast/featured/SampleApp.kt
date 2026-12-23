@@ -23,6 +23,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import dev.androidbroadcast.featured.sample.ui.headerLabel
 import dev.androidbroadcast.featured.sample.ui.isCompactHeaderEnabled
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -150,13 +152,25 @@ public fun SampleApp(
     }
 }
 
+// The lab displays provenance too. A value-only group subscription deliberately
+// skips equal overrides. Invalidate on diagnostics and draw the whole card from one frame.
+@OptIn(FeaturedInternalApi::class)
+@Composable
+private fun ConfigValues.checkoutFrame(): ConfigReader {
+    val frames =
+        remember(this) {
+            observeInspections(CheckoutFlags.parameters()).map { snapshot(CheckoutFlags) }
+        }
+    return frames.collectAsState(initial = null).value ?: this
+}
+
 @Composable
 private fun CheckoutDemo(
     session: Featured,
     onFrame: (Boolean, Int) -> Unit,
 ) {
     val values = session.configValues
-    val checkout: ConfigReader = values.collectAsState(CheckoutFlags).value ?: values
+    val checkout = values.checkoutFrame()
     val ui: ConfigReader = values.collectAsState(UiFlags).value ?: values
     val promotions: ConfigReader = values.collectAsState(PromotionsFlags).value ?: values
     val limit = checkout.getMaxItems()

@@ -35,7 +35,7 @@ if report["passedTests"] < int(sys.argv[1]) or report["failedTests"] or report["
   fi
 }
 
-run_tests Debug 6 -only-testing:iosAppTests/FeatureFlagsCombineTests
+run_tests Debug 7 -only-testing:iosAppTests/FeatureFlagsCombineTests
 run_tests Release 1
 xcodebuild build "${args[@]}" -configuration Release -destination 'generic/platform=iOS'
 python3 scripts/verify-sample-policies.py --apple-products "$work/build/Build/Products"

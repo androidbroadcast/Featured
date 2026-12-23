@@ -28,6 +28,13 @@ class CheckoutDesktopTest {
     }
 
     @Test
+    fun equalOverrideUpdatesTheSourceAndLeavesTheSnapshotFrozen() {
+        val store = FeaturedOverrides(FileOverrideStorage(files.root.resolve("overrides.flags").absolutePath))
+        ui.setContent { DebugSampleApp(store) }
+        ui.exerciseEqualOverride(40)
+    }
+
+    @Test
     fun independentAccountsAndFrozenValues() {
         ui.setContent { SampleApp() }
         awaitText("Limit: 40")
