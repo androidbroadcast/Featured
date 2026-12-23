@@ -60,15 +60,10 @@ val debugLauncher =
         mainClass.set("dev.androidbroadcast.featured.DebugDesktop")
     }
 
-tasks.named<Test>("jvmTest") {
-    classpath = files(debugLauncher.get().classpath, classpath)
-}
-
-// Compose registers its launch tasks after evaluation. Its release tasks keep the distribution JAR.
+// The plugin selects the local classpath. This sample also has a dedicated debug entry point.
 afterEvaluate {
     tasks.named<JavaExec>("run") {
         mainClass.set(debugLauncher.get().mainClass)
-        classpath = debugLauncher.get().classpath
     }
 }
 

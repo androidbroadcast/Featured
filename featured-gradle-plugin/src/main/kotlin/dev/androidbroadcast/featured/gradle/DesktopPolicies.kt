@@ -43,9 +43,6 @@ internal fun wireDesktopPolicies(
     val local = requireNotNull(product.desktop["local"]) { "Missing desktop local profile" }
     val distribution = requireNotNull(product.desktop["distribution"]) { "Missing desktop distribution profile" }
     require(!distribution.enableOverrides && !distribution.enableInspector) { "QA APIs cannot be included in the desktop distribution" }
-    if (local.enableOverrides || local.enableInspector) {
-        wireDesktopInspector(project, null, local.enableInspector, local.enableOverrides)
-    }
 
     fun configure(
         main: KotlinCompilation<*>,
@@ -59,10 +56,16 @@ internal fun wireDesktopPolicies(
             } else {
                 verifyKeys(project, prefix, checkNotNull(main.runtimeDependencyFiles), extension)
             }
-        val schema = check.flatMap { it.schema }
-        val live = applicationPolicy(project, "${prefix}Local", local, schema)
-        val shipped = applicationPolicy(project, "${prefix}Distribution", distribution, schema)
+        val debug =
+            if (local.enableOverrides || local.enableInspector) {
+                configureDesktop(project, main, profile = local)
+            } else {
+                null
+            }
+        val live = applicationPolicy(project, "${prefix}Local", local, (debug?.verification ?: check).flatMap { it.schema })
+        val shipped = applicationPolicy(project, "${prefix}Distribution", distribution, check.flatMap { it.schema })
         val files = project.files(live.flatMap { it.jar })
+        val runtime = debug?.classpath ?: main.output.allOutputs
         val archive = project.zipTree(shipped.flatMap { it.jar })
         // Launcher tasks use the local implementation. Only the distribution implementation enters the JAR.
         project.tasks
@@ -77,14 +80,14 @@ internal fun wireDesktopPolicies(
                 .withType(JavaExec::class.java)
                 .matching { it.name in setOf("run", "${prefix}Run", "runFeaturedDebug") }
                 .configureEach {
-                    it.classpath = project.files(files, main.output.allOutputs, it.classpath.minus(packaged))
+                    it.classpath = project.files(files, runtime, it.classpath.minus(packaged))
                 }
         }
         project.tasks
             .withType(Test::class.java)
             .matching {
                 it.name in setOf("test", "${prefix}Test")
-            }.configureEach { it.classpath = project.files(files, it.classpath) }
+            }.configureEach { it.classpath = project.files(files, it.classpath, runtime) }
     }
 
     project.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {

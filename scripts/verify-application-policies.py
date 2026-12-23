@@ -275,11 +275,18 @@ def check_edge_cases(consumer, build, args):
 def check_desktop_launchers(consumer, build):
     tasks = ["-PdesktopProbe", ":desktop:run", ":desktop:jvmRun", ":desktop:runFeaturedDebug",
              ":desktop:jvmTest", ":desktop:runPackaged"]
-    for label in ("desktop-launchers", "desktop-launchers-repeat"):
-        output = build(label, tasks)
+    for label, dependency in (("base", False), ("add", True), ("repeat", True), ("remove", False)):
+        output = build("desktop-launchers-" + label, tasks + (["-PqaDependency"] if dependency else []))
         require(output.count("Desktop policy = true") == 3, "A launcher lost the local profile")
         require(output.count("Desktop policy = false") == 1, "The packaged JAR lost the distribution profile")
-        if label.endswith("repeat"):
+        groups = "[BridgeFlags, CheckoutFlags, LocalFlags]" if dependency else "[LocalFlags]"
+        require("QA groups = " + groups in output, f"Unexpected desktop catalog after {label}")
+        directory = consumer / "desktop/build/featured"
+        local = (directory / "jvmLocal/policy.txt").read_text()
+        shipped = (directory / "jvmDistribution/policy.txt").read_text()
+        for key in ("bridge.enabled", "checkout.express", "checkout.gift"):
+            require((key in local) == dependency and key not in shipped, f"Wrong graph for {key} after {label}")
+        if label == "repeat":
             require("Configuration cache entry reused" in output, "Desktop configuration was not reused")
     test = consumer / "desktop/build/test-results/jvmTest/TEST-probe.desktop.LocalPolicyTest.xml"
     suite = ElementTree.parse(test).getroot()

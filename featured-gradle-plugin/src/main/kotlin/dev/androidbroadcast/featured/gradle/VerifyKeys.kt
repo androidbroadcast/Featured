@@ -22,7 +22,11 @@ internal fun verifyKeys(
     name: String,
     artifacts: FileCollection,
     extension: FeaturedExtension? = null,
+    compiledApplication: Boolean = false,
 ): TaskProvider<VerifyFeaturedKeys> {
+    // A desktop QA compilation already sees its application's compiled declarations.
+    // Validate them as application inputs without adding the same DSL owners twice.
+    val application = extension != null || compiledApplication
     val owner = project.path
     val local =
         project.provider {
@@ -36,12 +40,12 @@ internal fun verifyKeys(
     val report = project.layout.buildDirectory.file("featured/$name/keys.txt")
     val schema = project.layout.buildDirectory.file("featured/$name/schema.txt")
     val declarations = project.provider { extension?.declarations().orEmpty().map { it.row() } }
-    val bound = project.provider { extension?.product != null }
+    val bound = project.provider { compiledApplication || extension?.product != null }
     val binaryIndex = project.layout.buildDirectory.file("featured/$name/classpath.bin")
     val collect =
         project.tasks.register("indexFeaturedClasspath$suffix", IndexFeaturedClasspath::class.java) {
             it.classpath.from(artifacts)
-            it.application.set(extension != null)
+            it.application.set(application)
             it.index.set(binaryIndex)
         }
     return project.tasks.register("verifyFeaturedKeys$suffix", VerifyFeaturedKeys::class.java) {
@@ -49,7 +53,7 @@ internal fun verifyKeys(
         it.index.set(collect.flatMap { task -> task.index })
         it.report.set(report)
         it.localSchema.set(declarations)
-        it.application.set(extension != null)
+        it.application.set(application)
         it.policies.set(bound)
         it.schema.set(schema)
     }

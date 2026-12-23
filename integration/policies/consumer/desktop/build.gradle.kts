@@ -32,6 +32,7 @@ featured {
         val qa =
             profile("local") {
                 policy(FlagCategory.Experimental) { force(true) }
+                policy(FlagCategory.Rollout) { dynamic() }
                 inspector()
                 overrides()
             }
@@ -45,7 +46,10 @@ featured {
 }
 
 compose.desktop { application { mainClass = "probe.desktop.MainKt" } }
-tasks.named<JavaExec>("runFeaturedDebug") { mainClass.set("probe.desktop.MainKt") }
+if (providers.gradleProperty("qaDependency").isPresent) {
+    kotlin.sourceSets.named("jvmDebug") { dependencies { implementation(project(":bridge")) } }
+}
+tasks.named<JavaExec>("runFeaturedDebug") { mainClass.set("probe.desktop.DebugKt") }
 
 tasks.register<JavaExec>("runPackaged") {
     classpath(tasks.named("jvmJar"), configurations.named("jvmRuntimeClasspath"))
