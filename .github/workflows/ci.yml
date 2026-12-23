@@ -147,7 +147,8 @@ jobs:
       - name: Check standalone Maven Local consumers
         run: |
           repo=$(mktemp -d)
-          ./gradlew -Dmaven.repo.local="$repo" --max-workers=3 \
+          ./gradlew --init-script .github/scripts/maven-local.init.gradle.kts \
+            -Dmaven.repo.local="$repo" --max-workers=3 \
             :core:publishToMavenLocal :featured-bom:publishToMavenLocal \
             :featured-gradle-plugin:publishToMavenLocal :featured-compiler-plugin:publishToMavenLocal \
             :featured-overrides:publishToMavenLocal :featured-compose:publishToMavenLocal \
