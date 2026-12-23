@@ -155,11 +155,12 @@ internal class DeclarationTest {
         info.visit("owner", ":library")
         info.visitEnd()
         writer.visitEnd()
-        val found = mutableMapOf<String, String>()
-        val groups = mutableSetOf<String>()
-        readKeys(writer.toByteArray(), groups) { key, owner -> found[key] = owner }
-        assertEquals(mapOf("checkout.enabled" to ":library", "checkout.limit" to ":library"), found)
-        assertEquals(setOf("sample/Flags"), groups)
+        val index = ClasspathIndex()
+        index.scan(writer.toByteArray(), "library.jar", application = false)
+        val group = index.groups.single()
+        assertEquals("sample/Flags", group.name)
+        assertEquals(":library", group.owner)
+        assertEquals(listOf("checkout.enabled", "checkout.limit"), group.keys)
     }
 
     @Test

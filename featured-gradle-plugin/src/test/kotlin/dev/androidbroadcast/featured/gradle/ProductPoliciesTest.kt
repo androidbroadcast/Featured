@@ -180,7 +180,7 @@ internal class ProductPoliciesTest {
         writer.visitEnd()
         val error =
             assertFailsWith<IllegalArgumentException> {
-                readKeys(writer.toByteArray(), applicationArtifact = "first-product.jar") { _, _ -> }
+                ClasspathIndex().scan(writer.toByteArray(), "first-product.jar", application = true)
             }
         assertContains(error.message.orEmpty(), "first-product.jar")
         assertContains(error.message.orEmpty(), field.symbol)
@@ -202,10 +202,10 @@ internal class ProductPoliciesTest {
         }
         info.visitEnd()
         writer.visitEnd()
-        val result = mutableListOf<FlagSchema>()
-        readKeys(writer.toByteArray(), schema = { rows, group, keys, owner ->
-            result.addAll(validateSchema(rows, group, keys, owner))
-        }) { _, _ -> }
+        val index = ClasspathIndex()
+        index.scan(writer.toByteArray(), "sample.jar", application = true)
+        val binary = index.groups.single()
+        val result = validateSchema(binary.rows, binary.name, binary.keys, binary.owner)
         assertEquals(listOf(field), result)
         assertFailsWith<IllegalArgumentException> { validateSchema(emptyList(), field.group, listOf(field.key), "lib") }
         assertFailsWith<IllegalArgumentException> { validateSchema(listOf(field.row()), "rewritten", listOf(field.key), "lib") }
