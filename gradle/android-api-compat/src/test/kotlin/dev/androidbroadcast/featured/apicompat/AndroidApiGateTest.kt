@@ -12,6 +12,7 @@ class AndroidApiGateTest {
                 ":core" to "core/api/android/featured-core.api",
                 ":featured-compose" to "featured-compose/api/android/featured-compose.api",
                 ":featured-debug-ui" to "featured-debug-ui/api/android/featured-debug-ui.api",
+                ":featured-inspector" to "featured-inspector/api/android/featured-inspector.api",
                 ":featured-platform" to "featured-platform/api/android/featured-platform.api",
                 ":featured-overrides" to "featured-overrides/api/android/featured-overrides.api",
                 ":featured-testing" to "featured-testing/api/android/featured-testing.api",

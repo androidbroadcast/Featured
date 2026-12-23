@@ -2,6 +2,7 @@
 
 package dev.androidbroadcast.featured.testing.junit4
 
+import dev.androidbroadcast.featured.FeatureFlag
 import dev.androidbroadcast.featured.Featured
 import dev.androidbroadcast.featured.generatedParam
 import dev.androidbroadcast.featured.overrides.FeaturedOverrides
@@ -37,6 +38,24 @@ internal class FeaturedRuleTest {
             },
             Description.EMPTY,
         ).evaluate()
+    }
+
+    @Test
+    fun featureFlagReferenceWorksAcrossTheRuleLifecycle() {
+        val param = generatedParam("express", false)
+        val flag = FeatureFlag(param)
+        val rule = FeaturedRule(environment) { set(flag, true) }
+        rule.evaluate {
+            runBlocking {
+                val values = checkNotNull(graph).configValues
+                assertEquals(true, values[param])
+                rule.set(flag, false)
+                assertEquals(false, values[param])
+                rule.reset(flag)
+                assertEquals(false, values[param])
+                assertFailsWith<IllegalArgumentException> { rule.set(FeatureFlag(fixed), true) }
+            }
+        }
     }
 
     @Test

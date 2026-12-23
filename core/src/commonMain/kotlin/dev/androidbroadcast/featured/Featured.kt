@@ -1,4 +1,4 @@
-@file:OptIn(FeaturedInternalApi::class)
+@file:OptIn(FeaturedInternalApi::class, ExperimentalObjCRefinement::class)
 
 package dev.androidbroadcast.featured
 
@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.jvm.JvmSynthetic
+import kotlin.native.HiddenFromObjC
 
 /** Each publication has a fresh identity, including a reset to an earlier value. */
 @FeaturedInternalApi
@@ -34,6 +37,8 @@ public interface LayerBinding {
 public fun ConfigParam<*>.requireMutable() {
     require(fixed == null) { "Cannot change forced parameter '$key'" }
 }
+
+private fun ConfigParam<*>.usesRemote(): Boolean = fixed == null && remote != null && policy != Policy.DefaultOnly
 
 public class FeaturedBuilder internal constructor() {
     internal var remote: RemoteConfig? = null
@@ -142,8 +147,7 @@ public class ConfigValues internal constructor(
         }
     }
 
-    override fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> =
-        capture(param.fixed == null && param.remote != null && param.policy != Policy.DefaultOnly).resolve(param)
+    override fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> = capture(param.usesRemote()).resolve(param)
 
     public suspend fun snapshot(): ConfigSnapshot {
         val frame = capture()
@@ -160,8 +164,26 @@ public class ConfigValues internal constructor(
         ) { _, _ -> Unit }.untilClosed(closed)
 
     public fun <T : Any> observe(param: ConfigParam<T>): Flow<T> =
-        changes(param.fixed == null && param.remote != null && param.policy != Policy.DefaultOnly)
+        changes(param.usesRemote())
             .map { get(param) }
+            .distinctUntilChanged()
+
+    /** Read diagnostics for all selected parameters from the same frame. */
+    @FeaturedInternalApi
+    @JvmSynthetic
+    @HiddenFromObjC
+    public fun inspectAll(params: List<ConfigParam<*>>): List<ConfigValue<*>> {
+        val frame = capture(readRemote = params.any { it.usesRemote() })
+        return params.map { frame.resolve(it) }
+    }
+
+    /** Track provenance and candidate status even when the effective values stay the same. */
+    @FeaturedInternalApi
+    @JvmSynthetic
+    @HiddenFromObjC
+    public fun observeInspections(params: List<ConfigParam<*>>): Flow<List<ConfigValue<*>>> =
+        changes(params.any { it.usesRemote() })
+            .map { inspectAll(params) }
             .distinctUntilChanged()
 
     public fun <S : Any> snapshots(group: ConfigGroup<S>): Flow<S> =

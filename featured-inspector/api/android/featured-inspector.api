@@ -1,0 +1,20 @@
+public final class dev/androidbroadcast/featured/inspector/ComposableSingletons$FeatureFlagsDebugScreenKt {
+	public static final field INSTANCE Ldev/androidbroadcast/featured/inspector/ComposableSingletons$FeatureFlagsDebugScreenKt;
+	public fun <init> ()V
+	public final fun getLambda$-1172817727$Featured_featured_inspector ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-1881768865$Featured_featured_inspector ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-1958815617$Featured_featured_inspector ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-807987179$Featured_featured_inspector ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-815986153$Featured_featured_inspector ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1020185757$Featured_featured_inspector ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1850058107$Featured_featured_inspector ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1909082043$Featured_featured_inspector ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1994872141$Featured_featured_inspector ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$2025409945$Featured_featured_inspector ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$490490142$Featured_featured_inspector ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class dev/androidbroadcast/featured/inspector/FeatureFlagsDebugScreenKt {
+	public static final fun FeatureFlagsDebugScreen (Ldev/androidbroadcast/featured/ConfigValues;Ljava/util/Map;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+

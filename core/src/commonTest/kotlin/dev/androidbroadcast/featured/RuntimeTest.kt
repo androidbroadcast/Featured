@@ -46,6 +46,34 @@ internal class RuntimeTest {
     private val flag = generatedParam("checkout", false, remote = "on")
     private val group = object : ConfigGroup<Pair<Boolean, Int>>({ it[flag] to it[limit] }, { listOf(flag, limit) }) {}
 
+    private class CheckoutSnapshot(
+        captured: ConfigSnapshot,
+    ) : ConfigGroup.Snapshot(captured)
+
+    @Test
+    fun groupReaderAndInspectorUseTheSameFlagDescriptor() =
+        runTest {
+            val ref = FeatureFlag(flag)
+            val checkout = object : ConfigGroup<CheckoutSnapshot>(::CheckoutSnapshot, { listOf(ref.parameter(), limit) }) {}
+            val remote = Remote()
+            remote.publish("on" to "true", "size" to "7")
+            val app = Featured.create { provider(remote) }
+            val values = app.configValues
+            val captured = values.snapshot(checkout)
+            val fields = checkout.parameters()
+            assertSame(flag, fields.first())
+            assertEquals("on", fields.first().remoteKey)
+            val initial = values.observeInspections(fields).first()
+            assertEquals(values.inspectAll(fields), initial)
+            assertEquals(listOf(true, 7), initial.map { it.value })
+            remote.publish("on" to "false", "size" to "9")
+            assertEquals(listOf(false, 9), values.inspectAll(fields).map { it.value })
+            app.close()
+            assertEquals(true, captured[ref.parameter()])
+            assertEquals(40, captured.defaultValue(limit))
+            assertEquals(initial[1], captured.inspect(limit))
+        }
+
     @Test
     fun resolverMatrix() =
         runTest {

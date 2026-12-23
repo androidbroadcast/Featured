@@ -4,9 +4,12 @@ package dev.androidbroadcast.featured.overrides
 
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.FeatureFlag
 import dev.androidbroadcast.featured.FeaturedBuilder
+import dev.androidbroadcast.featured.FeaturedInternalApi
 import dev.androidbroadcast.featured.Layer
 import dev.androidbroadcast.featured.LayerBinding
+import dev.androidbroadcast.featured.parameter
 import dev.androidbroadcast.featured.requireMutable
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +79,17 @@ internal class Coordinator(
 
 private fun ConfigValues.coordinator(): Coordinator =
     binding as? Coordinator ?: error("Install a shared FeaturedOverrides with overrides(...) first")
+
+@FeaturedInternalApi
+public val ConfigValues.canOverride: Boolean
+    get() = binding is Coordinator
+
+public suspend fun ConfigValues.override(
+    flag: FeatureFlag,
+    value: Boolean,
+): Unit = override(flag.parameter(), value)
+
+public suspend fun ConfigValues.resetOverride(flag: FeatureFlag): Unit = resetOverride(flag.parameter())
 
 public suspend fun <T : Any> ConfigValues.override(
     param: ConfigParam<T>,

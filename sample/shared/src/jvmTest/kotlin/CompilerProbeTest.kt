@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 internal class CompilerProbeTest {
     @Test
@@ -19,6 +20,7 @@ internal class CompilerProbeTest {
                 },
             )
             assertEquals(1, calls)
+            assertTrue(applicationProbe(app.configValues))
             assertFalse(dynamicProbe(app.configValues))
             app.close()
         }

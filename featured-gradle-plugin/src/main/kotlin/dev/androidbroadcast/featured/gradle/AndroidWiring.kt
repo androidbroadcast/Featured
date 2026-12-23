@@ -1,7 +1,8 @@
 package dev.androidbroadcast.featured.gradle
 
-import com.android.build.api.variant.ApplicationAndroidComponentsExtension
-import com.android.build.api.variant.LibraryAndroidComponentsExtension
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.AndroidComponentsExtension
+import com.android.build.api.variant.ScopedArtifacts
 import com.android.build.api.variant.Variant
 import org.gradle.api.Project
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition
@@ -15,17 +16,20 @@ internal fun wireAndroid(
     application: Boolean,
     generate: (Context) -> TaskProvider<GenerateConfigParamTask>,
 ) {
-    fun android(variant: Variant) {
+    val components = target.extensions.getByType(AndroidComponentsExtension::class.java)
+    // Validate every variant name regardless of when another plugin disables it.
+    components.beforeVariants { contexts += Context(it.name, false) }
+    components.onVariants { variant ->
         val context = Context(variant.name, false)
-        contexts += context
         checkNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generate(context), GenerateConfigParamTask::outputDir)
-    }
-    if (!application) {
-        target.extensions.getByType(LibraryAndroidComponentsExtension::class.java).onVariants { android(it) }
-    } else {
-        target.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
-            android(variant)
-            if (variant.name in extension.storage.variants) {
+        if (application) {
+            val product = extension.product
+            val profile =
+                product?.let {
+                    requireNotNull(it.android[variant.name]) { "Missing Featured profile for ${target.path}/${variant.name}" }
+                }
+            val inspector = profile?.enableInspector ?: (variant.name in extension.inspector.variants)
+            if (profile?.enableOverrides ?: (inspector || variant.name in extension.storage.variants)) {
                 target.dependencies.add(
                     "${variant.name}Implementation",
                     "dev.androidbroadcast.featured:featured-overrides:$featuredVersion",
@@ -36,7 +40,42 @@ internal fun wireAndroid(
                     .artifactView { view ->
                         view.attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar")
                     }.files
-            variant.lifecycleTasks.registerPreBuild(verifyKeys(target, variant.name, artifacts, extension))
+            val check = verifyKeys(target, variant.name, artifacts, extension)
+            variant.lifecycleTasks.registerPreBuild(check)
+            if (profile != null) {
+                val policy = applicationPolicy(target, variant.name, profile, check.flatMap { it.schema })
+                variant.artifacts
+                    .forScope(ScopedArtifacts.Scope.PROJECT)
+                    .use(policy)
+                    .toAppend(ScopedArtifact.CLASSES, GenerateApplicationPolicy::jar)
+            }
+            if (inspector) wireInspector(target, variant, extension, check)
         }
     }
+}
+
+private fun wireInspector(
+    target: Project,
+    variant: Variant,
+    extension: FeaturedExtension,
+    check: TaskProvider<VerifyFeaturedKeys>,
+) {
+    val name = variant.name
+    target.dependencies.add("${name}Implementation", "dev.androidbroadcast.featured:featured-inspector:$featuredVersion")
+    val local =
+        target.provider {
+            extension.groups.filter { it.flags.isNotEmpty() }.map { group ->
+                val pkg = group.packageName ?: extension.packageName
+                "${pkg.replace('.', '/')}/${group.name}"
+            }
+        }
+    val generator = jvmInspector(target, name, check)
+    generator.configure { it.localGroups.set(local) }
+    checkNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generator, GenerateFeaturedInspector::sources)
+    // Keep the generated class out of the runtime graph used to discover its own inputs.
+    variant.artifacts
+        .forScope(ScopedArtifacts.Scope.PROJECT)
+        .use(generator)
+        .toAppend(ScopedArtifact.CLASSES, GenerateFeaturedInspector::groupsJar)
+    target.dependencies.add("${name}CompileOnly", target.files(generator.flatMap { it.groupsJar }))
 }

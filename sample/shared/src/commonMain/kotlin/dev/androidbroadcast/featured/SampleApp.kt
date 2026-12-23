@@ -36,9 +36,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.androidbroadcast.featured.compose.collectAsState
 import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
+import dev.androidbroadcast.featured.sample.checkout.checkoutAccess
+import dev.androidbroadcast.featured.sample.checkout.checkoutHeading
 import dev.androidbroadcast.featured.sample.checkout.getMaxItems
+import dev.androidbroadcast.featured.sample.checkout.isNewCheckoutEnabled
 import dev.androidbroadcast.featured.sample.promotions.PromotionsFlags
+import dev.androidbroadcast.featured.sample.promotions.isPromoBannerEnabled
 import dev.androidbroadcast.featured.sample.ui.UiFlags
+import dev.androidbroadcast.featured.sample.ui.headerLabel
+import dev.androidbroadcast.featured.sample.ui.isCompactHeaderEnabled
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -86,7 +92,7 @@ public fun SampleApp(
     supplied: Featured? = null,
     configure: FeaturedBuilder.() -> Unit = {},
     onFrame: (Boolean, Int) -> Unit = { _, _ -> },
-    changeLimit: (suspend (ConfigValues, Int?) -> Unit)? = null,
+    tools: @Composable (ConfigValues) -> Unit = {},
 ) {
     var owned by remember { mutableStateOf<Pair<Featured, Featured>?>(null) }
     var second by remember { mutableStateOf(false) }
@@ -135,7 +141,10 @@ public fun SampleApp(
                         }
                     }
                 }
-                key(session) { CheckoutDemo(session, onFrame, changeLimit) }
+                key(session) {
+                    tools(session.configValues)
+                    CheckoutDemo(session, onFrame)
+                }
             }
         }
     }
@@ -145,14 +154,13 @@ public fun SampleApp(
 private fun CheckoutDemo(
     session: Featured,
     onFrame: (Boolean, Int) -> Unit,
-    changeLimit: (suspend (ConfigValues, Int?) -> Unit)?,
 ) {
     val values = session.configValues
-    val enabled by values.collectAsState(CheckoutFlags.newCheckout)
-    val limit by values.collectAsState(CheckoutFlags.maxItems)
-    SideEffect { onFrame(enabled, limit) }
-    val compact by values.collectAsState(UiFlags.compactHeader)
-    val promo by values.collectAsState(PromotionsFlags.promoBanner)
+    val checkout: ConfigReader = values.collectAsState(CheckoutFlags).value ?: values
+    val ui: ConfigReader = values.collectAsState(UiFlags).value ?: values
+    val promotions: ConfigReader = values.collectAsState(PromotionsFlags).value ?: values
+    val limit = checkout.getMaxItems()
+    SideEffect { onFrame(checkout.isNewCheckoutEnabled(), limit) }
     val scope = rememberCoroutineScope()
     var status by remember(session) { mutableStateOf("Ready · no request sent") }
     var frozen by remember(session) { mutableStateOf<ConfigSnapshot?>(null) }
@@ -171,18 +179,19 @@ private fun CheckoutDemo(
         }
     }
     Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("FEATURED   /   2.0 ALPHA 01", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-        if (!compact) Text("Checkout lab", style = MaterialTheme.typography.headlineLarge)
+        Text(ui.headerLabel(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        if (!ui.isCompactHeaderEnabled()) Text("Checkout lab", style = MaterialTheme.typography.headlineLarge)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    if (enabled) "New checkout" else "Classic checkout",
-                    Modifier.testTag(if (enabled) "new-checkout" else "classic-checkout"),
+                    checkout.checkoutHeading(),
+                    Modifier.testTag(if (checkout.isNewCheckoutEnabled()) "new-checkout" else "classic-checkout"),
                     style = MaterialTheme.typography.titleLarge,
                 )
+                Text(checkout.checkoutAccess(), style = MaterialTheme.typography.bodyMedium)
                 Text("Limit: $limit", Modifier.testTag("limit"), style = MaterialTheme.typography.headlineMedium)
-                Text("${values.inspect(CheckoutFlags.maxItems).source} · build default ${values.defaultValue(CheckoutFlags.maxItems)}")
-                if (promo) Text("Free shipping")
+                Text("${checkout.inspect(CheckoutFlags.maxItems).source} · build default ${checkout.defaultValue(CheckoutFlags.maxItems)}")
+                if (promotions.isPromoBannerEnabled()) Text("Free shipping")
             }
         }
         Text("Fetch stages the next response. Activate applies it. Refresh does both.")
@@ -194,11 +203,5 @@ private fun CheckoutDemo(
         Text(status, style = MaterialTheme.typography.bodyMedium)
         OutlinedButton({ scope.launch { frozen = values.snapshot() } }) { Text("Freeze current limit") }
         frozen?.let { Text("Snapshot: ${it.getMaxItems()} · ${it.inspect(CheckoutFlags.maxItems).source}") }
-        if (changeLimit != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ scope.launch { changeLimit(values, 6) } }) { Text("Set limit to 6") }
-                OutlinedButton({ scope.launch { changeLimit(values, null) } }) { Text("Reset limit") }
-            }
-        }
     }
 }

@@ -48,16 +48,27 @@ private fun Any?.literal(): String =
         else -> toString()
     }
 
-private fun Flag<*>.declaration(context: Context?): String {
+private val Flag<*>.referenceType: String
+    get() = if (base is Boolean) "FeatureFlag" else "ConfigParam<$type>"
+
+private fun Flag<*>.parameter(group: String): String = if (base is Boolean) "$group.$name.parameter()" else "$group.$name"
+
+private fun Flag<*>.declaration(
+    context: Context?,
+    link: String?,
+): String {
     val args = listOf(key, base, defaults[context] ?: base, remote).joinToString { it.literal() }
     val resolver = policies[context] ?: policy ?: Resolver.Standard
-    return "generatedParam<$type>($args, Policy.$resolver, ${fixed[context].literal()})"
+    val value = link?.let { "when ($it) { 0 -> false; 1 -> true; else -> null }" } ?: fixed[context].literal()
+    val declaration = "generatedParam<$type>($args, Policy.$resolver, $value)"
+    return if (base is Boolean) "FeatureFlag($declaration)" else declaration
 }
 
 internal fun FeaturedExtension.render(
     owner: String,
     context: Context?,
     common: Boolean,
+    native: Boolean = false,
 ): Map<String, String> =
     groups.filter { it.flags.isNotEmpty() }.associate { group ->
         val name = group.name
@@ -65,8 +76,12 @@ internal fun FeaturedExtension.render(
         val visibility = (group.visibility ?: visibility).name.lowercase()
         val actual = context?.kmp == true
         val suffix = if (actual) "Platform" else ""
-        val fields = group.flags.joinToString { "$name.${it.name}" }
+        val fields = group.flags.joinToString { it.parameter(name) }
         val keys = group.flags.joinToString { it.key.quoted() }
+        val metadata = group.flags.associateWith { it.schema("$pkg.$name") }
+        val schema = metadata.values.joinToString { it.row().quoted() }
+
+        fun link(flag: Flag<*>): String? = metadata.getValue(flag).takeIf { it.category != null }?.call(native)
         val snapshot = "${name}Snapshot"
         "${pkg.replace('.','/')}/$name$suffix.kt" to
             buildString {
@@ -74,31 +89,41 @@ internal fun FeaturedExtension.render(
                 appendLine("package $pkg")
                 appendLine("import dev.androidbroadcast.featured.*")
                 if (!actual) {
-                    appendLine("@FeaturedKeys(${("$owner:$pkg.$name").quoted()}, $keys)")
+                    appendLine("@FeaturedKeys(${("$owner:$pkg.$name").quoted()}, $keys, schema = [$schema])")
                     appendLine("$visibility object $name : ConfigGroup<$snapshot>(::$snapshot, { listOf($fields) }) {")
                     for (p in group.flags) {
-                        val value = if (common) "create${name}_${p.name}()" else p.declaration(context)
-                        appendLine("    public val ${p.name}: ConfigParam<${p.type}> = $value")
+                        val value = if (common) "create${name}_${p.name}()" else p.declaration(context, link(p))
+                        appendLine("    public val ${p.name}: ${p.referenceType} = $value")
                     }
                     appendLine("}")
-                    appendLine("$visibility class $snapshot internal constructor(private val _captured: ConfigSnapshot) {")
-                    for (p in group.flags) {
-                        appendLine("    public val ${p.name}: ${p.type} get() = _captured[$name.${p.name}]")
+                    appendLine(
+                        "$visibility class $snapshot internal constructor(_captured: ConfigSnapshot) : ConfigGroup.Snapshot(_captured) {",
+                    )
+                    for (p in group.flags.filterNot { it.base is Boolean }) {
+                        appendLine("    public val ${p.name}: ${p.type} get() = this[$name.${p.name}]")
                     }
-                    appendLine("    public fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> = _captured.inspect(param)")
                     appendLine("}")
                 }
                 for (p in group.flags) {
                     val method = "fun ConfigReader.${p.getter}(): ${p.type}"
-                    val factory = "fun create${name}_${p.name}(): ConfigParam<${p.type}>"
+                    val factory = "fun create${name}_${p.name}(): ${p.referenceType}"
                     if (common) {
                         appendLine("internal expect $factory")
                         appendLine("$visibility expect $method")
                     } else {
-                        if (actual) appendLine("internal actual $factory = ${p.declaration(context)}")
-                        p.fixed[context]?.let { appendLine("@FeaturedConstant(${it.toString().quoted()})") }
+                        val binding = link(p)
+                        if (actual) appendLine("internal actual $factory = ${p.declaration(context, binding)}")
+                        val fixed = p.fixed[context]
+                        fixed?.let { appendLine("@FeaturedConstant(${it.toString().quoted()})") }
                         val modifier = if (actual) "actual " else ""
-                        appendLine("$visibility $modifier$method = this[$name.${p.name}]")
+                        val dynamic = "this[${p.parameter(name)}]"
+                        val read =
+                            when {
+                                binding != null -> "when ($binding) { 0 -> false; 1 -> true; else -> $dynamic }"
+                                fixed is Boolean -> fixed.toString()
+                                else -> dynamic
+                            }
+                        appendLine("$visibility $modifier$method = $read")
                     }
                 }
             }

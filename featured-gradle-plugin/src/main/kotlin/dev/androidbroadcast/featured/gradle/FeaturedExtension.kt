@@ -21,6 +21,28 @@ public class OverrideOptions {
     }
 }
 
+public class InspectorOptions {
+    internal val variants = mutableSetOf<String>()
+    internal var configureDesktop: (String) -> Unit = {}
+    internal var configureIos: () -> Unit = {}
+
+    /** Generate the app-wide inspector only for these exact Android application variants. */
+    public fun enableFor(vararg names: String) {
+        variants.addAll(names)
+    }
+
+    /** Create a separate JVM debug compilation and runFeaturedDebug launcher. */
+    public fun desktopDebug(mainClass: String) {
+        require(mainClass.isNotBlank()) { "desktopDebug requires the fully qualified debug main class" }
+        configureDesktop(mainClass)
+    }
+
+    /** Add the inspector to the debug frameworks of this project's iOS targets. */
+    public fun iosDebug() {
+        configureIos()
+    }
+}
+
 public class CompilerOptions {
     public var enabled: Boolean = true
 }
@@ -30,17 +52,43 @@ public open class FeaturedExtension {
     public var visibility: FeaturedVisibility = FeaturedVisibility.INTERNAL
     internal val groups = mutableListOf<FlagGroup>()
     internal val storage = OverrideOptions()
+    internal val inspector = InspectorOptions()
     internal val compiler = CompilerOptions()
+    internal var product: ProductPolicies? = null
+    private var legacyQaConfigured = false
+    internal var configureProduct: (ProductPolicies) -> Unit = {}
+    internal var configureContracts: (() -> Unit)? = null
+
+    public fun policies(block: ProductPolicies.() -> Unit) {
+        require(product == null) { "Declare featured.policies once per application" }
+        require(!legacyQaConfigured) { "Configure overrides and inspector in the product profile" }
+        val policies = ProductPolicies().apply(block)
+        product = policies
+        configureProduct(policies)
+    }
 
     public fun flags(
         name: String,
         block: FlagGroup.() -> Unit,
     ) {
-        groups += FlagGroup(name).apply(block)
+        val group = FlagGroup(name).apply(block)
+        groups += group
+        if (group.flags.any { it.category != null }) {
+            configureContracts?.invoke()
+            configureContracts = null
+        }
     }
 
     public fun overrides(block: OverrideOptions.() -> Unit) {
+        require(product == null) { "Configure overrides in the product profile" }
+        legacyQaConfigured = true
         storage.block()
+    }
+
+    public fun inspector(block: InspectorOptions.() -> Unit) {
+        require(product == null) { "Configure inspector in the product profile" }
+        legacyQaConfigured = true
+        inspector.block()
     }
 
     public fun compilerPlugin(block: CompilerOptions.() -> Unit) {
@@ -54,9 +102,11 @@ public open class FeaturedExtension {
     ) {
         val declarations = mutableMapOf<String, String>()
         val api = mutableSetOf<String>()
-        val names = contexts.filterNot { it.kmp }.map { it.name }
+        val names = contexts.filterNot { it.kmp }.map { it.name }.toSet()
         require(storage.variants.isEmpty() || app) { "overrides.enableFor requires an Android application" }
-        require(names.containsAll(storage.variants)) { "Unknown override variants: ${storage.variants - names.toSet()}" }
+        require(names.containsAll(storage.variants)) { "Unknown override variants: ${storage.variants - names}" }
+        require(inspector.variants.isEmpty() || app) { "inspector.enableFor requires an Android application" }
+        require(names.containsAll(inspector.variants)) { "Unknown inspector variants: ${inspector.variants - names}" }
         for (group in groups) {
             val pkg = group.packageName ?: packageName
             pkg.split('.').forEach(::identifier)
@@ -66,6 +116,7 @@ public open class FeaturedExtension {
                     setOf(
                         "ConfigReader",
                         "ConfigParam",
+                        "FeatureFlag",
                         "ConfigSnapshot",
                         "ConfigGroup",
                         "Policy",
@@ -96,7 +147,7 @@ public open class FeaturedExtension {
     }
 }
 
-private fun identifier(name: String) {
+internal fun identifier(name: String) {
     require(
         name.matches(Regex("[A-Za-z][A-Za-z0-9_]*")) && name !in
             (
@@ -139,6 +190,14 @@ public class Flag<T : Any> internal constructor(
 ) {
     internal var remote: String? = null
     internal var policy: Resolver? = null
+    internal var category: FlagCategory? = null
+
+    public fun category(value: FlagCategory) {
+        require(base is Boolean) { "Only Boolean flags can declare a category: $key" }
+        require(category == null) { "Repeated category for $key" }
+        category = value
+    }
+
     internal val defaults = mutableMapOf<Context, T>()
     internal val fixed = mutableMapOf<Context, T>()
     internal val policies = mutableMapOf<Context, Resolver>()
@@ -198,6 +257,9 @@ public class Flag<T : Any> internal constructor(
         identifier(getter)
         require(key.isNotEmpty()) { "Empty key for $name" }
         val conditions = defaults.keys + fixed.keys + policies.keys
+        require(category == null || conditions.isEmpty()) {
+            "Categorized flag '$key' is controlled by the application. Remove defaultFor, resolverFor and forceFor"
+        }
         require(contexts.containsAll(conditions)) { "Unknown target or variant for $key: ${conditions - contexts}. Available $contexts" }
         require(fixed.keys.none { it in defaults || it in policies }) { "Conflicting forceFor for $key" }
         require((defaults.values + fixed.values + base).none { it is Double && !it.isFinite() }) { "Non-finite default for $key" }

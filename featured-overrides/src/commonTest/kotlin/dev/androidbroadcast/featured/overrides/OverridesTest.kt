@@ -3,6 +3,7 @@
 package dev.androidbroadcast.featured.overrides
 
 import app.cash.turbine.test
+import dev.androidbroadcast.featured.FeatureFlag
 import dev.androidbroadcast.featured.Featured
 import dev.androidbroadcast.featured.RemoteConfig
 import dev.androidbroadcast.featured.RemoteValues
@@ -65,6 +66,26 @@ internal class OverridesTest {
             entries = emptyMap()
         }
     }
+
+    @Test
+    fun flagReferencesShareWritesAndRejectFixedFlags() =
+        runTest {
+            val param = generatedParam("express", false)
+            val flag = FeatureFlag(param)
+            val store = Store()
+            val shared = FeaturedOverrides(store)
+            Featured.create { overrides(shared) }.use { first ->
+                Featured.create { overrides(shared) }.use { second ->
+                    first.configValues.override(flag, true)
+                    assertEquals(true, second.configValues[param])
+                    second.configValues.resetOverride(flag)
+                    assertEquals(false, first.configValues[param])
+                    assertFailsWith<IllegalArgumentException> { first.configValues.override(FeatureFlag(fixed), true) }
+                    assertFailsWith<IllegalArgumentException> { second.configValues.resetOverride(FeatureFlag(fixed)) }
+                    assertEquals(emptyMap(), store.entries)
+                }
+            }
+        }
 
     @Test
     fun accountsShareWritesButRecoverTheirOwnActiveData() =

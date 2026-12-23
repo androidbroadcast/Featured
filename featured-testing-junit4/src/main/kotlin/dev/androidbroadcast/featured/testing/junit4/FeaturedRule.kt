@@ -1,6 +1,7 @@
 package dev.androidbroadcast.featured.testing.junit4
 
 import dev.androidbroadcast.featured.ConfigParam
+import dev.androidbroadcast.featured.FeatureFlag
 import dev.androidbroadcast.featured.Featured
 import dev.androidbroadcast.featured.testing.TestRemoteConfig
 import dev.androidbroadcast.featured.testing.TestSession
@@ -26,6 +27,13 @@ public class FeaturedRule(
     private val session: TestSession get() = checkNotNull(current) { "FeaturedRule is not active" }
 
     public val remote: TestRemoteConfig get() = session.remote
+
+    public suspend fun set(
+        flag: FeatureFlag,
+        value: Boolean,
+    ): Unit = session.set(flag, value)
+
+    public suspend fun reset(flag: FeatureFlag): Unit = session.reset(flag)
 
     public suspend fun <T : Any> set(
         param: ConfigParam<T>,

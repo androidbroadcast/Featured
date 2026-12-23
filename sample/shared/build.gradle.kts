@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.skie)
     id("dev.androidbroadcast.featured")
 }
 
@@ -29,19 +28,8 @@ kotlin {
         }
     }
 
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "FeaturedSampleApp"
-            isStatic = true
-            export(project(":core"))
-            export(project(":sample:feature-checkout"))
-            export(project(":sample:feature-promotions"))
-            export(project(":sample:feature-ui"))
-        }
-    }
+    iosArm64()
+    iosSimulatorArm64()
 
     jvm()
 

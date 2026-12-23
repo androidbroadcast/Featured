@@ -14,14 +14,24 @@ public abstract class dev/androidbroadcast/featured/ConfigGroup {
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 }
 
+public abstract class dev/androidbroadcast/featured/ConfigGroup$Snapshot : dev/androidbroadcast/featured/ConfigReader {
+	public fun <init> (Ldev/androidbroadcast/featured/ConfigSnapshot;)V
+	public fun defaultValue (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public fun get (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public fun inspect (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/ConfigValue;
+}
+
 public final class dev/androidbroadcast/featured/ConfigParam {
 	public final fun getDefaultValue ()Ljava/lang/Object;
 	public final fun getKey ()Ljava/lang/String;
 }
 
 public final class dev/androidbroadcast/featured/ConfigParamKt {
-	public static final fun generatedParam (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Ldev/androidbroadcast/featured/Policy;Ljava/lang/Object;)Ldev/androidbroadcast/featured/ConfigParam;
+	public static final synthetic fun generatedParam (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Ldev/androidbroadcast/featured/Policy;Ljava/lang/Object;)Ldev/androidbroadcast/featured/ConfigParam;
 	public static synthetic fun generatedParam$default (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Ldev/androidbroadcast/featured/Policy;Ljava/lang/Object;ILjava/lang/Object;)Ldev/androidbroadcast/featured/ConfigParam;
+	public static final fun getRemoteKey (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/String;
+	public static final synthetic fun parameter (Ldev/androidbroadcast/featured/FeatureFlag;)Ldev/androidbroadcast/featured/ConfigParam;
+	public static final synthetic fun parameters (Ldev/androidbroadcast/featured/ConfigGroup;)Ljava/util/List;
 }
 
 public abstract interface class dev/androidbroadcast/featured/ConfigReader {
@@ -63,7 +73,9 @@ public final class dev/androidbroadcast/featured/ConfigValues : dev/androidbroad
 	public fun get (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
 	public final fun getBinding ()Ldev/androidbroadcast/featured/LayerBinding;
 	public fun inspect (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/ConfigValue;
+	public final synthetic fun inspectAll (Ljava/util/List;)Ljava/util/List;
 	public final fun observe (Ldev/androidbroadcast/featured/ConfigParam;)Lkotlinx/coroutines/flow/Flow;
+	public final synthetic fun observeInspections (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 	public final fun snapshot (Ldev/androidbroadcast/featured/ConfigGroup;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun snapshot (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun snapshots (Ldev/androidbroadcast/featured/ConfigGroup;)Lkotlinx/coroutines/flow/Flow;
@@ -71,6 +83,10 @@ public final class dev/androidbroadcast/featured/ConfigValues : dev/androidbroad
 
 public final class dev/androidbroadcast/featured/ConfigValues$Companion {
 	public final fun isolated (Ldev/androidbroadcast/featured/LayerBinding;)Ldev/androidbroadcast/featured/ConfigValues;
+}
+
+public final class dev/androidbroadcast/featured/FeatureFlag {
+	public fun <init> (Ldev/androidbroadcast/featured/ConfigParam;)V
 }
 
 public final class dev/androidbroadcast/featured/Featured : java/lang/AutoCloseable {
@@ -104,6 +120,7 @@ public abstract interface annotation class dev/androidbroadcast/featured/Feature
 public abstract interface annotation class dev/androidbroadcast/featured/FeaturedKeys : java/lang/annotation/Annotation {
 	public abstract fun keys ()[Ljava/lang/String;
 	public abstract fun owner ()Ljava/lang/String;
+	public abstract fun schema ()[Ljava/lang/String;
 }
 
 public final class dev/androidbroadcast/featured/FeaturedKt {

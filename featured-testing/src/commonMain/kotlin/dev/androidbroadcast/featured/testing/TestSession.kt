@@ -4,15 +4,22 @@ package dev.androidbroadcast.featured.testing
 
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.FeatureFlag
 import dev.androidbroadcast.featured.Featured
 import dev.androidbroadcast.featured.Layer
 import dev.androidbroadcast.featured.LayerBinding
+import dev.androidbroadcast.featured.parameter
 import dev.androidbroadcast.featured.requireMutable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 public interface TestValuesBuilder {
+    public fun set(
+        flag: FeatureFlag,
+        value: Boolean,
+    )
+
     public fun <T : Any> set(
         param: ConfigParam<T>,
         value: T,
@@ -26,6 +33,12 @@ public interface TestSessionBuilder : TestValuesBuilder {
 private class Seeds : TestSessionBuilder {
     val entries = mutableMapOf<String, String>()
     val active = mutableMapOf<String, String>()
+
+    // Keep unwrapping private. A default interface method could forward the descriptor to a custom builder.
+    override fun set(
+        flag: FeatureFlag,
+        value: Boolean,
+    ): Unit = set(flag.parameter(), value)
 
     override fun <T : Any> set(
         param: ConfigParam<T>,
@@ -66,6 +79,13 @@ public class TestSession private constructor(
     public val remote: TestRemoteConfig,
     private val memory: Memory,
 ) : AutoCloseable {
+    public suspend fun set(
+        flag: FeatureFlag,
+        value: Boolean,
+    ): Unit = set(flag.parameter(), value)
+
+    public suspend fun reset(flag: FeatureFlag): Unit = reset(flag.parameter())
+
     public suspend fun <T : Any> set(
         param: ConfigParam<T>,
         value: T,

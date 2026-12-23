@@ -101,6 +101,49 @@ internal class DeclarationTest {
     }
 
     @Test
+    fun booleanFlagsHaveOneReadPathAcrossAndroidAndKmp() {
+        val ios = Context("iosArm64", true)
+        val ext =
+            FeaturedExtension().apply {
+                flags("Checkout") {
+                    "express"("express", false) {
+                        remoteKey("express")
+                        forceFor("qaDebug", true)
+                        forceFor(target("iosArm64"), false)
+                    }
+                    "gift"("gift", false) { remoteKey("gift") }
+                    "limit"("limit", 10)
+                }
+            }
+        ext.validate(":lib", setOf(qa, ios), false)
+
+        fun source(
+            context: Context?,
+            common: Boolean = false,
+        ) = ext.render(":lib", context, common).values.single()
+
+        val android = source(qa)
+        val common = source(null, true)
+        for (text in listOf(android, common)) {
+            assertContains(text, "public val express: FeatureFlag")
+            assertContains(text, "public val gift: FeatureFlag")
+            assertFalse("val express: Boolean" in text)
+            assertFalse("val gift: Boolean" in text)
+            assertContains(text, "ConfigGroup.Snapshot(_captured)")
+            assertContains(text, "public val limit: Int")
+            assertContains(text, "listOf(Checkout.express.parameter(), Checkout.gift.parameter(), Checkout.limit)")
+        }
+        assertContains(common, "fun createCheckout_express(): FeatureFlag")
+        val native = source(ios)
+        assertContains(android, "ConfigReader.isExpressEnabled(): Boolean = true")
+        assertContains(native, "ConfigReader.isExpressEnabled(): Boolean = false")
+        for (text in listOf(android, native, source(null))) {
+            assertContains(text, "ConfigReader.isGiftEnabled(): Boolean = this[Checkout.gift.parameter()]")
+        }
+        assertContains(source(null), "ConfigReader.isExpressEnabled(): Boolean = this[Checkout.express.parameter()]")
+    }
+
+    @Test
     fun binaryMetadataIsReadWithoutLoadingClasses() {
         val writer = ClassWriter(0)
         writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "sample/Flags", null, "java/lang/Object", null)
@@ -113,7 +156,22 @@ internal class DeclarationTest {
         info.visitEnd()
         writer.visitEnd()
         val found = mutableMapOf<String, String>()
-        readKeys(writer.toByteArray()) { key, owner -> found[key] = owner }
+        val groups = mutableSetOf<String>()
+        readKeys(writer.toByteArray(), groups) { key, owner -> found[key] = owner }
         assertEquals(mapOf("checkout.enabled" to ":library", "checkout.limit" to ":library"), found)
+        assertEquals(setOf("sample/Flags"), groups)
+    }
+
+    @Test
+    fun inspectorRequiresExactApplicationVariants() {
+        val extension = FeaturedExtension()
+        extension.validate(":app", setOf(qa), true)
+        extension.inspector { enableFor("qaDebug") }
+        extension.validate(":app", setOf(qa), true)
+        assertFailsWith<IllegalArgumentException> { extension.validate(":lib", setOf(qa), false) }
+        assertFailsWith<IllegalArgumentException> { extension.validate(":app", setOf(Context("prodDebug", false)), true) }
+        extension.inspector { enableFor("debug") }
+        val error = assertFailsWith<IllegalArgumentException> { extension.validate(":app", setOf(qa), true) }
+        assertContains(error.message.orEmpty(), "Unknown inspector variants: [debug]")
     }
 }

@@ -15,6 +15,7 @@ dependencies {
         api(project(":featured-testing"))
         api(project(":featured-testing-junit4"))
         api(project(":featured-overrides"))
+        api(project(":featured-inspector"))
     }
 }
 

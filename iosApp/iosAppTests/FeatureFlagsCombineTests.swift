@@ -1,4 +1,8 @@
 import XCTest
+
+// Xcode also builds this target when running only the Release UI tests.
+// The shipping app deliberately keeps Swift testability disabled.
+#if DEBUG
 import Combine
 @testable import iosApp
 
@@ -32,31 +36,27 @@ final class FeatureFlagsCombineTests: XCTestCase {
 
     // MARK: - publisher(for:) exists and returns AnyPublisher
 
-    /// RED: `FeatureFlags` must expose a `publisher(for:)` method that
-    /// returns `AnyPublisher<T, Never>`.
-    ///
-    /// Without the implementation this file does not compile — that is the
-    /// expected red state.
+
     func test_publisher_returnsAnyPublisher() {
-        let flags = makeFlags(emitting: [true] as [Bool])
-        let flag = FeatureFlag<Bool>(key: "test_flag", defaultValue: false)
+        let flags = makeFlags(emitting: [20] as [Int])
+        let flag = SampleParameter<Int>(key: "limit", defaultValue: 12)
 
         // The type annotation is the assertion: this line fails to compile
         // if publisher(for:) does not exist or returns the wrong type.
-        let publisher: AnyPublisher<Bool, Never> = flags.publisher(for: flag)
+        let publisher: AnyPublisher<Int, Never> = flags.publisher(for: flag)
 
         XCTAssertNotNil(publisher)
     }
 
     // MARK: - Values are forwarded from AsyncStream to publisher
 
-    /// RED: values emitted by the underlying stream must arrive on the publisher.
+
     func test_publisher_forwardsValueFromStream() {
         let exp = expectation(description: "receives value from stream")
-        let flags = makeFlags(emitting: [true] as [Bool])
-        let flag = FeatureFlag<Bool>(key: "dark_mode", defaultValue: false)
+        let flags = makeFlags(emitting: [20] as [Int])
+        let flag = SampleParameter<Int>(key: "item_limit", defaultValue: 12)
 
-        var received: [Bool] = []
+        var received: [Int] = []
 
         flags.publisher(for: flag)
             .sink { value in
@@ -66,7 +66,7 @@ final class FeatureFlagsCombineTests: XCTestCase {
             .store(in: &cancellables)
 
         waitForExpectations(timeout: 1.0)
-        XCTAssertEqual(received, [true])
+        XCTAssertEqual(received, [20])
     }
 
     // MARK: - Multiple values are forwarded in order
@@ -75,10 +75,10 @@ final class FeatureFlagsCombineTests: XCTestCase {
         let exp = expectation(description: "receives all values")
         exp.expectedFulfillmentCount = 3
 
-        let flags = makeFlags(emitting: [false, true, false] as [Bool])
-        let flag = FeatureFlag<Bool>(key: "toggle", defaultValue: false)
+        let flags = makeFlags(emitting: [12, 30, 7] as [Int])
+        let flag = SampleParameter<Int>(key: "limit", defaultValue: 12)
 
-        var received: [Bool] = []
+        var received: [Int] = []
 
         flags.publisher(for: flag)
             .sink { value in
@@ -88,7 +88,7 @@ final class FeatureFlagsCombineTests: XCTestCase {
             .store(in: &cancellables)
 
         waitForExpectations(timeout: 1.0)
-        XCTAssertEqual(received, [false, true, false])
+        XCTAssertEqual(received, [12, 30, 7])
     }
 
     // MARK: - Default value is used when cast fails
@@ -96,16 +96,16 @@ final class FeatureFlagsCombineTests: XCTestCase {
     func test_publisher_usesDefaultValueOnCastFailure() {
         let exp = expectation(description: "receives default value")
 
-        // Stream emits a String but the flag expects Bool — cast fails, default is used.
+        // Stream emits a String but the flag expects Int — cast fails, default is used.
         let flags = FeatureFlags(streamProvider: { _ in
             AsyncStream<Any> { continuation in
-                continuation.yield("not a bool" as Any)
+                continuation.yield("not a number" as Any)
                 continuation.finish()
             }
         })
-        let flag = FeatureFlag<Bool>(key: "flag", defaultValue: true)
+        let flag = SampleParameter<Int>(key: "flag", defaultValue: 20)
 
-        var received: [Bool] = []
+        var received: [Int] = []
 
         flags.publisher(for: flag)
             .sink { value in
@@ -115,8 +115,8 @@ final class FeatureFlagsCombineTests: XCTestCase {
             .store(in: &cancellables)
 
         waitForExpectations(timeout: 1.0)
-        // cast returns defaultValue (true) when the raw value is not Bool
-        XCTAssertEqual(received, [true])
+        // cast returns defaultValue (true) when the raw value is not Int
+        XCTAssertEqual(received, [20])
     }
 
     // MARK: - Cancellation stops the underlying Task
@@ -134,7 +134,7 @@ final class FeatureFlagsCombineTests: XCTestCase {
             }
         })
 
-        let flag = FeatureFlag<Bool>(key: "persistent", defaultValue: false)
+        let flag = SampleParameter<Int>(key: "persistent", defaultValue: 12)
 
         // Subscribe then immediately cancel by not retaining the AnyCancellable.
         flags.publisher(for: flag)
@@ -144,3 +144,4 @@ final class FeatureFlagsCombineTests: XCTestCase {
         waitForExpectations(timeout: 1.0)
     }
 }
+#endif

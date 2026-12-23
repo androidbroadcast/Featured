@@ -18,8 +18,11 @@ public abstract interface class dev/androidbroadcast/featured/overrides/Override
 }
 
 public final class dev/androidbroadcast/featured/overrides/OverridesKt {
+	public static final fun getCanOverride (Ldev/androidbroadcast/featured/ConfigValues;)Z
 	public static final fun override (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun override (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/FeatureFlag;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun overrides (Ldev/androidbroadcast/featured/FeaturedBuilder;Ldev/androidbroadcast/featured/overrides/FeaturedOverrides;)V
 	public static final fun resetOverride (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/ConfigParam;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun resetOverride (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/FeatureFlag;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

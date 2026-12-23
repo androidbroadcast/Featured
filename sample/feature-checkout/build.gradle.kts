@@ -1,4 +1,5 @@
 import dev.androidbroadcast.featured.gradle.FeaturedVisibility
+import dev.androidbroadcast.featured.gradle.FlagCategory
 import dev.androidbroadcast.featured.gradle.Resolver
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -45,6 +46,7 @@ featured {
     visibility = FeaturedVisibility.PUBLIC
     flags("CheckoutFlags") {
         "newCheckout"(key = "checkout.enabled", default = false) {
+            category(FlagCategory.Experimental)
             remoteKey("checkout_enabled")
             resolver(Resolver.RemoteRequired)
         }
@@ -57,7 +59,7 @@ featured {
         }
         "restricted"(key = "checkout.restricted", default = true) {
             remoteKey("restricted")
-            forceFor(target("jvm"), false)
+            category(FlagCategory.Experimental)
         }
         "timeout"(key = "checkout.timeout", default = 5000L) { remoteKey("timeout") }
         "factor"(key = "checkout.factor", default = 1.25) { remoteKey("factor") }

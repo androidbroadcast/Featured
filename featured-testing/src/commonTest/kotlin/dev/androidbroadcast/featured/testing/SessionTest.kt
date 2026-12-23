@@ -4,6 +4,7 @@ package dev.androidbroadcast.featured.testing
 
 import app.cash.turbine.test
 import dev.androidbroadcast.featured.ConfigGroup
+import dev.androidbroadcast.featured.FeatureFlag
 import dev.androidbroadcast.featured.Featured
 import dev.androidbroadcast.featured.Policy
 import dev.androidbroadcast.featured.Source
@@ -22,6 +23,26 @@ internal class SessionTest {
     private val limit = generatedParam("limit", 20, 40, "size")
     private val pin = generatedParam("pin", true, fixed = false)
     private val group = object : ConfigGroup<Pair<Boolean, Int>>({ it[checkout] to it[limit] }, { listOf(checkout, limit) }) {}
+
+    @Test
+    fun flagReferencesSupportSeedingAndResetButRespectForce() =
+        runTest {
+            val flag = FeatureFlag(checkout)
+            val locked = FeatureFlag(pin)
+            assertTrue(testConfigValues { set(flag, true) }[checkout])
+            assertFailsWith<IllegalArgumentException> { testConfigValues { set(locked, true) } }
+            TestSession.create { remote { put("on", "true") } }.use { session ->
+                val values = session.featured.configValues
+                session.set(flag, false)
+                assertFalse(values[checkout])
+                val captured = values.snapshot()
+                session.reset(flag)
+                assertTrue(values[checkout])
+                assertFalse(captured[checkout])
+                assertFailsWith<IllegalArgumentException> { session.set(locked, true) }
+                assertFailsWith<IllegalArgumentException> { session.reset(locked) }
+            }
+        }
 
     @Test
     fun u01ToU04() =

@@ -15,12 +15,28 @@ internal val featuredVersion: String by lazy {
 public class FeaturedApplicationPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.pluginManager.apply(FeaturedPlugin::class.java)
+        target.afterEvaluate {
+            val extension = target.extensions.getByType(FeaturedExtension::class.java)
+            // A KMP library may leave symbols open. A final application must close its entire graph.
+            if (extension.product == null) verifyUnboundNativeOutputs(target)
+            if (extension.product?.desktop.isNullOrEmpty()) verifyUnboundDesktopOutputs(target, extension)
+        }
     }
 }
 
 public class FeaturedPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         val extension = target.extensions.create("featured", FeaturedExtension::class.java)
+        extension.configureContracts = { wirePolicyContracts(target, extension) }
+        wireTestPolicies(target, extension)
+        val outputs = mutableSetOf<Pair<String, String>>()
+        var desktop = false
+        extension.configureProduct = { product ->
+            if (product.desktop.isNotEmpty()) wireDesktopPolicies(target, extension, product) { desktop = true }
+            wireNativePolicies(target, product, outputs)
+        }
+        extension.inspector.configureDesktop = { wireDesktopInspector(target, it) }
+        extension.inspector.configureIos = { wireIosInspector(target) }
         target.pluginManager.apply(CompilerSupport::class.java)
         val contexts = mutableSetOf<Context>()
         val owner = target.path
@@ -28,10 +44,11 @@ public class FeaturedPlugin : Plugin<Project> {
         fun generate(
             context: Context? = null,
             common: Boolean = false,
+            native: Boolean = false,
         ): TaskProvider<GenerateConfigParamTask> {
             val suffix = context?.name?.replaceFirstChar { it.uppercase() }.orEmpty()
             val output = target.layout.buildDirectory.dir("generated/featured/${context?.name ?: "commonMain"}")
-            val sources = target.provider { extension.render(owner, context, common) }
+            val sources = target.provider { extension.render(owner, context, common, native) }
             return target.tasks.register("generateConfigParam$suffix", GenerateConfigParamTask::class.java) {
                 it.group = "featured"
                 it.outputDir.set(output)
@@ -52,7 +69,7 @@ public class FeaturedPlugin : Plugin<Project> {
                 if (platform.platformType != KotlinPlatformType.common) {
                     val context = Context(platform.name, true)
                     contexts += context
-                    val task = generate(context)
+                    val task = generate(context, native = platform.platformType == KotlinPlatformType.native)
                     platform.compilations.matching { it.name == "main" }.all { compilation ->
                         compilation.defaultSourceSet.kotlin.srcDir(task.flatMap { it.outputDir })
                     }
@@ -66,7 +83,21 @@ public class FeaturedPlugin : Plugin<Project> {
             wireAndroid(target, extension, contexts, true) { generate(it) }
         }
         target.afterEvaluate {
-            extension.validate(owner, contexts, target.pluginManager.hasPlugin("com.android.application"))
+            val android = target.pluginManager.hasPlugin("com.android.application")
+            extension.validate(owner, contexts, android)
+            extension.product?.let {
+                val variants =
+                    if (android) {
+                        contexts
+                            .filterNot { context ->
+                                context.kmp
+                            }.map { context -> context.name }
+                            .toSet()
+                    } else {
+                        emptySet()
+                    }
+                it.validate(variants, outputs, desktop)
+            }
         }
     }
 }

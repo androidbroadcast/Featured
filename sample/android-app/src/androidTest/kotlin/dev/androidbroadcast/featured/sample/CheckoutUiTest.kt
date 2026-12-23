@@ -6,7 +6,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
 import dev.androidbroadcast.featured.testing.junit4.FeaturedRule
 import dev.androidbroadcast.featured.testing.junit4.TestEnvironment
@@ -55,6 +58,26 @@ class CheckoutUiTest {
         ui.activityRule.scenario.recreate()
         awaitLimit(42)
         assertEquals(1, flags.remote.refreshCount)
+    }
+
+    @Test
+    fun inspectorIncludesAllFeatureModulesAndTracksSourceChanges() {
+        ui.onNodeWithText("Inspect feature flags").performClick()
+        val search = ui.onNodeWithText("Search flags")
+        search.performTextInput("promo.banner")
+        ui.onNodeWithTag("featured-flag:promo.banner").assertIsDisplayed()
+        search.performTextReplacement("ui.compact")
+        ui.onNodeWithTag("featured-flag:ui.compact").assertIsDisplayed()
+        search.performTextReplacement("size")
+        ui.onNodeWithTag("featured-flag:checkout.limit").assertIsDisplayed()
+        ui.onNodeWithText("20 · Remote").assertIsDisplayed()
+        ui.onNodeWithText("Remote key size · present").assertIsDisplayed()
+        ui.onNodeWithText("Edit override").assertDoesNotExist()
+        runBlocking { flags.set(CheckoutFlags.maxItems, 20) }
+        ui.waitUntil(5000) { ui.onAllNodesWithText("20 · Override").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Close inspector").performClick()
+        ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
+        assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount)
     }
 
     private fun awaitLimit(limit: Int) {

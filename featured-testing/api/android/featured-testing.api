@@ -21,7 +21,9 @@ public final class dev/androidbroadcast/featured/testing/TestSession : java/lang
 	public final fun getFeatured ()Ldev/androidbroadcast/featured/Featured;
 	public final fun getRemote ()Ldev/androidbroadcast/featured/testing/TestRemoteConfig;
 	public final fun reset (Ldev/androidbroadcast/featured/ConfigParam;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun reset (Ldev/androidbroadcast/featured/FeatureFlag;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun set (Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun set (Ldev/androidbroadcast/featured/FeatureFlag;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/androidbroadcast/featured/testing/TestSession$Companion {
@@ -40,5 +42,6 @@ public final class dev/androidbroadcast/featured/testing/TestSessionKt {
 
 public abstract interface class dev/androidbroadcast/featured/testing/TestValuesBuilder {
 	public abstract fun set (Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;)V
+	public abstract fun set (Ldev/androidbroadcast/featured/FeatureFlag;Z)V
 }
 

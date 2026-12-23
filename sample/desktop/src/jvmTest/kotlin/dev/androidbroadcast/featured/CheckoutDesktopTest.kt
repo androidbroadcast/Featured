@@ -8,11 +8,24 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.androidbroadcast.featured.overrides.FeaturedOverrides
+import dev.androidbroadcast.featured.overrides.FileOverrideStorage
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class CheckoutDesktopTest {
     @get:Rule val ui = createComposeRule()
+
+    @get:Rule val files = TemporaryFolder()
+
+    @Test
+    fun allEightFlagsInOnePanel() {
+        val store = FeaturedOverrides(FileOverrideStorage(files.root.resolve("overrides.flags").absolutePath))
+        ui.setContent { DebugSampleApp(store) }
+        awaitText("Limit: 40")
+        ui.exerciseInspector()
+    }
 
     @Test
     fun independentAccountsAndFrozenValues() {
@@ -34,7 +47,7 @@ class CheckoutDesktopTest {
         awaitText("Limit: 71")
         click("Switch to Alex")
         awaitText("Limit: 42")
-        ui.onNodeWithText("Set limit to 6").assertDoesNotExist()
+        ui.onNodeWithText("Inspect feature flags").assertDoesNotExist()
     }
 
     private fun click(label: String) {

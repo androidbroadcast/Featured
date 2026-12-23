@@ -130,6 +130,8 @@ dependencies {
     // at compile time to auto-wire generated sources. compileOnly — the consuming build supplies
     // it at runtime when it applies the Kotlin plugin, same pattern as AGP above.
     compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
+    // The KLIB reader runs in an isolated worker only for selected iOS debug compilations.
+    compileOnly(libs.kotlin.compiler)
     implementation(libs.asm)
     // Inject AGP into the TestKit subprocess via pluginUnderTestMetadata so that the Featured
     // plugin can access AndroidComponentsExtension when wiring variants.
