@@ -11,8 +11,8 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "dev/androidbroadcast/featured"
 TESTS = [
-    ROOT / "core/src/commonTest/kotlin" / PACKAGE / "RuntimeTest.kt",
-    ROOT / "providers/firebase/src/test/kotlin" / PACKAGE / "firebase/FirebaseConfigValueProviderTest.kt",
+    ROOT / "core/src/commonTest/kotlin" / PACKAGE / "Alpha01RuntimeTest.kt",
+    ROOT / "providers/firebase/src/test/kotlin" / PACKAGE / "firebase/Alpha01FirebaseTest.kt",
 ]
 EXPECTED = {
     "newActiveVersionSupersedesFailedInitializationAcrossSessions": r"candidate=MISSING.*candidate=ERROR",
@@ -43,8 +43,6 @@ def verify(project, repo, offline):
         command.append(f"-PcandidateRepo={repo.as_uri()}")
         version = re.search(r"^VERSION_NAME=(.+)$", (ROOT / "gradle.properties").read_text(), re.M)[1].strip()
     command.extend([f"-PfeaturedVersion={version}", "testDebugUnitTest"])
-    for name in EXPECTED:
-        command.extend(["--tests", "*." + name])
     log = project / "build.log"
     with log.open("w") as stream:
         result = subprocess.run(command, cwd=project, stdout=stream, stderr=subprocess.STDOUT)

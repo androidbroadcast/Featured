@@ -17,8 +17,8 @@ Firebase прошла. Для alpha02 остался разбор результ
 
 ## Что удалось воспроизвести
 
-До исправлений падали пять регрессионных тестов. В [core](../../../core/src/commonTest/kotlin/dev/androidbroadcast/featured/RuntimeTest.kt)
-проверялись две сессии с общим состоянием. В [адаптере Firebase](../../../providers/firebase/src/test/kotlin/dev/androidbroadcast/featured/firebase/FirebaseConfigValueProviderTest.kt)
+До исправлений падали пять регрессионных тестов. В [core](../../../core/src/commonTest/kotlin/dev/androidbroadcast/featured/Alpha01RuntimeTest.kt)
+проверялись две сессии с общим состоянием. В [адаптере Firebase](../../../providers/firebase/src/test/kotlin/dev/androidbroadcast/featured/firebase/Alpha01FirebaseTest.kt)
 тесты управляют завершением SDK Task, останавливают чтение карты и приостанавливают подписчика.
 
 | Задача | До исправления | Поведение в рабочей ветке |
@@ -75,13 +75,14 @@ python3 scripts/check-alpha01-regressions.py --repo "$repo"
 ```
 
 Для проверки только опубликованной alpha01 достаточно запустить скрипт без `--repo`.
-Аргумент `--offline` применим после загрузки зависимостей. Для сравнения исходников
-в отдельную копию `115761b` перенесите текущие `RuntimeTest.kt` и
-`FirebaseConfigValueProviderTest.kt` на место исходных. Повторите тесты на рабочей ветке.
+Аргумент `--offline` применим после загрузки зависимостей. Тесты сравнения изолированы в
+`Alpha01RuntimeTest.kt` и `Alpha01FirebaseTest.kt`. Они компилируются и в штатных
+наборах, и в отдельных проектах сравнения. Добавляйте проверки API, появившегося
+после alpha01, в другие файлы. CI сравнивает результаты для обеих версий.
 
 ```sh
-./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.RuntimeTest' \
-  :providers:firebase:testDebugUnitTest --tests '*FirebaseConfigValueProviderTest' \
+./gradlew :core:jvmTest --tests '*Alpha01RuntimeTest' \
+  :providers:firebase:testDebugUnitTest --tests '*Alpha01FirebaseTest' \
   :featured-overrides:jvmTest --continue
 ./gradlew :providers:firebase:assembleDebugAndroidTest
 ```
