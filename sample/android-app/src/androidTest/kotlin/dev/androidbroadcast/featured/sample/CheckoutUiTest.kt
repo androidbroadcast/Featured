@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
@@ -38,7 +39,7 @@ class CheckoutUiTest {
 
     @Test
     fun firstFrameAndSessionUpdates() {
-        ui.onNodeWithTag("new-checkout").assertIsDisplayed()
+        ui.onNodeWithTag("new-checkout").performScrollTo().assertIsDisplayed()
         assertEquals(true to 20, DebugGraph.firstFrame.get())
         assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount)
         runBlocking { flags.set(CheckoutFlags.maxItems, 6) }
@@ -51,9 +52,9 @@ class CheckoutUiTest {
         ui.waitUntil(5000) { ui.onAllNodesWithTag("classic-checkout").fetchSemanticsNodes().isNotEmpty() }
         flags.remote.respondWith(mapOf("size" to "42", "checkout_enabled" to "true"))
         ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
-        ui.onNodeWithTag("refresh").performClick()
+        ui.onNodeWithTag("refresh").performScrollTo().assertIsDisplayed().performClick()
         awaitLimit(42)
-        ui.onNodeWithTag("new-checkout").assertIsDisplayed()
+        ui.onNodeWithTag("new-checkout").performScrollTo().assertIsDisplayed()
         assertEquals(1, flags.remote.refreshCount)
         ui.activityRule.scenario.recreate()
         awaitLimit(42)
@@ -62,16 +63,16 @@ class CheckoutUiTest {
 
     @Test
     fun inspectorIncludesAllFeatureModulesAndTracksSourceChanges() {
-        ui.onNodeWithText("Inspect feature flags").performClick()
+        ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
         val search = ui.onNodeWithText("Search flags")
         search.performTextInput("promo.banner")
-        ui.onNodeWithTag("featured-flag:promo.banner").assertIsDisplayed()
+        ui.onNodeWithTag("featured-flag:promo.banner").performScrollTo().assertIsDisplayed()
         search.performTextReplacement("ui.compact")
-        ui.onNodeWithTag("featured-flag:ui.compact").assertIsDisplayed()
+        ui.onNodeWithTag("featured-flag:ui.compact").performScrollTo().assertIsDisplayed()
         search.performTextReplacement("size")
-        ui.onNodeWithTag("featured-flag:checkout.limit").assertIsDisplayed()
-        ui.onNodeWithText("20 · Remote").assertIsDisplayed()
-        ui.onNodeWithText("Remote key size · present").assertIsDisplayed()
+        ui.onNodeWithTag("featured-flag:checkout.limit").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("20 · Remote").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Remote key size · present").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Edit override").assertDoesNotExist()
         runBlocking { flags.set(CheckoutFlags.maxItems, 20) }
         ui.waitUntil(5000) { ui.onAllNodesWithText("20 · Override").fetchSemanticsNodes().isNotEmpty() }

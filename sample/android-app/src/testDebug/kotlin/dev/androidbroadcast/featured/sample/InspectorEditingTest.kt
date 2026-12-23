@@ -5,8 +5,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import dev.androidbroadcast.featured.exerciseInspector
 import org.junit.Rule
@@ -24,6 +26,18 @@ class InspectorEditingTest {
     fun allEightFlagsInOnePanel() {
         awaitText("Limit: 30")
         ui.exerciseInspector()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp-xhdpi")
+    fun compactScreenCanReachRefreshAndInspectTheRemoteCandidate() {
+        awaitText("Limit: 30")
+        ui.onNodeWithTag("refresh").performScrollTo().assertIsDisplayed().performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Limit: 42").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
+        ui.onNodeWithText("Search flags").performTextReplacement("size")
+        ui.onNodeWithText("42 · Remote").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Remote key size · present").performScrollTo().assertIsDisplayed()
     }
 
     @Test
