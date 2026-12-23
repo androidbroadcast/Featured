@@ -60,10 +60,11 @@ public class Featured private constructor(
     private val provider: RemoteConfig?,
     binding: LayerBinding?,
     /** Opening failure, retained for diagnostics even after the active source recovers. */
-    public val initializationError: Throwable?,
+    public val initializationError: Throwable? = null,
+    failedVersion: RemoteValues? = null,
 ) : AutoCloseable {
     private val closed = MutableStateFlow(false)
-    public val configValues: ConfigValues = ConfigValues(provider, binding, closed, initializationError != null)
+    public val configValues: ConfigValues = ConfigValues(provider, binding, closed, failedVersion)
     public val updates: Flow<PendingUpdate>
         get() = (provider?.updates ?: unsupported("updates")).untilClosed(closed)
 
@@ -98,16 +99,19 @@ public class Featured private constructor(
         public suspend fun create(configure: FeaturedBuilder.() -> Unit = {}): Featured {
             val builder = FeaturedBuilder().apply(configure)
             builder.binding?.prepare()
-            val error =
-                try {
-                    builder.remote?.initialize()
-                    null
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (error: Exception) {
-                    error
-                }
-            return Featured(builder.remote, builder.binding, error)
+            val remote = builder.remote ?: return Featured(null, builder.binding)
+            // Only the version at the start of this attempt can inherit its failure.
+            // initialize() itself or a peer may publish while the call is suspended.
+            val opening = remote.active.value
+            try {
+                remote.initialize()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                val failed = opening.takeIf { it === remote.active.value }
+                return Featured(remote, builder.binding, error, failed)
+            }
+            return Featured(remote, builder.binding)
         }
     }
 }
@@ -122,11 +126,9 @@ public class ConfigValues internal constructor(
     private val provider: RemoteConfig?,
     @property:FeaturedInternalApi public val binding: LayerBinding?,
     private val closed: StateFlow<Boolean>,
-    failed: Boolean,
+    failed: RemoteValues?,
 ) : ConfigReader {
-    // A failed initialization describes the active version at that point. A peer can
-    // replace it without ever calling a command on this session.
-    private val failedVersion = MutableStateFlow(if (failed) provider?.active?.value else null)
+    private val failedVersion = MutableStateFlow(failed)
 
     internal fun recovered() {
         failedVersion.value = null
@@ -194,7 +196,7 @@ public class ConfigValues internal constructor(
 
     @FeaturedInternalApi
     public companion object {
-        public fun isolated(binding: LayerBinding): ConfigValues = ConfigValues(null, binding, MutableStateFlow(false), false)
+        public fun isolated(binding: LayerBinding): ConfigValues = ConfigValues(null, binding, MutableStateFlow(false), null)
     }
 }
 

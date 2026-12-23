@@ -285,11 +285,12 @@ internal class RuntimeTest {
                 }
             val remote = Remote()
             var reads = 0
+            var capturing = false
             val provider =
                 object : RemoteConfig {
                     override val active: MutableStateFlow<RemoteValues>
                         get() {
-                            if (++reads == 1) {
+                            if (capturing && ++reads == 1) {
                                 stateFlow.value = Layer(emptyMap())
                                 remote.publish("size" to "71")
                             }
@@ -303,6 +304,7 @@ internal class RuntimeTest {
                     bind(layer)
                     provider(provider)
                 }
+            capturing = true
             val frozen = app.configValues.snapshot()
             assertEquals(2, reads)
             assertEquals(71, frozen[limit])

@@ -33,7 +33,9 @@ public fun activeValues(values: Map<String, String>): StableValues {
 
 /**
  * App-owned. Publish a fresh immutable version on every activation, even for an empty map.
- * A new version supersedes an initialization failure for all sessions sharing this provider.
+ * The in-memory active state is available before initialize(). An initialization failure
+ * belongs only to the version present at the start of that attempt. A newer publication,
+ * including one during initialization, supersedes it for every session sharing this provider.
  * Without a publication, successful refresh or activation confirms recovery only for its caller.
  */
 public interface RemoteConfig {
