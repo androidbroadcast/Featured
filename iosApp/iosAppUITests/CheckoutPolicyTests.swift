@@ -3,11 +3,14 @@ import XCTest
 final class CheckoutPolicyTests: XCTestCase {
     private let app = XCUIApplication()
 
-    private func capture(_ name: String) {
-        let frame = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+    @discardableResult
+    private func capture(_ name: String) -> XCUIScreenshot {
+        let screenshot = app.screenshot()
+        let frame = XCTAttachment(data: screenshot.pngRepresentation, uniformTypeIdentifier: "public.png")
         frame.name = name
         frame.lifetime = .keepAlways
         add(frame)
+        return screenshot
     }
 
     private func element(_ label: String) -> XCUIElement {
@@ -26,6 +29,47 @@ final class CheckoutPolicyTests: XCTestCase {
     }
 
     #if DEBUG
+    private func assertInspectorBackgroundReachesBothEdges(_ screenshot: XCUIScreenshot) throws {
+        let image = try XCTUnwrap(screenshot.image.cgImage)
+        let bytes = try XCTUnwrap(image.dataProvider?.data) as Data
+        let bytesPerPixel = image.bitsPerPixel / 8
+        func pixel(_ column: Int, _ row: Int) -> Data {
+            let offset = row * image.bytesPerRow + column * bytesPerPixel
+            return bytes.subdata(in: offset..<(offset + bytesPerPixel))
+        }
+
+        // Compare with the list margin, away from the clock, rounded corners and home indicator.
+        let background = pixel(image.width / 50, image.height / 2)
+        XCTAssertEqual(pixel(image.width / 4, 2), background)
+        XCTAssertEqual(pixel(image.width / 4, image.height - 3), background)
+    }
+
+    func testFlagDetailsAndFeatureSelection() {
+        continueAfterFailure = false
+        app.launchArguments.append("-checkoutLabUITest")
+        app.launch()
+        expect("Inspect feature flags").tap()
+        expect("CheckoutFlags").tap()
+        XCTAssertFalse(element("checkout.limit").exists)
+        let search = expect("Search flags")
+        search.tap()
+        search.typeText("maxItems")
+        expect("35 · Default").tap()
+        expect("Flag details")
+        expect("Build default")
+        expect("Base default")
+        expect("size")
+        expect("getMaxItems()")
+        capture("Flag details")
+        expect("Close details").tap()
+        expect("Clear search").tap()
+        XCTAssertFalse(element("checkout.limit").exists)
+        expect("All features").tap()
+        expect("PromotionsFlags").tap()
+        expect("promo.banner")
+        XCTAssertFalse(element("ui.compact").exists)
+    }
+
     func testEqualOverrideChangesOnlyTheLiveSource() {
         continueAfterFailure = false
         app.launchArguments.append("-checkoutLabUITest")
@@ -51,7 +95,7 @@ final class CheckoutPolicyTests: XCTestCase {
         expect("Snapshot: 35 · OVERRIDE")
     }
 
-    func testOneInspectorForAllModules() {
+    func testOneInspectorForAllModules() throws {
         continueAfterFailure = false
         app.launchArguments.append("-checkoutLabUITest")
         app.launch()
@@ -60,7 +104,7 @@ final class CheckoutPolicyTests: XCTestCase {
         capture("Checkout lab")
         expect("Inspect feature flags").tap()
         let search = expect("Search flags")
-        capture("Inspector")
+        try assertInspectorBackgroundReachesBothEdges(capture("Inspector"))
         var previous = ""
         func find(_ key: String) {
             search.tap()

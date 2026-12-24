@@ -164,6 +164,57 @@ internal class DeclarationTest {
     }
 
     @Test
+    fun inspectorUsesDeclarationNamesWithoutEncodingBuildDefaultsOrPolicy() {
+        val flag =
+            FlagSchema(
+                "sample.CheckoutFlags",
+                "express",
+                "key\$1",
+                "Boolean",
+                "useExpress",
+                FlagCategory.Experimental,
+                "false",
+                "backend",
+                Resolver.RemoteRequired,
+            )
+        val setting = flag.copy(name = "title", key = "quote\"", type = "String", category = null, getter = "titleText")
+        val rows = listOf(setting.row(), flag.row())
+        val output = inspectorDeclarations(rows, "private")
+        assertEquals(output, inspectorDeclarations(rows.reversed(), "private"))
+        assertContains(
+            output,
+            "put(${flag.key.quoted()}, InspectorDeclaration(\"sample.CheckoutFlags.express\", \"useExpress\", \"Experimental\"))",
+        )
+        assertContains(output, "put(${setting.key.quoted()}, InspectorDeclaration(\"sample.CheckoutFlags.title\", \"titleText\", null))")
+        assertFalse(output.contains("backend"))
+        assertFalse(output.contains("RemoteRequired"))
+        assertContains(inspectorDeclarations(emptyList(), "public"), "public fun generatedInspectorDeclarations()")
+    }
+
+    @Test
+    fun largeInspectorCatalogKeepsEveryDeclarationAcrossGeneratedMethods() {
+        val rows =
+            (0..256).map { index ->
+                FlagSchema(
+                    "catalog.Flags",
+                    "limit$index",
+                    "limit.$index",
+                    "Int",
+                    "getLimit$index",
+                    null,
+                    "42",
+                    null,
+                    Resolver.Standard,
+                ).row()
+            }
+        val source = inspectorDeclarations(rows, "private")
+        val entries = source.lines().filter { it.startsWith("    put(") }
+        assertEquals(rows.size, entries.size)
+        assertEquals(rows.size, entries.distinct().size)
+        for (index in 0..2) assertContains(source, "    declarations$index()")
+    }
+
+    @Test
     fun inspectorRequiresExactApplicationVariants() {
         val extension = FeaturedExtension()
         extension.validate(":app", setOf(qa), true)

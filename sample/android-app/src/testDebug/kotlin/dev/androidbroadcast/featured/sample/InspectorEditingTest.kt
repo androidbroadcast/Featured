@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import dev.androidbroadcast.featured.exerciseEqualOverride
+import dev.androidbroadcast.featured.exerciseFlagDetails
 import dev.androidbroadcast.featured.exerciseInspector
 import dev.androidbroadcast.featured.exerciseReadOnlyInspector
 import org.junit.Rule
@@ -42,6 +43,28 @@ class InspectorEditingTest {
     }
 
     @Test
+    fun detailsAndFeatureFilters() {
+        awaitText("Limit: 30")
+        ui.exerciseFlagDetails(30)
+    }
+
+    @Test
+    fun recreationKeepsTheInspectorOnTheSameAccountAndSearch() {
+        awaitText("Limit: 30")
+        click("Switch to Sam")
+        awaitText("Limit: 70")
+        click("Inspect feature flags")
+        ui.onNodeWithText("Search flags").performTextReplacement("size")
+        awaitText("70 · Remote")
+        ui.activityRule.scenario.recreate()
+        awaitText("Close inspector")
+        awaitText("70 · Remote")
+        ui.onNodeWithTag("featured-flag:checkout.enabled").assertDoesNotExist()
+        click("Close inspector")
+        awaitText("Account · Sam")
+    }
+
+    @Test
     fun equalOverrideUpdatesTheSourceAndLeavesTheSnapshotFrozen() = ui.exerciseEqualOverride(30)
 
     @Test
@@ -57,7 +80,10 @@ class InspectorEditingTest {
         ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
         ui.onNodeWithText("Search flags").performTextReplacement("size")
         ui.onNodeWithText("42 · Remote").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithText("Remote key size · present").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("featured-flag:checkout.limit").performClick()
+        ui.onNodeWithText("Present").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("getMaxItems()").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithContentDescription("Close details").performClick()
     }
 
     @Test
@@ -70,7 +96,7 @@ class InspectorEditingTest {
         awaitText("true · Override")
 
         search.performTextReplacement("size")
-        click("Edit override")
+        ui.onNodeWithTag("featured-edit:checkout.limit").performClick()
         val input = ui.onNodeWithText("Override value")
         input.performTextReplacement("2147483648")
         ui.onNodeWithText("Save").assertIsNotEnabled()
@@ -88,7 +114,14 @@ class InspectorEditingTest {
         awaitText("true · Override")
         awaitText("6 · Override")
 
+        ui.onNodeWithTag("featured-features").performClick()
+        ui.onNodeWithTag("featured-feature:CheckoutFlags").performClick()
+        ui.onNodeWithTag("featured-flag:promo.banner").assertDoesNotExist()
         search.performTextReplacement("size")
+        click("Reset all")
+        awaitText("Reset 2 overrides?")
+        click("Cancel")
+        awaitText("6 · Override")
         click("Reset all")
         awaitText("Reset 2 overrides?")
         click("Reset")

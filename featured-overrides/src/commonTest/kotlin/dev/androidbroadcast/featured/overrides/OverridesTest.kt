@@ -41,6 +41,8 @@ internal class OverridesTest {
     private class Store : OverrideStorage {
         var entries = emptyMap<String, String>()
         var fail = false
+        var failRemoving: String? = null
+        var clears = 0
         var waits: suspend () -> Unit = {}
 
         override suspend fun load(): Map<String, String> {
@@ -58,14 +60,108 @@ internal class OverridesTest {
         }
 
         override suspend fun remove(key: String) {
-            check(!fail)
+            check(!fail && key != failRemoving)
             entries -= key
         }
 
         override suspend fun clear() {
+            waits()
+            check(!fail)
+            clears++
             entries = emptyMap()
         }
     }
+
+    @Test
+    fun resetAllRestoresEachAccountsLatestResolutionInOnePublication() =
+        runTest {
+            val store = Store()
+            val shared = FeaturedOverrides(store)
+            val params = listOf(size, other)
+            Featured.create { overrides(shared) }.use { offline ->
+                Featured
+                    .create {
+                        overrides(shared)
+                        provider(Remote(71))
+                    }.use { online ->
+                        val writer = offline.configValues
+                        val peer = online.configValues
+                        writer.override(size, 6)
+                        writer.override(other, 7)
+                        val frozen = peer.snapshot()
+                        peer.observeInspections(params).test {
+                            assertEquals(listOf(6, 7), awaitItem().map { it.value })
+                            store.fail = true
+                            assertFailsWith<IllegalStateException> { writer.resetOverrides(params) }
+                            assertEquals(mapOf("limit" to "6", "another" to "7"), store.entries)
+                            expectNoEvents()
+                            store.fail = false
+                            writer.resetOverrides(params)
+                            assertEquals(listOf(71, 71), awaitItem().map { it.value })
+                            assertEquals(Source.REMOTE, peer.inspect(size).source)
+                            assertEquals(Source.DEFAULT, writer.inspect(other).source)
+                            assertEquals(40, writer[size])
+                            assertEquals(6, frozen[size])
+                            writer.resetOverrides(params)
+                            assertEquals(1, store.clears)
+                            assertEquals(emptyMap(), store.entries)
+                            expectNoEvents()
+                        }
+                    }
+            }
+        }
+
+    @Test
+    fun closingTheWriterDuringResetFinishesPersistenceAndPublication() =
+        runTest {
+            val initial = mapOf("limit" to "6", "another" to "7")
+            val store = Store().apply { entries = initial }
+            val started = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            store.waits = {
+                started.complete(Unit)
+                finish.await()
+            }
+            val shared = FeaturedOverrides(store)
+            val writer = Featured.create { overrides(shared) }
+            Featured.create { overrides(shared) }.use { peer ->
+                val reset = async { writer.configValues.resetOverrides(listOf(size, other)) }
+                started.await()
+                reset.cancel()
+                writer.close()
+                assertEquals(initial, store.entries)
+                assertEquals(6, peer.configValues[size])
+                assertEquals(7, peer.configValues[other])
+                finish.complete(Unit)
+                reset.join()
+                assertEquals(1, store.clears)
+                assertEquals(emptyMap(), store.entries)
+                assertEquals(40, peer.configValues[size])
+                assertEquals(40, peer.configValues[other])
+            }
+        }
+
+    @Test
+    fun scopedResetPreservesOtherGroupsAndPublishesSuccessfulRemovalsOnFailure() =
+        runTest {
+            val store = Store().apply { entries = mapOf("limit" to "6", "another" to "7", "unrelated" to "8") }
+            Featured.create { overrides(FeaturedOverrides(store)) }.use { session ->
+                val values = session.configValues
+                assertFailsWith<IllegalArgumentException> { values.resetOverrides(listOf(size, fixed)) }
+                assertEquals(6, values[size])
+                store.failRemoving = other.key
+                val params = listOf(size, other, size)
+                assertFailsWith<IllegalStateException> { values.resetOverrides(params) }
+                assertEquals(mapOf("another" to "7", "unrelated" to "8"), store.entries)
+                assertEquals(40, values[size])
+                assertEquals(7, values[other])
+                store.failRemoving = null
+                values.resetOverrides(params)
+                assertEquals(mapOf("unrelated" to "8"), store.entries)
+                assertEquals(40, values[other])
+                assertEquals(0, store.clears)
+            }
+        }
 
     @Test
     fun flagReferencesShareWritesAndRejectFixedFlags() =

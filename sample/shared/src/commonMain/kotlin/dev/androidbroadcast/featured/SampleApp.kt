@@ -29,6 +29,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,7 +98,7 @@ public fun SampleApp(
     tools: @Composable (ConfigValues) -> Unit = {},
 ) {
     var owned by remember { mutableStateOf<Pair<Featured, Featured>?>(null) }
-    var second by remember { mutableStateOf(false) }
+    var second by rememberSaveable { mutableStateOf(false) }
     if (supplied == null) {
         LaunchedEffect(Unit) {
             suspend fun open(otherAccount: Boolean): Featured =
@@ -143,10 +144,9 @@ public fun SampleApp(
                         }
                     }
                 }
-                key(session) {
-                    tools(session.configValues)
-                    CheckoutDemo(session, onFrame)
-                }
+                // Save navigation per account even if rotation recreates the session object.
+                key(second) { tools(session.configValues) }
+                key(session) { CheckoutDemo(session, onFrame) }
             }
         }
     }

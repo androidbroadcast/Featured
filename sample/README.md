@@ -2,7 +2,10 @@
 
 One Compose checkout, three KMP feature modules and one [application policy](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
 
-<img src="checkout-lab.png" width="270" alt="Debug checkout with the Inspect feature flags button"> <img src="inspector.png" width="270" alt="The same app's inspector with a search field and editable flags">
+<img src="checkout-lab.png" width="240" alt="Debug checkout with the Inspect feature flags button"> <img src="inspector.png" width="240" alt="Searchable list of flags grouped by feature"> <img src="flag-details.png" width="240" alt="Checkout limit showing the value, defaults, remote candidate and Kotlin declaration">
+
+The inspector draws behind the system bars on [Android](inspector-android.png) and [iOS](inspector.png).
+See [how the mobile hosts handle insets](../featured-inspector/README.md#edge-to-edge-on-mobile).
 
 ## Run
 
@@ -31,8 +34,9 @@ The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroad
 1. Start as Alex with no overrides. The limit is 30 on Android, 40 on Desktop, 35 on the iOS simulator and 25 on iPhone. No request runs at startup. Select **Freeze current limit** and **Fetch**. The first snapshot and live value still agree.
 2. Select **Activate**. Both builds show 42 and **Free shipping**. Debug switches to **New checkout**. Release keeps **Classic checkout** and **Standard access**. The snapshot keeps the original value and source.
 3. Select **Refresh**. The limit returns to its target default and free shipping disappears. Only Debug switches to the compact header.
-4. In Debug, open **Inspect feature flags**. This [single panel](debug/kotlin/dev/androidbroadcast/featured/DebugSampleApp.kt) uses the generated catalog from the selected dependency graph. Search for `checkout.limit`, choose **Edit override** and save 6. Switch to Sam. Both accounts see 6 even after a refresh or an app restart.
-5. Filter by **Overrides only** and reset the override. Sam returns to 70, or 71 after the first refresh. **Reset all** also clears overrides hidden by search. The accounts keep separate remote state. Release has no inspector, override storage or testing dependency.
+4. In Debug, open **Inspect feature flags**. The [shared screen](debug/kotlin/dev/androidbroadcast/featured/DebugSampleApp.kt) collects eight settings from three feature groups. Collapse **CheckoutFlags** and search for `size` or `getMaxItems`. Select **checkout.limit** to compare the target default with the base default of 20 and inspect the remote candidate.
+5. In the card, choose **Edit override** and save 6. Close the card and the inspector. Switch to Sam. Both accounts see 6 even after a refresh or an app restart.
+6. Reopen the inspector, choose **CheckoutFlags** under **All features** and turn on **Overrides only**. Select **checkout.limit** and choose **Reset override**. Sam returns to 70, or 71 after the first refresh. **Reset all** also clears overrides hidden by filters. The accounts keep separate remote state. Release has no inspector, override storage or testing dependency.
 
 ## Verify the sample
 

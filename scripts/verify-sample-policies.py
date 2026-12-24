@@ -15,7 +15,8 @@ EXPERIMENTS = {"checkout.enabled", "checkout.restricted", "ui.compact"}
 KEYS = EXPERIMENTS | {"promo.banner", "checkout.limit", "checkout.timeout", "checkout.factor", "checkout.title"}
 EXPERIMENT_UI = {"New checkout", "Restricted preview", "FEATURED   /   CHECKOUT", "new-checkout"}
 CONTROL_UI = {"Classic checkout", "Standard access", "FEATURED   /   2.0", "classic-checkout", "Free shipping"}
-TOOLS = {"Inspect feature flags", "Close inspector", "Search flags", "Edit override"}
+TOOLS = {"Inspect feature flags", "Close inspector", "Search flags", "Flag details",
+         "Overrides only", "Edit override", "Reset all"}
 QA_PACKAGES = {"dev.androidbroadcast.featured." + name for name in ("inspector", "overrides", "testing")}
 
 
@@ -115,7 +116,8 @@ def check_swift_api(framework, debug):
     fields = [line for line in header.splitlines() if 'swift_name("newCheckout")' in line]
     require(len(fields) == 1 and "FeatureFlag *newCheckout" in fields[0], f"{framework}: unexpected exports {fields}")
     for name in ("generatedParam", "parameter(", "parameters(", "inspectAll(", "observeInspections(",
-                 "FeaturedOverrides", "FileOverrideStorage", "GeneratedInspectorGroups"):
+                 "FeaturedOverrides", "FileOverrideStorage", "GeneratedInspectorGroups", "resolverPolicy(",
+                 "InspectorDeclaration", "generatedInspectorDeclarations(", "resetOverrides("):
         require(name not in header, f"{framework}: unexpected Swift export {name}")
 
 

@@ -39,7 +39,7 @@ public class FileOverrideStorage(
 
     override suspend fun clear(): Unit = store(emptyMap())
 
-    private suspend fun store(entries: Map<String, String>): Unit =
+    internal suspend fun store(entries: Map<String, String>): Unit =
         withContext(Dispatchers.IO) {
             val parent = checkNotNull(file.parent)
             fs.createDirectories(parent)

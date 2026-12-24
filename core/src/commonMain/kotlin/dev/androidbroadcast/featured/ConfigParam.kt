@@ -117,3 +117,9 @@ public fun ConfigGroup<*>.parameters(): List<ConfigParam<*>> = fields()
 @FeaturedInternalApi
 public val ConfigParam<*>.remoteKey: String?
     get() = remote
+
+/** The selected build can use a different resolver from the declaration in the schema. */
+@FeaturedInternalApi
+@JvmSynthetic
+@HiddenFromObjC
+public fun ConfigParam<*>.resolverPolicy(): Policy = policy

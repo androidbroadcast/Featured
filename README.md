@@ -117,6 +117,6 @@ resolver(Resolver.RemoteRequired) // Off until the server returns true.
 - **Reads stay in memory.** You decide when to [fetch and activate changes](https://github.com/androidbroadcast/Featured/wiki/V2-Updates) from [Firebase](https://github.com/androidbroadcast/Featured/wiki/V2-Firebase) or [your own provider](https://github.com/androidbroadcast/Featured/wiki/V2-Providers).
 - **Snapshots.** [Take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions#take-one-snapshot-per-order) to keep the same screen and cart limit for an entire order.
 - **Test both paths.** [Set a flag in a test](https://github.com/androidbroadcast/Featured/wiki/V2-Testing) or [enable overrides in a QA build](https://github.com/androidbroadcast/Featured/wiki/V2-Overrides).
-- **Inspect flags in a debug build.** In the upcoming alpha02, `inspector { enableFor("debug") }` collects flags across Android app dependencies for search, live diagnostics and local overrides. [Featured Inspector](featured-inspector/README.md)
+- **Inspect flags in a debug build.** [Featured Inspector](featured-inspector/README.md) groups flags by feature on Android, iOS and Desktop. Search by key or Kotlin name, open a flag to see how its value was resolved and test a local override.
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

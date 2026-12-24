@@ -1,6 +1,7 @@
 package dev.androidbroadcast.featured
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,7 +31,7 @@ internal fun ComposeTestRule.exerciseInspector() {
     click("Inspect feature flags")
     for (key in listOf("checkout.limit", "checkout.timeout", "checkout.factor", "checkout.title")) {
         find(key)
-        onNodeWithText("Edit override").assertIsDisplayed()
+        onNodeWithTag("featured-edit:$key").assertIsDisplayed()
     }
     for (key in listOf("checkout.enabled", "checkout.restricted", "ui.compact", "promo.banner")) {
         find(key)
@@ -70,7 +71,7 @@ internal fun ComposeTestRule.exerciseEqualOverride(limit: Int) {
     expect("Limit: $limit")
     expect("DEFAULT · build default $limit")
     open()
-    onNodeWithText("Edit override").performScrollTo().performClick()
+    onNodeWithTag("featured-edit:checkout.limit").performScrollTo().performClick()
     onNodeWithText("Override value").performTextReplacement(limit.toString())
     onNodeWithText("Save").performClick()
     expect("$limit · Override")
@@ -79,10 +80,60 @@ internal fun ComposeTestRule.exerciseEqualOverride(limit: Int) {
     onNodeWithText("Freeze current limit").performScrollTo().performClick()
     expect("Snapshot: $limit · OVERRIDE")
     open()
-    onNodeWithText("Reset override").performScrollTo().performClick()
+    onNodeWithTag("featured-flag:checkout.limit").performClick()
+    onNodeWithText("Reset override").assertIsDisplayed().performClick()
+    onNodeWithContentDescription("Close details").performClick()
     expect("$limit · Default")
     onNodeWithText("Close inspector").performClick()
     expect("DEFAULT · build default $limit")
     expect("Limit: $limit")
     expect("Snapshot: $limit · OVERRIDE")
+}
+
+/** Search reveals collapsed groups. The original sections return when the search is cleared. */
+internal fun ComposeTestRule.exerciseFlagDetails(limit: Int) {
+    fun displayed(text: String) {
+        onNodeWithText(text).performScrollTo().assertIsDisplayed()
+    }
+
+    onNodeWithText("Inspect feature flags").performScrollTo().performClick()
+    val group = onNodeWithTag("featured-group:CheckoutFlags")
+    val row = onNodeWithTag("featured-flag:checkout.limit")
+    group.performClick()
+    row.assertDoesNotExist()
+    val search = onNodeWithText("Search flags")
+    search.performTextReplacement(" INT   getMaxItems ")
+    row.assertIsDisplayed()
+    onNodeWithText("Build default").assertDoesNotExist()
+    onNodeWithText("size").assertDoesNotExist()
+    row.performClick()
+    onNodeWithTag("featured-current").assertTextEquals(limit.toString())
+    for (field in listOf("Int", "Standard", "Build default", "Base default", "20", "size", "Missing", "getMaxItems()")) {
+        displayed(field)
+    }
+    displayed("maxItems")
+    displayed("dev.androidbroadcast.featured.sample.checkout")
+    onNodeWithContentDescription("Close details").performClick()
+    onNodeWithContentDescription("Clear search").performClick()
+    row.assertDoesNotExist()
+    group.performClick()
+    row.assertIsDisplayed()
+
+    onNodeWithTag("featured-features").performClick()
+    onNodeWithTag("featured-feature:PromotionsFlags").performClick()
+    group.assertDoesNotExist()
+    onNodeWithTag("featured-flag:promo.banner").performClick()
+    displayed("Rollout")
+    displayed("Boolean")
+    displayed("promo")
+    onNodeWithText("Edit override").performClick()
+    onNodeWithText("Save").performClick()
+    waitUntil(5000) { onAllNodesWithText("Override").fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithTag("featured-current").assertTextEquals("false")
+    onNodeWithText("Reset override").performClick()
+    waitUntil(5000) { onAllNodesWithText("Default").fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithContentDescription("Close details").performClick()
+    search.performTextReplacement("checkout")
+    onNodeWithText("Clear filters").performClick()
+    row.assertIsDisplayed()
 }

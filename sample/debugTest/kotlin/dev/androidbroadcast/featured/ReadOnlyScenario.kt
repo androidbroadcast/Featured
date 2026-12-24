@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -41,9 +42,15 @@ internal fun ComposeTestRule.exerciseReadOnlyInspector(
         expect("Read only. This profile disables overrides.")
         onNodeWithText("Search flags").performTextReplacement("checkout.limit")
         expect("37 · Override")
+        onNodeWithTag("featured-edit:checkout.limit").assertDoesNotExist()
         for (button in listOf("Reset all", "Reset override", "Edit override")) {
             onNodeWithText(button).assertDoesNotExist()
         }
+        onNodeWithTag("featured-flag:checkout.limit").performClick()
+        expect("Override")
+        onNodeWithText("Edit override").assertDoesNotExist()
+        onNodeWithText("Reset override").assertDoesNotExist()
+        onNodeWithContentDescription("Close details").performClick()
         onNodeWithText("Search flags").performTextReplacement("checkout.enabled")
         expect("checkout.enabled")
         onNodeWithContentDescription("Override checkout.enabled").assertDoesNotExist()
@@ -58,11 +65,18 @@ internal fun ComposeTestRule.exerciseReadOnlyInspector(
         onNodeWithText("Reset 1 override?").assertDoesNotExist()
         check(withStore.configValues[CheckoutFlags.maxItems] == 37)
 
+        runOnIdle { allowed.value = true }
+        onNodeWithText("Search flags").performTextReplacement("checkout.limit")
+        onNodeWithTag("featured-edit:checkout.limit").performClick()
+        onNodeWithText("Override value").performTextReplacement("99")
         runOnIdle {
-            allowed.value = true
             session.value = withoutStore
         }
         expect("Read only. This session has no FeaturedOverrides store.")
+        onNodeWithText("Save").assertDoesNotExist()
+        onNodeWithTag("featured-edit:checkout.limit").assertDoesNotExist()
+        check(withStore.configValues[CheckoutFlags.maxItems] == 37)
+        onNodeWithText("Search flags").performTextReplacement("checkout.enabled")
         onNodeWithContentDescription("Override checkout.enabled").assertDoesNotExist()
         onNodeWithText("Reset all").assertDoesNotExist()
     } finally {

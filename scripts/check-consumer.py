@@ -138,6 +138,7 @@ for path in apks:
         assert (b"dev/androidbroadcast/featured/overrides/" in dex) == (path == apk), path
         assert (b"dev/androidbroadcast/featured/inspector/" in dex) == (path == apk), path
         assert (b"dev/androidbroadcast/featured/inspector/GeneratedInspectorGroups;" in dex) == (path == apk), path
+        assert (b"dev/androidbroadcast/featured/inspector/InspectorDeclaration;" in dex) == (path == apk), path
         assert (b"FileOverrideStorage" in dex) == (path == apk), path
 
 prod = app / "src/prodDebug/kotlin/qa/app/Illegal.kt"
@@ -263,7 +264,7 @@ source, = (app / "build/generated").rglob("GeneratedFeaturedInspector.kt")
 source.unlink()
 out = run("cache", task)
 assert verify + " FROM-CACHE" in out and generate + " FROM-CACHE" in out
-assert source.is_file()
+assert '"bridge.badge"' in source.read_text()
 bridge = project / "bridge/build.gradle.kts"
 for label, path, old, new, left, right in [
     ("app-duplicate", build, "app.limit", "lib.count", ":app", ":library"),
@@ -297,10 +298,12 @@ bridge.write_text("\n".join(line for line in original.splitlines() if 'flags("Br
 run("remove-last", task)
 assert "bridge.badge=" not in keys.read_text()
 assert "qa/bridge/BridgeFlags" not in groups.read_text()
+assert '"bridge.badge"' not in source.read_text()
 bridge.write_text(original)
 run("restore", task)
 assert "bridge.badge=" in keys.read_text()
 assert "qa/bridge/BridgeFlags" in groups.read_text()
+assert '"bridge.badge"' in source.read_text()
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("clean-repeat", "clean", *matrix, "--rerun-tasks")
 bytecode("on")
 print("PASS", WORK)

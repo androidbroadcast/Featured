@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- [Featured Inspector](featured-inspector/README.md) now groups compact rows by feature.
+  Search includes Kotlin names, types and categories. Select a flag for live diagnostics,
+  typed editing and reset. **Reset all** clears local overrides across connected features
+  in one file write and restores each account's normal resolution on Android, iOS and Desktop.
+  The mobile inspector draws edge-to-edge and keeps controls clear of the system bars and keyboard.
 - [Checkout lab](sample/README.md) shares application profiles across Android, iOS and
   Desktop. Debug collects eight settings in one editable inspector. Release removes
   three experimental branches and keeps the promotions rollout dynamic.

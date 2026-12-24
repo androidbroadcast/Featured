@@ -31,4 +31,6 @@ The first open loads all overrides. Failed loads abort creation. A successful wr
 
 For custom persistence implement `OverrideStorage.load`, `set`, `remove` and `clear`. The store should make each write atomic and throw on failure. Let the coordinator own writes for its lifetime. Direct edits to the underlying file are not observed.
 
+The [inspector](../featured-inspector/README.md) resets active overrides across all its connected groups, regardless of the current filters. A full reset calls `clear()` once. When other groups share the store, file storage writes the remaining entries atomically. Custom storage removes just the selected keys. If a custom removal fails, the coordinator publishes the successful removals and reports the error.
+
 See [the Android debug implementation](../sample/android-app/src/debug/kotlin/dev/androidbroadcast/featured/sample/Debug.kt).

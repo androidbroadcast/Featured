@@ -32,6 +32,7 @@ public final class dev/androidbroadcast/featured/ConfigParamKt {
 	public static final fun getRemoteKey (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/String;
 	public static final synthetic fun parameter (Ldev/androidbroadcast/featured/FeatureFlag;)Ldev/androidbroadcast/featured/ConfigParam;
 	public static final synthetic fun parameters (Ldev/androidbroadcast/featured/ConfigGroup;)Ljava/util/List;
+	public static final synthetic fun resolverPolicy (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/Policy;
 }
 
 public abstract interface class dev/androidbroadcast/featured/ConfigReader {

@@ -7,6 +7,7 @@ import dev.androidbroadcast.featured.CandidateStatus
 import dev.androidbroadcast.featured.ConfigGroup
 import dev.androidbroadcast.featured.ConfigValue
 import dev.androidbroadcast.featured.Featured
+import dev.androidbroadcast.featured.Policy
 import dev.androidbroadcast.featured.Source
 import dev.androidbroadcast.featured.generatedParam
 import dev.androidbroadcast.featured.overrides.FeaturedOverrides
@@ -37,6 +38,34 @@ class InspectorTest {
         assertTrue(flags.first().matches("CHECKOUT"))
         assertTrue(flags.first().matches("size"))
         assertFalse(flags.last().matches("size"))
+    }
+
+    @Test
+    fun combinesFeatureSelectionAndSearchTermsAcrossMetadata() {
+        val flag = generatedParam("checkout.express", false, remote = "fast_checkout", policy = Policy.AllOf)
+        val group = object : ConfigGroup<Unit>({ Unit }, { listOf(flag, limit) }) {}
+        val declaration = InspectorDeclaration("shop.Payment.newFlow", "useExpress", "Experimental")
+        val flags = inspectorFlags(mapOf("Payment" to group), mapOf(flag.key to declaration))
+        val row = FlagReading(flags.first(), ConfigValue(true, Source.OVERRIDE))
+        val other = FlagReading(flags.last(), ConfigValue(30, Source.DEFAULT))
+        val filter = InspectorFilter("   PAYMent   newFlow   fast_  USEexpress\tExperimental boolean allOf ", "Payment", true)
+        assertTrue(filter.matches(row))
+        assertFalse(filter.matches(other))
+        assertFalse(filter.copy(group = "Header").matches(row))
+        assertFalse(filter.copy(query = "express missing").matches(row))
+        assertFalse(filter.matches(row.copy(reading = ConfigValue(true, Source.REMOTE))))
+        assertTrue(InspectorFilter(" INT size ").matches(other))
+        assertFalse(InspectorFilter("   ").active)
+        assertTrue(InspectorFilter(overridesOnly = true).active)
+        assertTrue(InspectorFilter(group = "Payment").active)
+    }
+
+    @Test
+    fun summaryTruncationNeverChangesTheEditedValue() {
+        val text = "  First line\nSecond line\nThird line"
+        assertEquals("(empty string)", "".preview())
+        assertEquals("  First line Second line…", text.preview())
+        assertEquals(text, generatedParam("title", "").parseOverride(text))
     }
 
     @Test

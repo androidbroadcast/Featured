@@ -10,7 +10,7 @@ import dev.androidbroadcast.featured.overrides.FeaturedOverrides
 import dev.androidbroadcast.featured.overrides.OverrideStorage
 import dev.androidbroadcast.featured.overrides.override
 import dev.androidbroadcast.featured.overrides.overrides
-import dev.androidbroadcast.featured.overrides.resetOverride
+import dev.androidbroadcast.featured.overrides.resetOverrides
 import dev.androidbroadcast.featured.parameters
 import kotlinx.coroutines.runBlocking
 
@@ -60,7 +60,7 @@ public fun panelCheck(): String =
                 check(other[express] && other[gift] && !other[bridge] && other[limit] == 7)
                 check(fields.values.all { other.inspect(it).source == Source.OVERRIDE })
                 check(!before[express] && !before[gift] && before[bridge] && before[limit] == 12)
-                fields.values.forEach { other.resetOverride(it) }
+                other.resetOverrides(fields.values)
                 check(!values[express] && !values[gift] && values[bridge] && values[limit] == 12)
                 check(fields.values.all { values.inspect(it).source == Source.DEFAULT })
             }

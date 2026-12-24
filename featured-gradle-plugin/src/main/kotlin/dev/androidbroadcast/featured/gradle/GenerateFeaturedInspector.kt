@@ -32,6 +32,7 @@ internal fun jvmInspector(
     return project.tasks.register("generateFeaturedInspector$suffix", GenerateFeaturedInspector::class.java) {
         it.group = "featured"
         it.dependencyGroups.set(check.flatMap { task -> task.inspectorIndex })
+        it.schema.set(check.flatMap { task -> task.schema })
         it.localGroups.convention(emptyList())
         it.allowOverrides.set(allowOverrides)
     }
@@ -42,6 +43,10 @@ public abstract class GenerateFeaturedInspector : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     public abstract val dependencyGroups: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    public abstract val schema: RegularFileProperty
 
     @get:Input public abstract val localGroups: ListProperty<String>
 
@@ -63,7 +68,7 @@ public abstract class GenerateFeaturedInspector : DefaultTask() {
             .get()
             .file("GeneratedFeaturedInspector.kt")
             .asFile
-            .writeText(inspectorScreen(allowOverrides.get()))
+            .writeText(inspectorScreen(allowOverrides.get()) + inspectorDeclarations(schema.get().asFile.readLines(), "private"))
     }
 }
 
@@ -83,9 +88,39 @@ internal fun inspectorScreen(allowOverrides: Boolean): String =
         modifier: Modifier = Modifier,
     ) {
         val groups = remember { GeneratedInspectorGroups.groups() }
-        FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides = $allowOverrides)
+        val declarations = remember { generatedInspectorDeclarations() }
+        FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides = $allowOverrides, declarations = declarations)
     }
     """.trimIndent()
+
+// Keep code names in the QA output only. Values, effective defaults and policies always
+// come from the selected groups, including declarations from binaries without a schema.
+internal fun inspectorDeclarations(
+    rows: List<String>,
+    visibility: String,
+): String =
+    buildString {
+        val chunks = rows.map(FlagSchema::read).sortedBy { it.key }.chunked(128)
+        appendLine()
+        appendLine()
+        appendLine("@dev.androidbroadcast.featured.FeaturedInternalApi")
+        appendLine("$visibility fun generatedInspectorDeclarations(): Map<String, InspectorDeclaration> = buildMap {")
+        for (index in chunks.indices) appendLine("    declarations$index()")
+        appendLine("}")
+        // Bound the size of each generated method even for large applications.
+        chunks.forEachIndexed { index, fields ->
+            appendLine()
+            appendLine("@dev.androidbroadcast.featured.FeaturedInternalApi")
+            appendLine("private fun MutableMap<String, InspectorDeclaration>.declarations$index() {")
+            for (field in fields) {
+                val category = field.category?.name?.quoted() ?: "null"
+                appendLine(
+                    "    put(${field.key.quoted()}, InspectorDeclaration(${field.path.quoted()}, ${field.getter.quoted()}, $category))",
+                )
+            }
+            appendLine("}")
+        }
+    }
 
 internal fun inspectorLabels(groups: Collection<String>): Map<String, String> {
     val names = groups.groupingBy { it.substringAfterLast('/') }.eachCount()

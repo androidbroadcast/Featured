@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.jvm.JvmSynthetic
+import kotlin.native.HiddenFromObjC
 
 public interface OverrideStorage {
     public suspend fun load(): Map<String, String>
@@ -75,6 +78,41 @@ internal class Coordinator(
             }
         }
     }
+
+    suspend fun reset(keys: Set<String>) {
+        lock.withLock {
+            val before = checkNotNull(current)
+            val remaining = before - keys
+            if (remaining.size == before.size) return
+            withContext(NonCancellable) {
+                when {
+                    remaining.isEmpty() -> storage.clear()
+                    storage is FileOverrideStorage -> storage.store(remaining)
+                    else -> removeSubset(before, keys)
+                }
+                publish(remaining)
+            }
+        }
+    }
+
+    // Custom stores only guarantee atomicity per operation. If one removal fails,
+    // expose exactly what was persisted before surfacing the error to the inspector.
+    private suspend fun removeSubset(
+        before: Map<String, String>,
+        keys: Set<String>,
+    ) {
+        val removed = mutableSetOf<String>()
+        try {
+            for (key in keys) {
+                if (key !in before) continue
+                storage.remove(key)
+                removed.add(key)
+            }
+        } catch (error: Throwable) {
+            if (removed.isNotEmpty()) publish(before - removed)
+            throw error
+        }
+    }
 }
 
 private fun ConfigValues.coordinator(): Coordinator =
@@ -103,4 +141,18 @@ public suspend fun <T : Any> ConfigValues.override(
 public suspend fun ConfigValues.resetOverride(param: ConfigParam<*>) {
     param.requireMutable()
     coordinator().write(param.key, null)
+}
+
+/** Reset all active overrides in the inspector's catalog, preserving unrelated storage entries. */
+@OptIn(ExperimentalObjCRefinement::class)
+@FeaturedInternalApi
+@JvmSynthetic
+@HiddenFromObjC
+public suspend fun ConfigValues.resetOverrides(params: Collection<ConfigParam<*>>) {
+    val keys =
+        params.mapTo(mutableSetOf()) { param ->
+            param.requireMutable()
+            param.key
+        }
+    coordinator().reset(keys)
 }

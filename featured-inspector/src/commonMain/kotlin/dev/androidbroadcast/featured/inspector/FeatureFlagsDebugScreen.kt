@@ -3,19 +3,23 @@
 
 package dev.androidbroadcast.featured.inspector
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,33 +33,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.androidbroadcast.featured.CandidateStatus
 import dev.androidbroadcast.featured.ConfigGroup
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValues
 import dev.androidbroadcast.featured.FeaturedInternalApi
-import dev.androidbroadcast.featured.Source
 import dev.androidbroadcast.featured.overrides.canOverride
 import dev.androidbroadcast.featured.overrides.override
 import dev.androidbroadcast.featured.overrides.resetOverride
-import dev.androidbroadcast.featured.remoteKey
+import dev.androidbroadcast.featured.overrides.resetOverrides
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.jvm.JvmSynthetic
 import kotlin.native.HiddenFromObjC
 
 /**
- * Inspects the generated [groups] for the supplied session. Map keys are section labels.
- * A session configured with FeaturedOverrides can change and reset non-forced values.
- * Embed this screen under a Material theme in a debug or internal build.
+ * Shows one searchable section per feature in [groups]. Select a row for live resolution
+ * details. A session with a FeaturedOverrides store can edit and reset non-forced values.
+ * Embed this screen under a Material theme in a debug or internal build. In an edge-to-edge
+ * window, leave the insets to the screen or consume them in the host's own layout.
  */
 @Composable
 public fun FeatureFlagsDebugScreen(
@@ -64,6 +64,21 @@ public fun FeatureFlagsDebugScreen(
     modifier: Modifier = Modifier,
 ) {
     FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides = true)
+}
+
+/** Entry point for previously generated catalogs without source names. */
+@OptIn(ExperimentalObjCRefinement::class)
+@FeaturedInternalApi
+@JvmSynthetic
+@HiddenFromObjC
+@Composable
+public fun FeatureFlagsDebugScreen(
+    configValues: ConfigValues,
+    groups: Map<String, ConfigGroup<*>>,
+    modifier: Modifier,
+    allowOverrides: Boolean,
+) {
+    FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides, emptyMap())
 }
 
 /** Entry point for the application's generated screen. A profile can only restrict access. */
@@ -77,43 +92,183 @@ public fun FeatureFlagsDebugScreen(
     groups: Map<String, ConfigGroup<*>>,
     modifier: Modifier,
     allowOverrides: Boolean,
+    declarations: Map<String, InspectorDeclaration>,
 ) {
-    val flags = remember(groups) { inspectorFlags(groups) }
+    val flags = remember(groups, declarations) { inspectorFlags(groups, declarations) }
     var query by rememberSaveable { mutableStateOf("") }
-    var overriddenOnly by rememberSaveable { mutableStateOf(false) }
+    var group by rememberSaveable { mutableStateOf<String?>(null) }
+    var overridesOnly by rememberSaveable { mutableStateOf(false) }
+    val filter =
+        remember(query, group, overridesOnly, flags) {
+            InspectorFilter(query, group?.takeIf { name -> flags.any { it.group == name } }, overridesOnly)
+        }
+    // Preserve the search, but never carry readings, drafts or confirmations to another session.
     key(configValues, flags, allowOverrides) {
-        Inspector(configValues, flags, query, { query = it }, overriddenOnly, { overriddenOnly = it }, modifier, allowOverrides)
+        val scope = rememberCoroutineScope()
+        val state = remember { InspectorState(configValues, allowOverrides, scope) }
+        val params = remember { flags.map { it.param } }
+        val initial = remember { configValues.inspectAll(params) }
+        val readings by remember { configValues.observeInspections(params) }.collectAsState(initial)
+        val rows = remember(readings) { flags.zip(readings, ::FlagReading) }
+        val overrides = remember(rows) { rows.filter { it.overridden } }
+        val selected = state.selectedKey?.let { key -> rows.firstOrNull { it.flag.param.key == key } }
+
+        BoxWithConstraints(
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .imePadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val layout =
+                when {
+                    maxHeight >= 420.dp -> FlagListLayout.Full
+                    maxHeight < 160.dp && maxWidth >= 500.dp -> FlagListLayout.InlineResults
+                    maxWidth >= 640.dp -> FlagListLayout.InlineFilters
+                    else -> FlagListLayout.Compact
+                }
+            val split = maxWidth >= 760.dp && layout == FlagListLayout.Full
+            Row(
+                Modifier.widthIn(max = if (split && selected != null) 1180.dp else 760.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FlagList(
+                    rows = rows,
+                    filter = filter,
+                    onFilterChange = {
+                        query = it.query
+                        group = it.group
+                        overridesOnly = it.overridesOnly
+                        state.selectedKey = null
+                    },
+                    overrideCount = overrides.size,
+                    layout = layout,
+                    state = state,
+                    modifier = Modifier.weight(1f),
+                )
+                if (split && selected != null) {
+                    FlagDetails(
+                        selected,
+                        state,
+                        Modifier
+                            .weight(1f)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                    )
+                }
+            }
+            if (!split && selected != null) {
+                Dialog(
+                    onDismissRequest = { state.selectedKey = null },
+                    properties = DialogProperties(usePlatformDefaultWidth = false),
+                ) {
+                    Box(Modifier.padding(16.dp).widthIn(max = 520.dp)) {
+                        FlagDetails(selected, state, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+        InspectorDialogs(state, overrides)
     }
 }
 
 @Composable
-private fun Inspector(
-    values: ConfigValues,
-    flags: List<InspectorFlag>,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    overriddenOnly: Boolean,
-    onFilterChange: (Boolean) -> Unit,
-    modifier: Modifier,
-    allowOverrides: Boolean,
+private fun InspectorDialogs(
+    state: InspectorState,
+    overrides: List<FlagReading>,
 ) {
-    val scope = rememberCoroutineScope()
-    val params = remember(flags) { flags.map { it.param } }
-    val initial = remember(values, params) { values.inspectAll(params) }
-    val readings by remember(values, params) { values.observeInspections(params) }.collectAsState(initial)
-    val rows = flags.zip(readings, ::FlagReading)
-    val overrides = rows.filter { it.overridden }
-    val visible = rows.filter { it.flag.matches(query.trim()) && (!overriddenOnly || it.overridden) }
-    val writable = allowOverrides && values.canOverride
-    var pending by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var confirmReset by remember { mutableStateOf(false) }
+    val editing = state.editing
+    val error = state.failure
+    when {
+        editing != null -> {
+            EditOverride(editing, state)
+        }
 
-    fun write(
+        error != null -> {
+            AlertDialog(
+                onDismissRequest = { state.failure = null },
+                title = { Text("Override failed") },
+                text = { Text(error) },
+                confirmButton = { TextButton({ state.failure = null }) { Text("Close") } },
+            )
+        }
+
+        state.confirmReset -> {
+            AlertDialog(
+                onDismissRequest = { state.confirmReset = false },
+                title = { Text(if (overrides.size == 1) "Reset 1 override?" else "Reset ${overrides.size} overrides?") },
+                text = {
+                    Text(
+                        "Remove local overrides across all connected features, including hidden flags. " +
+                            "Each account will use its current remote values or build defaults according to the flag rules.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { state.resetAll(overrides) },
+                        enabled = overrides.isNotEmpty(),
+                    ) { Text("Reset") }
+                },
+                dismissButton = { TextButton({ state.confirmReset = false }) { Text("Cancel") } },
+            )
+        }
+    }
+}
+
+internal class InspectorState(
+    val values: ConfigValues,
+    allowOverrides: Boolean,
+    private val scope: CoroutineScope,
+) {
+    val readOnlyReason: String? =
+        when {
+            !allowOverrides -> "Read only. This profile disables overrides."
+            !values.canOverride -> "Read only. This session has no FeaturedOverrides store."
+            else -> null
+        }
+    var selectedKey by mutableStateOf<String?>(null)
+    var editing by mutableStateOf<FlagReading?>(null)
+    var confirmReset by mutableStateOf(false)
+    var failure by mutableStateOf<String?>(null)
+    var pending by mutableStateOf(false)
+        private set
+
+    fun canEdit(row: FlagReading): Boolean = readOnlyReason == null && !row.forced
+
+    fun save(
+        param: ConfigParam<*>,
+        input: String,
+    ) {
+        write("Couldn't save ${param.key}.") {
+            saveTyped(param, input)
+            editing = null
+        }
+    }
+
+    private suspend fun <T : Any> saveTyped(
+        param: ConfigParam<T>,
+        input: String,
+    ) {
+        values.override(param, requireNotNull(param.parseOverride(input)))
+    }
+
+    fun reset(param: ConfigParam<*>) {
+        write("Couldn't reset ${param.key}.") { values.resetOverride(param) }
+    }
+
+    fun resetAll(overrides: List<FlagReading>) {
+        confirmReset = false
+        write("Couldn't finish resetting overrides.") {
+            values.resetOverrides(overrides.map { it.flag.param })
+        }
+    }
+
+    private fun write(
         failureMessage: String,
         operation: suspend () -> Unit,
     ) {
-        if (!writable || pending) return
+        if (readOnlyReason != null || pending) return
         pending = true
         failure = null
         scope.launch {
@@ -128,181 +283,4 @@ private fun Inspector(
             }
         }
     }
-
-    if (writable && confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            modifier = Modifier.padding(horizontal = 24.dp),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            title = { Text(if (overrides.size == 1) "Reset 1 override?" else "Reset ${overrides.size} overrides?") },
-            text = { Text("This clears all local overrides in the connected groups, including flags hidden by search.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmReset = false
-                        write("Couldn't finish resetting overrides.") {
-                            overrides.forEach { values.resetOverride(it.flag.param) }
-                        }
-                    },
-                    enabled = overrides.isNotEmpty(),
-                ) { Text("Reset") }
-            },
-            dismissButton = { TextButton({ confirmReset = false }) { Text("Cancel") } },
-        )
-    }
-
-    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Feature flags", style = MaterialTheme.typography.headlineSmall)
-        if (!allowOverrides) {
-            Text("Read only. This profile disables overrides.", style = MaterialTheme.typography.bodyMedium)
-        } else if (!writable) {
-            Text("Read only. This session has no FeaturedOverrides store.", style = MaterialTheme.typography.bodyMedium)
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search flags") },
-            singleLine = true,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(overriddenOnly, { onFilterChange(!overriddenOnly) }, { Text("Overrides only") })
-            if (writable && overrides.isNotEmpty()) {
-                TextButton({ confirmReset = true }, enabled = !pending) { Text("Reset all") }
-            }
-        }
-        failure?.let {
-            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
-        }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (visible.isEmpty()) {
-                item {
-                    Text(if (flags.isEmpty()) "No flag groups connected." else "No flags match the current filters.")
-                }
-            }
-            visible.groupBy { it.flag.group }.forEach { (group, entries) ->
-                item(key = "group:$group") { Text(group, style = MaterialTheme.typography.titleMedium) }
-                items(entries, key = { "flag:${it.flag.param.key}" }) { entry ->
-                    val param = entry.flag.param
-                    FlagRow(
-                        param = param,
-                        reading = entry,
-                        default = values.defaultValue(param),
-                        editable = writable && entry.reading.source != Source.FORCED,
-                        enabled = !pending,
-                        onSave = { write("Couldn't save ${param.key}.") { values.saveOverride(param, it) } },
-                        onReset = { write("Couldn't reset ${param.key}.") { values.resetOverride(param) } },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FlagRow(
-    param: ConfigParam<*>,
-    reading: FlagReading,
-    default: Any,
-    editable: Boolean,
-    enabled: Boolean,
-    onSave: (String) -> Unit,
-    onReset: () -> Unit,
-) {
-    val current = reading.reading.value
-    var editing by remember { mutableStateOf(false) }
-    if (editing && editable) {
-        EditOverride(
-            param = param,
-            current = current,
-            enabled = enabled,
-            onDismiss = { editing = false },
-            onSave = {
-                editing = false
-                onSave(it)
-            },
-        )
-    }
-    Card(Modifier.fillMaxWidth().testTag("featured-flag:${param.key}")) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(param.key, style = MaterialTheme.typography.titleSmall)
-            Text("${current.displayValue()} · ${reading.reading.source.name.label()}", style = MaterialTheme.typography.bodyLarge)
-            Text("Build default ${default.displayValue()}", style = MaterialTheme.typography.bodyMedium)
-            if (default != param.defaultValue) {
-                Text("Base default ${param.defaultValue.displayValue()}", style = MaterialTheme.typography.bodyMedium)
-            }
-            param.remoteKey?.let {
-                val status = reading.reading.candidate
-                Text("Remote key $it · ${status.label()}", style = MaterialTheme.typography.bodyMedium)
-            }
-            if (editable) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (current is Boolean) {
-                        Switch(
-                            checked = current,
-                            onCheckedChange = { onSave(it.toString()) },
-                            modifier = Modifier.semantics { contentDescription = "Override ${param.key}" },
-                            enabled = enabled,
-                        )
-                    } else {
-                        TextButton({ editing = true }, enabled = enabled) { Text("Edit override") }
-                    }
-                    if (reading.overridden) {
-                        TextButton(onReset, enabled = enabled) { Text("Reset override") }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EditOverride(
-    param: ConfigParam<*>,
-    current: Any,
-    enabled: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var input by remember { mutableStateOf(current.toString()) }
-    val valid = param.parseOverride(input) != null
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.padding(horizontal = 24.dp),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text(param.key) },
-        text = {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text("Override value") },
-                supportingText = if (valid) null else ({ Text("Enter a valid ${current.typeLabel()}.") }),
-                isError = !valid,
-                singleLine = current !is String,
-                maxLines = if (current is String) 4 else 1,
-            )
-        },
-        confirmButton = { TextButton({ onSave(input) }, enabled = valid && enabled) { Text("Save") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
-}
-
-private fun String.label(): String = lowercase().replaceFirstChar { it.uppercase() }
-
-private fun CandidateStatus.label(): String = if (this == CandidateStatus.UNUSED) "not evaluated" else name.lowercase()
-
-private fun Any.displayValue(): String = if (this == "") "(empty string)" else toString()
-
-private fun Any.typeLabel(): String =
-    when (this) {
-        is Int -> "32-bit integer"
-        is Long -> "64-bit integer"
-        else -> "finite number"
-    }
-
-private suspend fun <T : Any> ConfigValues.saveOverride(
-    param: ConfigParam<T>,
-    input: String,
-) {
-    override(param, requireNotNull(param.parseOverride(input)))
 }

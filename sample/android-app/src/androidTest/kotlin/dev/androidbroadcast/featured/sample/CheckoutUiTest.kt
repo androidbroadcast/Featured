@@ -5,17 +5,22 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
 import dev.androidbroadcast.featured.testing.junit4.FeaturedRule
 import dev.androidbroadcast.featured.testing.junit4.TestEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -66,6 +71,30 @@ class CheckoutUiTest {
     }
 
     @Test
+    fun inspectorUsesTheWholeWindowButKeepsControlsClearOfSystemBars() {
+        ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
+        val window = ui.onNodeWithTag("inspector-window").fetchSemanticsNode().boundsInWindow
+        val close = ui.onNodeWithText("Close inspector").fetchSemanticsNode().boundsInWindow
+        ui.onNodeWithTag("featured-list").performScrollToKey("flag:ui.compact")
+        val last =
+            ui
+                .onNodeWithTag("featured-flag:ui.compact")
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInWindow
+        ui.runOnIdle {
+            val decor = ui.activity.window.decorView
+            val safe =
+                checkNotNull(ViewCompat.getRootWindowInsets(decor))
+                    .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            assertEquals(decor.width, window.width.toInt())
+            assertEquals(decor.height, window.height.toInt())
+            assertTrue(close.top >= safe.top && close.left >= safe.left)
+            assertTrue(last.bottom <= decor.height - safe.bottom && last.right <= decor.width - safe.right)
+        }
+    }
+
+    @Test
     fun inspectorIncludesAllFeatureModulesAndTracksSourceChanges() {
         ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
         val search = ui.onNodeWithText("Search flags")
@@ -76,9 +105,14 @@ class CheckoutUiTest {
         search.performTextReplacement("size")
         ui.onNodeWithTag("featured-flag:checkout.limit").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("20 · Remote").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithText("Remote key size · present").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("featured-flag:checkout.limit").performClick()
+        ui.onNodeWithText("Present").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("getMaxItems()").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Edit override").assertDoesNotExist()
         runBlocking { flags.set(CheckoutFlags.maxItems, 20) }
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Override").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Not evaluated").assertExists()
+        ui.onNodeWithContentDescription("Close details").performClick()
         ui.waitUntil(5000) { ui.onAllNodesWithText("20 · Override").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Close inspector").performClick()
         ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")

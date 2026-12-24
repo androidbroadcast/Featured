@@ -24,5 +24,6 @@ public final class dev/androidbroadcast/featured/overrides/OverridesKt {
 	public static final fun overrides (Ldev/androidbroadcast/featured/FeaturedBuilder;Ldev/androidbroadcast/featured/overrides/FeaturedOverrides;)V
 	public static final fun resetOverride (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/ConfigParam;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun resetOverride (Ldev/androidbroadcast/featured/ConfigValues;Ldev/androidbroadcast/featured/FeatureFlag;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final synthetic fun resetOverrides (Ldev/androidbroadcast/featured/ConfigValues;Ljava/util/Collection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

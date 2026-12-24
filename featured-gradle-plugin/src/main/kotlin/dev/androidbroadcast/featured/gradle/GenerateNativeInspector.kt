@@ -108,15 +108,13 @@ internal abstract class ReadFeaturedKlibs : WorkAction<KlibInputs> {
                     for (key in keys) {
                         owners.claimKey(key, owner, library.name)
                     }
-                    if (parameters.schema.isPresent) {
-                        val rows = arguments["schema"]?.arrayElementList.orEmpty().map { names.getString(it.stringValue) }
-                        if (mode == NativePolicyMode.APPLICATION || rows.isNotEmpty()) {
-                            val fields = validateSchema(rows, group, keys, owner)
-                            require(mode != NativePolicyMode.UNBOUND || fields.none { it.category != null }) {
-                                "Missing featured.policies for $owner in ${library.name}"
-                            }
-                            metadata.addAll(rows)
+                    val rows = arguments["schema"]?.arrayElementList.orEmpty().map { names.getString(it.stringValue) }
+                    if (mode == NativePolicyMode.APPLICATION || rows.isNotEmpty()) {
+                        val fields = validateSchema(rows, group, keys, owner)
+                        require(mode != NativePolicyMode.UNBOUND || fields.none { it.category != null }) {
+                            "Missing featured.policies for $owner in ${library.name}"
                         }
+                        metadata.addAll(rows)
                     }
                     groups.add(group)
                     if (Flags.VISIBILITY.get(type.flags) == ProtoBuf.Visibility.INTERNAL) friends += index
@@ -139,7 +137,7 @@ internal abstract class ReadFeaturedKlibs : WorkAction<KlibInputs> {
             .get()
             .file("GeneratedFeaturedInspector.kt")
             .asFile
-            .writeText(nativeInspectorSource(groups))
+            .writeText(nativeInspectorSource(groups) + inspectorDeclarations(metadata, "public"))
     }
 }
 
