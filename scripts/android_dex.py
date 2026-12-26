@@ -12,6 +12,8 @@ from pathlib import Path
 OPENED = re.compile(rb"Opened '.*', DEX version '[0-9]{3}'\r?\n")
 CLASS_COUNT = re.compile(rb"class_defs_size\s*:\s*([0-9]+)\s*")
 CLASS = re.compile(rb"Class #([0-9]+)\s+-\s*")
+# In dexdump's plain-text format this line follows the class's fields and methods.
+CLASS_END = re.compile(rb"  source_file_idx[ \t]*: -?[0-9]+ \(.*\)\r?\n")
 
 
 class DexError(RuntimeError):
@@ -45,7 +47,7 @@ def dex_entries(archive, primary):
 
 
 def dump_lines(tool, dex, select):
-    opened = headers = classes = 0
+    opened = headers = classes = finished_classes = 0
     expected_classes = []
     ordered_classes = True
     lines = []
@@ -60,8 +62,11 @@ def dump_lines(tool, dex, select):
                 elif count := CLASS_COUNT.fullmatch(line):
                     expected_classes.append(int(count[1]))
                 elif item := CLASS.fullmatch(line):
-                    ordered_classes &= int(item[1]) == classes
+                    ordered_classes &= int(item[1]) == classes == finished_classes
                     classes += 1
+                elif CLASS_END.fullmatch(line):
+                    ordered_classes &= classes == finished_classes + 1
+                    finished_classes += 1
                 if select(line):
                     lines.append(line)
             status = dump.wait()
@@ -69,9 +74,10 @@ def dump_lines(tool, dex, select):
         stderr = errors.read().decode(errors="replace").strip()
     if status or stderr:
         raise DexError(f"dexdump failed (exit {status}): {stderr or 'no diagnostic'}")
-    if opened != 1 or headers != 1 or expected_classes != [classes] or not ordered_classes:
+    if opened != 1 or headers != 1 or expected_classes != [classes] or classes != finished_classes or not ordered_classes:
         raise DexError(f"dexdump produced no recognizable complete DEX dump (exit {status}; "
-                       f"opened={opened}, headers={headers}, class_defs_size={expected_classes}, classes={classes})")
+                       f"opened={opened}, headers={headers}, class_defs_size={expected_classes}, "
+                       f"classes={classes}, finished_classes={finished_classes})")
     return lines
 
 

@@ -15,9 +15,10 @@ from zipfile import ZipFile, ZipInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from android_dex import DexError, dex_instructions, dump_lines
 from android_r8 import CONTROL, GUARDED, verify_artifact
-from android_r8_matrix import CLI, check_debug_test
+from android_r8_matrix import CLI, caller_methods, check_debug_test
 
 HEADER = b"Opened 'code.dex', DEX version '035'\nDEX file header:\nclass_defs_size     : 1\nClass #0            -\n"
+CLASS_END = b"  source_file_idx   : -1 (unknown)\n"
 RETURN = b"001004: 0e00 |0002: return-void\n"
 
 
@@ -36,12 +37,12 @@ class AndroidR8Test(unittest.TestCase):
         self.output = io.StringIO()
         self.enterContext(contextlib.redirect_stdout(self.output))
 
-    def archive(self, name, *entries, header=HEADER):
+    def archive(self, name, *entries, header=HEADER, end=CLASS_END):
         path = self.work / name
         with warnings.catch_warnings(), ZipFile(path, "w") as archive:
             warnings.filterwarnings("ignore", message="Duplicate name:.*", category=UserWarning)
             for dex, lines in entries:
-                archive.writestr(dex, b"dex\n035\0" + header + lines)
+                archive.writestr(dex, b"dex\n035\0" + header + lines + end)
         return path
 
     def cli(self, *args):
@@ -94,9 +95,35 @@ class AndroidR8Test(unittest.TestCase):
     def test_unrecognized_or_truncated_output_cannot_prove_off(self):
         for stub in (b"unrelated output\n", HEADER.replace(b": 1", b": 2")):
             with self.subTest(stub=stub):
-                path = self.archive("app.apk", ("classes.dex", stub), header=b"")
+                path = self.archive("app.apk", ("classes.dex", stub), header=b"", end=b"")
                 with self.assertRaisesRegex(DexError, r"classes\.dex: dexdump produced no recognizable complete"):
                     verify_artifact(path, self.tool, "off")
+
+    def test_truncated_last_class_in_secondary_dex_cannot_prove_off(self):
+        path = self.archive("app.apk", ("classes.dex", load(CONTROL)), ("classes2.dex", load(GUARDED)))
+        args = ("--artifact", path, "--expect", "off")
+        full = self.cli(*args)
+        self.assertEqual(full.returncode, 1)
+        self.assertIn(f"{path}!/classes2.dex (expected OFF)", full.stderr)
+
+        self.tool.write_text(f'''#!/bin/sh
+if grep -aq {GUARDED} "$3"; then
+    tail -c +9 "$3" | sed '/^Class #0/q'
+else
+    tail -c +9 "$3"
+fi
+''')
+        truncated = self.cli(*args)
+        self.assertEqual(truncated.returncode, 1)
+        self.assertIn(f"{path}!/classes2.dex: dexdump produced no recognizable complete DEX dump", truncated.stderr)
+        self.assertIn("classes=1, finished_classes=0", truncated.stderr)
+        self.assertNotIn("PASS", truncated.stdout)
+
+    def test_later_class_end_does_not_cover_missing_earlier_end(self):
+        body = HEADER.replace(b": 1\n", b": 2\n") + b"Class #1            -\n" + CLASS_END * 2
+        path = self.archive("app.apk", ("classes.dex", body), header=b"", end=b"")
+        with self.assertRaisesRegex(DexError, r"classes\.dex: dexdump produced no recognizable complete"):
+            verify_artifact(path, self.tool, "off")
 
     def test_valid_secondary_dex_without_strings_passes(self):
         path = self.archive("app.apk", ("classes.dex", load(CONTROL)), ("classes2.dex", RETURN))
@@ -141,7 +168,7 @@ class AndroidR8Test(unittest.TestCase):
         with patch.object(ZipFile, "open", open_dex):
             entries = list(dex_instructions(path, self.tool, lambda _: True))
         self.assertEqual(reads, ["classes.dex", "classes2.dex"])
-        self.assertEqual(entries[1], ("classes2.dex", [*HEADER.splitlines(keepends=True), load(GUARDED)]))
+        self.assertEqual(entries[1], ("classes2.dex", [*HEADER.splitlines(keepends=True), load(GUARDED), CLASS_END]))
 
     def test_warned_dump_cannot_prove_absence(self):
         self.tool.write_text('#!/bin/sh\necho incomplete >&2\n')
@@ -159,3 +186,24 @@ class AndroidR8Test(unittest.TestCase):
                 xml.write_text(f"<testsuite>{testcase.format(f'<{status}/>')}</testsuite>")
                 with self.assertRaisesRegex(RuntimeError, "did not pass"):
                     check_debug_test(xml)
+
+
+class CallerMethodsTest(unittest.TestCase):
+    def test_no_ir_requires_getter_and_guarded_in_actual_dynamic_caller(self):
+        checkout = "       0: invokestatic #1  // Method example/checkout/CheckoutFlagsKt.isNewCheckoutEnabled:()Z\n"
+        restricted = "       3: invokestatic #2  // Method example/checkout/CheckoutFlagsKt.isRestrictedEnabled:()Z\n"
+        guarded = "       6: invokestatic #3  // Method example/checkout/MainActivity.access$showRestrictedCheckout:()V\n"
+        caller = "  public final java.lang.Object invokeSuspend(java.lang.Object);\n    Code:\n"
+        other = "\n  private void otherMethod();\n    Code:\n"
+        file = Path("MainActivity$onCreate$1.class")
+
+        for body, outside, error in (
+            (checkout, restricted + guarded, "wrong restricted getter call"),
+            (checkout + restricted, guarded, "missing pre-R8 invoke"),
+        ):
+            with self.subTest(error=error), self.assertRaisesRegex(RuntimeError, rf"invokeSuspend.*{error}"):
+                list(caller_methods(file, caller + body + other + outside, ir=False))
+
+        full = caller + checkout + restricted + guarded + other + "       0: return\n"
+        self.assertEqual(len(result := list(caller_methods(file, full, ir=False))), 1)
+        self.assertIn("invokeSuspend(", result[0])

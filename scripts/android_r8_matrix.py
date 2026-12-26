@@ -164,21 +164,35 @@ def classpath(project, evidence, gradle, version):
     return text
 
 
+# javap -c -p prints member declarations at two spaces and their Code bodies below them.
+JAVAP_MEMBER = re.compile(r"(?=^ {2}\S.*;$)", re.M)
+JAVAP_INVOKE = re.compile(r"^[ \t]*\d+: invoke\w+[ \t]+.*// (?:Interface)?Method ([\w/.$]+):", re.M)
+
+
+def caller_methods(file, text, ir):
+    for member in JAVAP_MEMBER.split(text):
+        declaration, code_header, code = member.partition("\n    Code:\n")
+        if not code_header:
+            continue
+        # Match invoked names, not declarations, and never merge instructions from different methods.
+        calls = {name.rsplit(".", 1)[-1] for name in JAVAP_INVOKE.findall(code)}
+        if "isNewCheckoutEnabled" not in calls:
+            continue
+        location = f"{file}: {declaration.strip()}"
+        require(("isRestrictedEnabled" in calls) == (not ir), f"{location}: wrong restricted getter call for IR={ir}")
+        if not ir:
+            require(calls & {"showRestrictedCheckout", "access$showRestrictedCheckout"},
+                    f"{location}: missing pre-R8 invoke of the guarded function or its access bridge")
+        yield location
+
+
 def check_caller(project, build, evidence, ir):
     classes = sorted((build / "intermediates/built_in_kotlinc/release").rglob("MainActivity*.class"))
     require(classes, f"{build}: missing MainActivity classes before R8")
     callers = []
-    # Match the actual JVM instructions, not method declarations or the constant pool.
-    checkout = re.compile(r"^\s*\d+: invoke\w+\s+.*// (?:Interface)?Method .*\bisNewCheckoutEnabled:", re.M)
-    restricted = re.compile(r"^\s*\d+: invoke\w+\s+.*// (?:Interface)?Method .*\bisRestrictedEnabled:", re.M)
-    guarded = re.compile(r"^\s*\d+: invoke\w+\s+.*// (?:Interface)?Method .*\b(?:access\$)?showRestrictedCheckout:", re.M)
     for index, file in enumerate(classes):
         text, _ = run(project, evidence, f"javap-{index}-{file.stem}", ["javap", "-c", "-p", file])
-        if checkout.search(text):
-            callers.append(file)
-            require(bool(restricted.search(text)) == (not ir), f"{file}: wrong restricted getter call for IR={ir}")
-            if not ir:
-                require(guarded.search(text), f"{file}: missing pre-R8 invoke of the guarded function or its access bridge")
+        callers.extend(caller_methods(file, text, ir))
     require(len(callers) == 1, f"{project}: expected one actual dynamic getter caller, got {callers}")
     (evidence / "caller.txt").write_text(f"{callers[0]} (IR {'enabled' if ir else 'disabled'})\n")
 
