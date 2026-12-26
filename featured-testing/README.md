@@ -1,6 +1,6 @@
 # Featured tests
 
-Use `dev.androidbroadcast.featured:featured-testing:2.0.0-alpha01` in `commonTest` or the relevant test configuration. Use `dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-alpha01` for JUnit 4 on Android or JVM. Neither belongs on a production runtime classpath.
+For Maven Central alpha01, use `dev.androidbroadcast.featured:featured-testing:2.0.0-alpha01` in `commonTest` or the relevant test configuration and `dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-alpha01` for JUnit 4 on Android or JVM. With the [local alpha02 candidate](../docs/specs/2.0-alpha02/integration.md), use `2.0.0-alpha02` for both test modules. Neither belongs on a production runtime classpath.
 
 ## One decision
 
@@ -15,7 +15,7 @@ check(values.isNewCheckoutEnabled())
 
 This synchronous helper creates isolated in-memory final values. An unset parameter follows its ordinary rules without a remote candidate. A forced parameter rejects any assignment, including an equal value.
 
-On the development branch, `CheckoutFlags.newCheckout` is an opaque `FeatureFlag`.
+In the alpha02 candidate, `CheckoutFlags.newCheckout` is an opaque `FeatureFlag`.
 The example above works unchanged. If you implement `TestValuesBuilder` yourself,
 provide `set(flag: FeatureFlag, value: Boolean)` alongside the generic parameter overload.
 To exercise both branches, run the test in a build where the flag is dynamic.

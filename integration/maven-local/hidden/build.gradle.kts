@@ -4,7 +4,7 @@ plugins {
 }
 
 kotlin { jvmToolchain(17) }
-dependencies { implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01") }
+dependencies { implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha02") }
 
 featured {
     packageName = "qa.hidden"

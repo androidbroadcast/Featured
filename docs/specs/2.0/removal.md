@@ -128,15 +128,12 @@ force false и отсутствие фиксации с динамическим
 Gift остаётся динамическим во всех случаях. В каждом режиме IR контроль и обе
 фиксации используют одни и те же бинарники библиотек для соответствующего таргета.
 
-Из корня проекта с JDK 17 и Android SDK выполните следующие команды.
+Из корня проекта с JDK 17 и Android SDK выполните следующие команды после
+[локальной публикации кандидата](../2.0-alpha02/integration.md) в `$repo`.
 Для Apple нужны Mac с Apple Silicon и Xcode. На другом хосте уберите `--ios`.
 Переменная `JAVA_HOME` должна указывать на JDK 17, `ANDROID_HOME` — на SDK.
 
 ```sh
-repo=$(mktemp -d)
-./gradlew -Dmaven.repo.local="$repo" :core:publishToMavenLocal \
-  :featured-gradle-plugin:publishToMavenLocal :featured-compiler-plugin:publishToMavenLocal \
-  :featured-overrides:publishToMavenLocal :featured-inspector:publishToMavenLocal
 python3 scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel
 python3 scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel --ir
 ```
@@ -198,15 +195,12 @@ Android-тестах трёх исходных release-профилей до R8.
 меняется между сборками. Второй флаг остаётся динамическим во всех трёх.
 
 Запустите из корня с JDK 17, Android SDK, `ANDROID_HOME` и собранными для проверки
-[локальными зависимостями](../2.0-alpha01/07-integration.md). В `repo` укажите каталог
+[локальными зависимостями кандидата](../2.0-alpha02/integration.md). В `repo` укажите каталог
 изолированного Maven Local с актуальными core, Gradle Plugin и Compiler Plugin.
 Для проверки Apple необходимы Mac с Apple Silicon и Xcode. На другом хосте уберите
 `--ios`. При заполненном кэше можно добавить `--offline`.
 
 ```sh
-repo=$(mktemp -d)
-./gradlew -Dmaven.repo.local="$repo" :core:publishToMavenLocal \
-  :featured-gradle-plugin:publishToMavenLocal :featured-compiler-plugin:publishToMavenLocal
 python3 scripts/verify-flag-removal.py --repo "$repo" --ios
 python3 scripts/verify-flag-removal.py --repo "$repo" --ios --ir
 ```

@@ -1,6 +1,6 @@
 # Подключение Featured 2.0.0-alpha01
 
-Начните с чистого приложения [android-quick-start](../../../integration/android-quick-start). Для проверки вариантов, KMP, Firebase, Compose, JUnit 4 и транзитивного AAR используйте [maven-local](../../../integration/maven-local). Оба проекта собираются за пределами исходников Featured. В [демо](../../../sample/README.md) зависимости заменяются проектами текущей сборки для разработки библиотеки.
+Начните с чистого приложения [android-quick-start](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/android-quick-start). Для проверки вариантов, KMP, Firebase, Compose, JUnit 4 и транзитивного AAR используйте [maven-local](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local). Оба проекта собираются за пределами исходников Featured. Скрипты, wrapper и фикстуры в шагах 1–2 берите из опубликованного среза [`0d192c3`](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64), а не из текущей ветки. Для текущей ветки есть [отдельная инструкция кандидата alpha02](../2.0-alpha02/integration.md).
 
 ## Maven Central
 
@@ -10,7 +10,7 @@
 
 ## 1. Собрать свою версию для Maven Local, если нужно
 
-В корне ветки `2.0` используйте JDK 17, Android SDK 36 и 37, заданный `ANDROID_HOME` и Gradle Wrapper. Для полного набора KMP-артефактов и проверок Apple нужна macOS на Apple Silicon с Xcode. На этой машине использовался JBR 17.0.9.
+В отдельном checkout на `0d192c3fbfe286d0e6803812a0cc7b76b05a9b64` используйте JDK 17, Android SDK 36 и 37, заданный `ANDROID_HOME` и Gradle Wrapper. Для полного набора KMP-артефактов и проверок Apple нужна macOS на Apple Silicon с Xcode. На этой машине использовался JBR 17.0.9.
 
 ```sh
 # macOS
@@ -51,12 +51,15 @@ repo="$PWD/repo"
 
 ## 2. Проверить подключение в одной Activity
 
-Команда с `sed` убирает из копии оба локальных репозитория, чтобы проверить загрузку из Maven Central. Для теста собственной сборки через Maven Local пропустите эту строку. Если используете отдельный локальный каталог, добавляйте `-Dmaven.repo.local="$repo"` к каждой команде wrapper. На Windows используйте `gradlew.bat`.
+Выполните из checkout `0d192c3`. Команда с `sed` убирает из копии оба локальных репозитория и исключает Featured с подгруппами из Google и Plugin Portal, чтобы проверить загрузку из Maven Central. Для теста собственной сборки через Maven Local пропустите команду с `sed`. Если используете отдельный локальный каталог, добавляйте `-Dmaven.repo.local="$repo"` к каждой команде wrapper. На Windows используйте `gradlew.bat`.
 
 ```sh
 client=$(mktemp -d)
 cp -R integration/android-quick-start/. "$client/"
-sed '/mavenLocal/d' integration/android-quick-start/settings.gradle.kts > "$client/settings.gradle.kts"
+sed -e '/mavenLocal/d' \
+    -e 's/google()/google { content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") } }/' \
+    -e 's/gradlePluginPortal()/gradlePluginPortal { content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") } }/' \
+    integration/android-quick-start/settings.gradle.kts > "$client/settings.gradle.kts"
 cp gradlew gradlew.bat "$client/"
 mkdir -p "$client/gradle"
 cp -R gradle/wrapper "$client/gradle/"
@@ -68,7 +71,7 @@ echo "$client"
 
 ## 3. Перенести настройки в приложение
 
-В `settings.gradle.kts` проверьте наличие `mavenCentral()` **в обоих блоках**. Первый нужен для плагинов, второй — для библиотек. Сохраните остальные репозитории своего приложения. При локальной разработке дополнительно поставьте `mavenLocal { content { includeGroupAndSubgroups("dev.androidbroadcast.featured") } }` первым в каждом блоке, как в [локальном примере](../../../integration/android-quick-start/settings.gradle.kts).
+В `settings.gradle.kts` проверьте наличие `mavenCentral()` **в обоих блоках**. Первый нужен для плагинов, второй — для библиотек. Сохраните остальные репозитории своего приложения. При локальной разработке дополнительно поставьте `mavenLocal { content { includeGroupAndSubgroups("dev.androidbroadcast.featured") } }` первым в каждом блоке, как в [локальном примере](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/android-quick-start/settings.gradle.kts).
 
 ```kotlin
 pluginManagement {
@@ -91,7 +94,7 @@ dependencyResolutionManagement {
 }
 ```
 
-В модуле приложения с AGP 9 и встроенным Kotlin оставьте Android-плагин. В [проверенном проекте](../../../integration/android-quick-start/build.gradle.kts) версия Kotlin закреплена через `id("org.jetbrains.kotlin.android") apply false`. Это даёт доступ к согласованной версии Kotlin Gradle Plugin без повторного включения Android Kotlin. В многомодульной сборке удобно объявить плагины в корне с `apply false` и применить нужные идентификаторы в модулях.
+В модуле приложения с AGP 9 и встроенным Kotlin оставьте Android-плагин. В [проверенном проекте](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/android-quick-start/build.gradle.kts) версия Kotlin закреплена через `id("org.jetbrains.kotlin.android") apply false`. Это даёт доступ к согласованной версии Kotlin Gradle Plugin без повторного включения Android Kotlin. В многомодульной сборке удобно объявить плагины в корне с `apply false` и применить нужные идентификаторы в модулях.
 
 ```kotlin
 import dev.androidbroadcast.featured.gradle.Resolver
@@ -156,13 +159,13 @@ suspend fun inspectCheckout(remote: RemoteConfig) {
 
 Пример одноразового чтения рассчитан на провайдер со стабильной версией данных. Для локального запуска достаточно `Featured.create()`. Если удалённая инициализация завершилась ошибкой, проверьте `session.initializationError`. Сохраните ссылку на `session` для команд `fetch()`, `activate()`, `refresh()` и для `close()`. Смена данных во время нескольких чтений допустима. Для нескольких полей одного момента используйте снимок.
 
-[Справочник API](08-api.md) описывает resolver, источники, команды, наблюдение и снимки. [Пример Compose](../../../featured-compose/README.md) показывает первый кадр. [Пример Firebase](../../../providers/firebase/README.md) описывает события, кеш и внешнюю активацию.
+[Справочник API](08-api.md) описывает resolver, источники, команды, наблюдение и снимки. [Пример Compose](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/featured-compose/README.md) показывает первый кадр. [Пример Firebase](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/providers/firebase/README.md) описывает события, кеш и внешнюю активацию.
 
 ## 5. Разделить владение между модулями
 
 Каждый прикладной ключ объявляйте один раз. В библиотеке примените `dev.androidbroadcast.featured` и экспортируйте `api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")`, если другие модули читают её параметры. Укажите `visibility = FeaturedVisibility.PUBLIC` на группе или модуле. Импортируйте и объект группы, и нужные функции расширения. В приложении оставьте плагин в том числе при отсутствии собственных деклараций. Он проверит ключи в активной конфигурации.
 
-**Отдельный скрипт.** В [buildSrc/build.gradle.kts](../../../integration/maven-local/buildSrc/build.gradle.kts) подключены оба маркера, AGP и Kotlin Gradle Plugin через `implementation` с явными версиями. У `buildSrc` свой блок репозиториев. Для публичной версии также укажите там `mavenCentral()`. В этом варианте в `plugins` проекта используйте идентификаторы без повторного указания версий. Общий classpath делает типы расширения доступными применяемому скрипту. Скопируйте вместе [настройки](../../../integration/maven-local/settings.gradle.kts), [корневой build](../../../integration/maven-local/build.gradle.kts), [модуль библиотеки](../../../integration/maven-local/library/build.gradle.kts) и [его декларации](../../../integration/maven-local/library/featured.gradle.kts).
+**Отдельный скрипт.** В [buildSrc/build.gradle.kts](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local/buildSrc/build.gradle.kts) подключены оба маркера, AGP и Kotlin Gradle Plugin через `implementation` с явными версиями. У `buildSrc` свой блок репозиториев. Для публичной версии также укажите там `mavenCentral()`. В этом варианте в `plugins` проекта используйте идентификаторы без повторного указания версий. Общий classpath делает типы расширения доступными применяемому скрипту. Скопируйте вместе [настройки](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local/settings.gradle.kts), [корневой build](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local/build.gradle.kts), [модуль библиотеки](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local/library/build.gradle.kts) и [его декларации](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local/library/featured.gradle.kts).
 
 ```kotlin
 // library/build.gradle.kts, after applying the Featured plugin
@@ -189,7 +192,7 @@ extensions.configure<FeaturedExtension> {
 
 `qaStaging` приложения в примере использует `matchingFallbacks += "release"`. У приложения свой лимит 80, а библиотека даёт 3. Прикладные ключи `lib.count` и `app.limit` различны и оба читают `size`.
 
-**KMP.** В [модуле shared](../../../integration/maven-local/shared/build.gradle.kts) добавьте core в `commonMain.dependencies`, используйте имена объявленных Kotlin Target. В commonMain доступны одни и те же свойства, расширения и типы снимков.
+**KMP.** В [модуле shared](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local/shared/build.gradle.kts) добавьте core в `commonMain.dependencies`, используйте имена объявленных Kotlin Target. В commonMain доступны одни и те же свойства, расширения и типы снимков.
 
 ```kotlin
 featured {
@@ -210,9 +213,9 @@ featured {
 
 ## 6. Ограничить подмены и тесты
 
-`overrides { enableFor("qaDebug") }` подключает зависимость только к указанному варианту Android-приложения. Положите вызовы `overrides(...)`, `override(...)` и `resetOverride(...)` в `src/qaDebug/kotlin`. В общих исходниках используйте интерфейс приложения или функции с реализацией для каждого варианта. [В sample](../../../sample/android-app/src) используются разные функции `renderSample` для debug и release.
+`overrides { enableFor("qaDebug") }` подключает зависимость только к указанному варианту Android-приложения. Положите вызовы `overrides(...)`, `override(...)` и `resetOverride(...)` в `src/qaDebug/kotlin`. В общих исходниках используйте интерфейс приложения или функции с реализацией для каждого варианта. [В sample](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/sample/android-app/src) используются разные функции `renderSample` для debug и release.
 
-Создайте **один** `FeaturedOverrides(FileOverrideStorage(path))` на приватный абсолютный путь установки и передавайте его каждому пользователю через `Featured.create { overrides(shared) }`. Сохраните этот объект в графе приложения. Импортируйте `dev.androidbroadcast.featured.overrides.*` в разрешённой реализации. В KMP зависимость на `featured-overrides` добавляйте явно в тестовую сборку. [Подробности хранения](../../../featured-overrides/README.md) и [тестовый API](../../../featured-testing/README.md).
+Создайте **один** `FeaturedOverrides(FileOverrideStorage(path))` на приватный абсолютный путь установки и передавайте его каждому пользователю через `Featured.create { overrides(shared) }`. Сохраните этот объект в графе приложения. Импортируйте `dev.androidbroadcast.featured.overrides.*` в разрешённой реализации. В KMP зависимость на `featured-overrides` добавляйте явно в тестовую сборку. [Подробности хранения](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/featured-overrides/README.md) и [тестовый API](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/featured-testing/README.md).
 
 ## 7. Повторить многомодульный запуск
 

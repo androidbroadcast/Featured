@@ -1,6 +1,6 @@
 # Featured
 
-Start with [AGENTS.md](AGENTS.md) for the module map, build conventions, testing commands and contribution workflow. [Alpha01](docs/specs/2.0-alpha01/00-task.md) is the current design. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) and [API](docs/specs/2.0-alpha01/08-api.md) include working examples. The [Featured 2.0 Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) covers consumer scenarios. Older RFCs, the 1.x Wiki pages and legacy module instructions describe earlier versions.
+Start with [AGENTS.md](AGENTS.md) for the module map, build conventions, testing commands and contribution workflow. The [local alpha02 candidate](docs/specs/2.0-alpha02/integration.md) follows the [2.0 branch contract](docs/specs/2.0/README.md). The [integration guide](docs/specs/2.0-alpha01/07-integration.md), [API](docs/specs/2.0-alpha01/08-api.md) and [Featured 2.0 Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) include examples for the published alpha01. Older RFCs, the 1.x Wiki pages and legacy module instructions describe earlier versions.
 
 ## Working rules
 

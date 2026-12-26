@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import zipfile
 
+from candidate_version import check_featured_pins, read_version
+
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--offline", action="store_true")
@@ -15,6 +17,7 @@ parser.add_argument("--compatibility", action="store_true", help="also test Grad
 parser.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
 parser.add_argument("--ios", action="store_true", help="also run the Kotlin/Native simulator suite")
 args = parser.parse_args()
+VERSION = read_version(ROOT)
 WORK = Path(tempfile.mkdtemp(prefix="featured-independent-"))
 print("Consumer and logs:", WORK, flush=True)
 LOGS = WORK / "logs"
@@ -37,10 +40,13 @@ def prepare(name, destination=None, gradle=None):
     for script in target.rglob("*.kts"):
         text = script.read_text()
         assert "includeBuild" not in text and str(ROOT) not in text
+    check_featured_pins(target, VERSION)
     return target
 
 
 project = prepare("maven-local")
+quick = prepare("android-quick-start")
+fallback = prepare("version-fallback")
 
 
 def run(label, *tasks, failure=False, cwd=project):
@@ -76,7 +82,6 @@ def bytecode(mode):
         assert "iconst_0" in text and "iconst_1" in text
 
 
-quick = prepare("android-quick-start")
 out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
 assert "generateFeaturedInspector" not in out  # Overrides alone must work without the UI.
 if args.compatibility:
@@ -104,10 +109,9 @@ assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *
 bytecode("on")
 run("disabled", ":app:testProdStagingUnitTest", ":app:testQaDebugUnitTest", ":client:test", ":client:run", "-PwithoutIr")
 bytecode("off")
-fallback = prepare("version-fallback")
 out = run("unsupported", "run", "--info", cwd=fallback)
 assert "Featured IR disabled" in out and "Fallback OK" in out
-assert "featured-compiler-plugin-2.0.0-alpha01.jar" not in out
+assert f"featured-compiler-plugin-{VERSION}.jar" not in out
 keys = app / "build/featured/qaDebug/keys.txt"
 groups = keys.with_name("inspector-groups.txt")
 apk = app / "build/outputs/apk/qa/debug/app-qa-debug.apk"

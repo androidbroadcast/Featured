@@ -18,7 +18,7 @@
 | `featured-gradle-plugin` | DSL и генератор | Classpath сборки |
 | `featured-compiler-plugin` | Подстановка фиксированных значений | Classpath компилятора Kotlin 2.4.21 |
 
-Маркеры Gradle публикуются с версией альфы. Для обычного подключения укажите ID и версию в `plugins`. Для [buildSrc](../../../integration/maven-local/buildSrc/build.gradle.kts) используются полные координаты.
+Маркеры Gradle публикуются с версией альфы. Для обычного подключения укажите ID и версию в `plugins`. Для [buildSrc](https://github.com/androidbroadcast/Featured/blob/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local/buildSrc/build.gradle.kts) используются полные координаты.
 
 - `dev.androidbroadcast.featured:dev.androidbroadcast.featured.gradle.plugin:2.0.0-alpha01`
 - `dev.androidbroadcast.featured.application:dev.androidbroadcast.featured.application.gradle.plugin:2.0.0-alpha01`

@@ -1,6 +1,15 @@
-# Featured Gradle plugin · 2.0.0-alpha01
+# Featured Gradle plugin · 2.0
 
-Apply `dev.androidbroadcast.featured` to each Kotlin library that owns declarations and `dev.androidbroadcast.featured.application` to the Android application. Use version `2.0.0-alpha01` for both. The application marker applies the same generator and enables application wiring even when the app has zero groups. Add `dev.androidbroadcast.featured:featured-core:2.0.0-alpha01` to the module. Use `api` for a library exposing parameters.
+Apply `dev.androidbroadcast.featured` to each Kotlin library that owns declarations
+and `dev.androidbroadcast.featured.application` to the application. The application
+marker applies the same generator and enables application wiring even when the app
+has zero groups. Use `api` for a library exposing parameters.
+
+## Published alpha01 · Maven Central
+
+Use `2.0.0-alpha01` for both plugin IDs and `dev.androidbroadcast.featured:featured-core:2.0.0-alpha01`.
+See the [published quick start and integration guide](../docs/specs/2.0-alpha01/07-integration.md).
+This declaration works with alpha01 and the local candidate:
 
 ```kotlin
 import dev.androidbroadcast.featured.gradle.FeaturedVisibility
@@ -25,9 +34,15 @@ featured {
 
 Here `debug` and `release` are complete variant names of an unflavored Android module. Use the actual variant names in a flavored module. KMP selects `target("jvm")` or another declared Kotlin target. Plain Kotlin/JVM uses base values. Build once to populate `build/generated/featured`. Import generated extensions alongside the group.
 
-Starting with alpha02, rules can reference exact variant names even when a build disables those variants in `beforeVariants`. Featured still checks names and conflicting rules. Only enabled variants receive generated sources, dependencies and verification tasks.
+## Local alpha02 candidate · Maven Local
 
-### Generated flag API on the development branch
+Use `2.0.0-alpha02` for both plugin IDs, `dev.androidbroadcast.featured:featured-core:2.0.0-alpha02`
+and all other Featured artifacts. This candidate is not on Maven Central. Follow the
+[local publication, repository filters and migration steps](../docs/specs/2.0-alpha02/integration.md).
+
+Rules can reference exact variant names even when a build disables those variants in `beforeVariants`. Featured still checks names and conflicting rules. Only enabled variants receive generated sources, dependencies and verification tasks.
+
+### Generated flag API
 
 Use `if (values.isEntryEnabled())` in the feature. Both `values.snapshot()` and
 `values.snapshot(CheckoutFlags)` support the same getter. The reference
@@ -42,7 +57,7 @@ Android applications validate the active runtime graph via `verifyFeaturedKeys<V
 
 Use `overrides { enableFor("qaDebug") }` only inside an Android application's `featured` block without profiles. Use `compilerPlugin { enabled = false }` to disable IR. Only Kotlin 2.4.21 loads the IR artifact. The IR plugin folds only generated extension calls with an active `forceFor`.
 
-### Application profiles on the development branch
+### Application profiles
 
 In the [feature](../integration/policies/producer/build.gradle.kts), import
 `dev.androidbroadcast.featured.gradle.FlagCategory` and add `category(FlagCategory.Experimental)`
@@ -84,7 +99,7 @@ These policies work with either IR setting. The final optimizer must see the
 library code and its application binding together. Run the
 [binary checks](../docs/specs/2.0/removal.md#проверка-готовой-библиотеки) to verify removal.
 
-## Android inspector in the upcoming alpha02
+### Android Inspector (compileSdk 37)
 
 In the Compose application module, select only the variants that need the debug screen.
 
@@ -100,10 +115,9 @@ dependencies. The existing key verification pass records group classes only for 
 `generateFeaturedInspectorQaDebug` links them and the app's own groups into the screen. Libraries
 keep their existing visibility and dependencies. See [Featured Inspector](../featured-inspector/README.md).
 
-## Examples
+### Local candidate examples
 
 - [Small Android example](../integration/android-quick-start)
 - [Applied script and buildSrc classpath](../integration/maven-local/library/featured.gradle.kts)
 - [KMP target rules](../integration/maven-local/shared/build.gradle.kts)
-- [Integration and publication steps](../docs/specs/2.0-alpha01/07-integration.md)
 - [Verification script](../scripts/check-consumer.py)

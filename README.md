@@ -4,10 +4,12 @@ Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flag
 
 [Documentation](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
-**On the 2.0 development branch**, [application profiles](docs/specs/2.0/README.md)
-let two applications keep different branches of the same compiled KMP feature.
-The [verification project](integration/policies) checks optimized Android, iOS and
-Desktop outputs. The published alpha01 setup below predates profiles.
+**Maven Central:** the setup below uses [2.0.0-alpha01](docs/specs/2.0-alpha01/07-integration.md).
+**Local candidate:** [2.0.0-alpha02](docs/specs/2.0-alpha02/integration.md) is not published.
+It adds [application profiles](docs/specs/2.0/README.md), so two applications can keep
+different branches of the same compiled KMP feature, and changes how Boolean flags
+are read. Use the candidate guide to reproduce the standalone Android, iOS and Desktop
+checks and migrate from alpha01.
 
 ## 1. Add Featured
 
@@ -73,7 +75,7 @@ suspend fun tryCheckout() {
 
 Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, open one session per user and close it on sign-out.
 
-## Switch screens in Compose · development branch
+## Switch screens in Compose · local alpha02 candidate
 
 With the current generator and the matching `featured-compose` module, subscribe to the group.
 Read its flags through the same generated getter as in plain Kotlin. The live reader supplies

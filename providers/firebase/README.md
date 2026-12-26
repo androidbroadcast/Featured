@@ -1,6 +1,6 @@
 # Firebase Remote Config for Android
 
-Add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-alpha01` to an Android app with an existing Firebase configuration. Use the same adapter instance for all sessions that share an SDK instance.
+For Maven Central alpha01, add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-alpha01` to an Android app with an existing Firebase configuration. Use `2.0.0-alpha02` for the provider and all other Featured dependencies when testing the [local alpha02 candidate](../../docs/specs/2.0-alpha02/integration.md). Use the same adapter instance for all sessions that share an SDK instance.
 
 ```kotlin
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
@@ -19,9 +19,9 @@ fun adapterFor(sdk: FirebaseRemoteConfig) = FirebaseConfigValueProvider(sdk)
 4. Route activations through one adapter. After a coordinated external activation, call `adapter.reloadActive()`. The adapter cannot synchronize an arbitrary concurrent external SDK write. Closing Featured leaves the Firebase instance owned by the app. Snapshots read the retained map.
 5. Check `session.initializationError` and `UpdateResult.Failure`. A failed update alone leaves active memory untouched. In the published alpha01, cancellation can leave an SDK activation running past a reload.
 
-On the development branch, cancelling the caller stops its wait immediately. Once the SDK has accepted an activation, its completion callback still captures and publishes the full map on success. A concurrent reload or another activation waits for that callback, even if the caller cancelled. Fetches remain independent. A failed SDK task or failed capture leaves the last published map intact. Use `reloadActive()` to reimport SDK state after a capture failure.
+In the alpha02 candidate, cancelling the caller stops its wait immediately. Once the SDK has accepted an activation, its completion callback still captures and publishes the full map on success. A concurrent reload or another activation waits for that callback, even if the caller cancelled. Fetches remain independent. A failed SDK task or failed capture leaves the last published map intact. Use `reloadActive()` to reimport SDK state after a capture failure.
 
-The development branch coalesces pending notifications separately for each collector. A slow collector receives the union of up to 256 distinct remote keys in one batch. Beyond that limit, `PendingUpdate.keys == null` means the whole source may have changed. Treat it as relevant to every key. After delivery, the next batch tracks individual keys again. A notification never requests a fetch or activation from Featured.
+The alpha02 candidate coalesces pending notifications separately for each collector. A slow collector receives the union of up to 256 distinct remote keys in one batch. Beyond that limit, `PendingUpdate.keys == null` means the whole source may have changed. Treat it as relevant to every key. After delivery, the next batch tracks individual keys again. A notification never requests a fetch or activation from Featured.
 
 ## Reproduce the checks
 
