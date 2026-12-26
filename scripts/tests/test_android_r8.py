@@ -18,6 +18,10 @@ from android_r8 import CONTROL, GUARDED, verify_artifact
 from android_r8_matrix import CLI, caller_methods, check_debug_test
 
 HEADER = b"Opened 'code.dex', DEX version '035'\nDEX file header:\nclass_defs_size     : 1\nClass #0            -\n"
+METHOD_START = (b"  Direct methods    -\n"
+                b"      code          -\n"
+                b"001000:                                        |[001000] Fixture.value:()V\n")
+METHOD_END = b"      catches       : (none)\n"
 CLASS_END = b"  source_file_idx   : -1 (unknown)\n"
 RETURN = b"001004: 0e00 |0002: return-void\n"
 
@@ -37,7 +41,7 @@ class AndroidR8Test(unittest.TestCase):
         self.output = io.StringIO()
         self.enterContext(contextlib.redirect_stdout(self.output))
 
-    def archive(self, name, *entries, header=HEADER, end=CLASS_END):
+    def archive(self, name, *entries, header=HEADER + METHOD_START, end=METHOD_END + CLASS_END):
         path = self.work / name
         with warnings.catch_warnings(), ZipFile(path, "w") as archive:
             warnings.filterwarnings("ignore", message="Duplicate name:.*", category=UserWarning)
@@ -132,6 +136,23 @@ fi
         self.assertIn(f"{path}!/classes2.dex: control=0 guarded=0", result.stdout)
         self.assertIn("PASS", result.stdout)
 
+    def test_instruction_shaped_source_file_continuation_is_not_a_control_load(self):
+        body = RETURN + METHOD_END + b"  source_file_idx   : 4 (Fixture.java)\n" + load(CONTROL) + b")\n"
+        path = self.archive("metadata.apk", ("classes.dex", body), end=b"")
+        result = self.cli("--artifact", path, "--expect", "off")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"missing control load {CONTROL!r} in {path}!/classes.dex", result.stderr)
+        self.assertIn(f"DEX {path}!/classes.dex: control=0 guarded=0", result.stdout)
+        self.assertNotIn("PASS", result.stdout)
+
+    def test_instruction_shaped_debug_info_is_not_a_guarded_load(self):
+        body = load(CONTROL) + METHOD_END + b"      locals        :\n" + load(GUARDED) + CLASS_END
+        path = self.archive("metadata.apk", ("classes.dex", body), end=b"")
+        result = self.cli("--artifact", path, "--expect", "off")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("control=1 guarded=0", result.stdout)
+        self.assertIn("PASS", result.stdout)
+
     def test_cli_rejects_repeated_artifact_and_expect(self):
         leaking = self.archive("leaking.apk", ("classes.dex", load(CONTROL) + load(GUARDED)))
         clean = self.archive("clean.apk", ("classes.dex", load(CONTROL)))
@@ -168,7 +189,7 @@ fi
         with patch.object(ZipFile, "open", open_dex):
             entries = list(dex_instructions(path, self.tool, lambda _: True))
         self.assertEqual(reads, ["classes.dex", "classes2.dex"])
-        self.assertEqual(entries[1], ("classes2.dex", [*HEADER.splitlines(keepends=True), load(GUARDED), CLASS_END]))
+        self.assertEqual(entries[1], ("classes2.dex", [load(GUARDED)]))
 
     def test_warned_dump_cannot_prove_absence(self):
         self.tool.write_text('#!/bin/sh\necho incomplete >&2\n')

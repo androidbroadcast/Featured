@@ -8,7 +8,7 @@ CONTROL = "FEATURED_R8_CONTROL_368"
 GUARDED = "FEATURED_R8_GUARDED_368"
 
 # dexdump -d: byte address, raw code units, DEX PC, opcode, register, quoted operand, string index.
-# Anchor the PC and opcode so class metadata and pool entries cannot count as instructions.
+# The shared reader supplies only rows inside method disassembly. Match the exact opcode here.
 OPCODE = re.compile(rb"^\s*[0-9a-f]+: [0-9a-f .]+\|[0-9a-f]+: const-string(?:/jumbo)?\s+")
 OPERAND = re.compile(rb'v[0-9]+, "((?:[^"\\\r\n]|\\[^\r\n])*)" // string@[0-9a-f]+\s*$')
 
@@ -27,7 +27,7 @@ def verify_artifact(artifact, tool, expect, guarded=GUARDED, control=CONTROL):
             guarded_count += operand[1] == guarded_bytes
             control_count += operand[1] == control_bytes
         path = f"{artifact}!/{entry}"
-        scanned.append(entry)
+        scanned.append(path)
         print(f"DEX {path}: control={control_count} guarded={guarded_count}")
         if guarded_count:
             guarded_paths.append(path)

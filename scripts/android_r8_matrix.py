@@ -280,7 +280,6 @@ def negative_zips(work, out, tool):
         artifact_check(missing, tool, "off", out, f"missing-{kind}", errors=(str(missing), "No such file"))
         artifact_check(on, tool, "off", out, f"on-as-off-{kind}", errors=("unexpected guarded load", f"{on}!/"))
         artifact_check(off, tool, "on", out, f"off-as-on-{kind}", errors=(str(off), "missing guarded load"))
-        artifact_check(off, tool, "off", out, f"restored-off-{kind}")
 
 
 def verify_local_publications(repo):
@@ -365,11 +364,23 @@ def run_matrix(repo, out, tool):
 
         project, evidence = scenario("leak-off")
         activity = project / f"src/main/kotlin/{PACKAGE}/MainActivity.kt"
-        text = activity.read_text()
+        original = activity.read_bytes()
+        text = original.decode("utf-8")
         require(text.count(GATE) == 1, f"{activity}: expected one injection point")
-        activity.write_text(text.replace(GATE, GATE + "\n                showRestrictedCheckout()"))
-        shutil.copy2(activity, evidence / activity.name)
-        release(project, evidence, [*gradle, "-Prestricted=false", "-PwithoutIr"], tool, version,
-                ir=False, on=False, leak=True)
+        off_gradle = [*gradle, "-Prestricted=false", "-PwithoutIr"]
+        try:
+            activity.write_text(text.replace(GATE, GATE + "\n                showRestrictedCheckout()"), encoding="utf-8")
+            shutil.copy2(activity, evidence / activity.name)
+            release(project, evidence, off_gradle, tool, version, ir=False, on=False, leak=True)
+        finally:
+            activity.write_bytes(original)
+
+        # Rebuild the formerly leaking project from restored source, not a pre-injection artifact.
+        restored = out / "restored-off"
+        restored.mkdir()
+        shutil.copy2(activity, restored / activity.name)
+        run(project, restored, "clean", [*off_gradle, "clean"])
+        require(not (project / "build/outputs").exists(), f"{project}: clean left previous build outputs")
+        release(project, restored, off_gradle, tool, version, ir=False, on=False)
         negative_zips(work, out / "negative-zips", tool)
     print(f"PASS Android R8 matrix; evidence: {out}")
