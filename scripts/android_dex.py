@@ -130,7 +130,10 @@ def scan_dump(stream, select):
         elif phase == "size":
             if declaration := CODE_SIZE.fullmatch(line):
                 size = int(declaration[1])
-                phase = "header"
+                if size == 0:
+                    error = "concrete method has an empty code body (insns size 0)"
+                else:
+                    phase = "header"
             elif not re.fullmatch(rb"      (?:registers|ins|outs)[ \t]+: [0-9]+", plain):
                 error = "missing insns size in method disassembly"
         elif plain == b"DEX file header:":

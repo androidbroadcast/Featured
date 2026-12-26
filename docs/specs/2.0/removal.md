@@ -247,22 +247,33 @@ AGP поставляет и распаковывает этот файл, он �
 
 ### Проверить свои APK и AAB
 
-Из корня вызовите ту же проверку отдельно на каждом готовом файле. Переменные
-`apk` и `aab` должны указывать на реальные файлы OFF, `dexdump` — на исполняемый
-файл из Android SDK Build Tools 37.0.0 (`sdkmanager "build-tools;37.0.0"`).
+Соберите парные minified release с одинаковыми исходниками, зависимостями и
+правилами R8, меняя только решение флага. Из корня вызовите проверку отдельно
+для каждого файла: `apk_on` и `aab_on` — файлы ON, `apk` и `aab` — файлы OFF,
+`dexdump` — исполняемый файл из Android SDK Build Tools 37.0.0
+(`sdkmanager "build-tools;37.0.0"`).
 Без `--dexdump` скрипт ищет именно эту версию в SDK и не подставляет более старую.
-При других литералах передайте `--guarded` и `--control`: значения должны быть
-разными, состоять из печатных ASCII-символов и не содержать кавычку `"` или `\`.
+Укажите одни и те же точные литералы во всех проверках. Они должны быть разными,
+состоять из печатных ASCII-символов и не содержать кавычку `"` или `\`.
 
 ```sh
-python3 -B scripts/verify-android-r8.py --artifact "$apk" --expect off --dexdump "$dexdump"
-python3 -B scripts/verify-android-r8.py --artifact "$aab" --expect off --dexdump "$dexdump"
+guarded=FEATURED_R8_GUARDED_368
+control=FEATURED_R8_CONTROL_368
+python3 -B scripts/verify-android-r8.py --artifact "$apk_on" --expect on --dexdump "$dexdump" --guarded "$guarded" --control "$control" &&
+  python3 -B scripts/verify-android-r8.py --artifact "$aab_on" --expect on --dexdump "$dexdump" --guarded "$guarded" --control "$control" &&
+  python3 -B scripts/verify-android-r8.py --artifact "$apk" --expect off --dexdump "$dexdump" --guarded "$guarded" --control "$control" &&
+  python3 -B scripts/verify-android-r8.py --artifact "$aab" --expect off --dexdump "$dexdump" --guarded "$guarded" --control "$control"
 ```
+
+Ожидаются два `PASS … expected=ON` с обоими маркерами, затем два
+`PASS … expected=OFF` только с контрольным маркером. Если ON не проходит,
+результат OFF нельзя считать доказательством удаления: например, опечатка в
+`--guarded` дала бы такой же результат OFF.
 
 Для заведомого отказа укажите противоположное ожидание для того же OFF APK:
 
 ```sh
-python3 -B scripts/verify-android-r8.py --artifact "$apk" --expect on --dexdump "$dexdump"
+python3 -B scripts/verify-android-r8.py --artifact "$apk" --expect on --dexdump "$dexdump" --guarded "$guarded" --control "$control"
 ```
 
 Ожидается код `1`, `missing guarded load` в stderr и отсутствие `PASS`.

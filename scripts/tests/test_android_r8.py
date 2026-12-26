@@ -31,9 +31,11 @@ CLASS_END = b"  source_file_idx   : -1\n"
 RETURN = b"0e00|return-void"
 
 
-def load(marker, opcode="const-string"):
-    words = "1b00 0000 0000" if opcode == "const-string/jumbo" else "1a00 0000"
-    return f'{words}|{opcode} v0, "{marker}" // string@0000'.encode()
+def load(marker, opcode="const-string", index=0):
+    jumbo = opcode == "const-string/jumbo"
+    raw_index = index.to_bytes(4 if jumbo else 2, "little")
+    words = " ".join(raw_index[i:i + 2].hex() for i in range(0, len(raw_index), 2))
+    return f'{"1b00" if jumbo else "1a00"} {words}|{opcode} v0, "{marker}" // string@{index:04x}'.encode()
 
 
 def code_rows(*instructions):
@@ -77,9 +79,36 @@ class AndroidR8Test(unittest.TestCase):
                               text=True, capture_output=True)
 
     def test_exact_load_and_jumbo(self):
-        path = self.archive("app.apk", ("classes.dex", (load(CONTROL), load(GUARDED, "const-string/jumbo"))))
+        loads = (load(CONTROL, index=2), load(GUARDED, "const-string/jumbo", index=0x10001))
+        path = self.archive("app.apk", ("classes.dex", loads))
         verify_artifact(path, self.tool, "on")
         self.assertIn("control=1 guarded=1", self.output.getvalue())
+
+    def test_cli_custom_markers_in_on_and_off_artifacts(self):
+        guarded, control = "Custom guarded", "Custom control"
+        markers = ("--guarded", guarded, "--control", control)
+        for expected, instructions in (
+            ("on", (load(control), load(guarded, index=1))),
+            ("off", (load(control),)),
+        ):
+            with self.subTest(expected=expected):
+                path = self.archive(f"{expected}.apk", ("classes.dex", instructions))
+                result = self.cli("--artifact", path, "--expect", expected, *markers)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"control=1 guarded={int(expected == 'on')}", result.stdout)
+                self.assertIn(f"PASS {path} expected={expected.upper()}", result.stdout)
+                if expected == "on":
+                    rejected = self.cli("--artifact", path, "--expect", "off", *markers)
+                    self.assertEqual(rejected.returncode, 1)
+                    self.assertIn(f"unexpected guarded load {guarded!r} in {path}!/classes.dex", rejected.stderr)
+                    self.assertNotIn("PASS", rejected.stdout)
+
+    def test_cli_rejects_equal_custom_markers(self):
+        result = self.cli("--artifact", "unused.apk", "--expect", "off",
+                          "--guarded", "Same marker", "--control", "Same marker")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("guarded and control markers must be distinct", result.stderr)
+        self.assertNotIn("PASS", result.stdout)
 
     def test_substring_pool_and_other_opcode_are_not_loads(self):
         lines = (load(CONTROL), load(f"before{GUARDED}after"),
@@ -193,6 +222,14 @@ fi
                 self.assertIn(f"{path}!/classes2.dex", result.stderr)
                 self.assertIn(error, result.stderr)
                 self.assertNotIn("PASS", result.stdout)
+
+    def test_empty_concrete_code_in_late_dex_cannot_prove_off(self):
+        path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", ()))
+        result = self.cli("--artifact", path, "--expect", "off")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{path}!/classes2.dex", result.stderr)
+        self.assertIn("concrete method has an empty code body (insns size 0)", result.stderr)
+        self.assertNotIn("PASS", result.stdout)
 
     def test_instruction_shaped_source_file_continuation_is_not_a_control_load(self):
         body = HEADER + METHODS + method(RETURN) + VIRTUAL + CLASS_END + code_rows(load(CONTROL))[1]
