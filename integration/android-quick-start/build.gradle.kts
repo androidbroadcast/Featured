@@ -12,12 +12,26 @@ android {
     defaultConfig {
         minSdk = 23
         targetSdk = 36
+        versionCode = 1
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
 }
+
+val restrictedRelease =
+    when (providers.gradleProperty("restricted").orNull) {
+        null, "false" -> false
+        "true" -> true
+        else -> error("restricted must be true or false (-Prestricted=true|false)")
+    }
 
 dependencies {
     implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha02")
@@ -37,9 +51,11 @@ featured {
             remoteKey("size")
             defaultFor("debug", 40)
         }
-        "restricted"(key = "checkout.restricted", default = true) {
-            forceFor("release", false)
+        "restricted"(key = "checkout.restricted", default = false) {
+            defaultFor("debug", true)
+            forceFor("release", restrictedRelease)
         }
     }
+    compilerPlugin { enabled = !providers.gradleProperty("withoutIr").isPresent }
     overrides { enableFor("debug") }
 }

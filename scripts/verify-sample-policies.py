@@ -3,12 +3,12 @@
 
 import argparse
 import base64
-import os
 import re
 import subprocess
-import tempfile
 from pathlib import Path
 from zipfile import ZipFile
+
+from android_dex import dex_instructions, find_dexdump
 
 SAMPLE = Path(__file__).resolve().parents[1] / "sample"
 EXPERIMENTS = {"checkout.enabled", "checkout.restricted", "ui.compact"}
@@ -55,26 +55,16 @@ def verify_code(label, code, debug, native=False, ui_only=False):
 def check_android():
     build = SAMPLE / "android-app/build"
     outputs = build / "outputs"
-    sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
-    tools = sorted((sdk / "build-tools").glob("*/dexdump"), reverse=True)
-    require(tools, "Install Android SDK build-tools with dexdump")
+    tool = find_dexdump()
     for mode in ("debug", "release"):
         verify_policy(build, mode, mode == "debug")
     for name in ("apk/debug/android-app-debug.apk", "apk/release/android-app-release-unsigned.apk",
                  "bundle/release/android-app-release.aab"):
         debug = "debug" in name
-        loads = []
-        with ZipFile(outputs / name) as package, tempfile.TemporaryDirectory() as work:
-            for entry in package.namelist():
-                if not entry.endswith(".dex"):
-                    continue
-                dex = Path(work) / "code.dex"
-                dex.write_bytes(package.read(entry))
-                # Inspect instructions across all DEX files. A stray string in the pool is insufficient.
-                with subprocess.Popen([tools[0], "-d", dex], stdout=subprocess.PIPE) as dump:
-                    loads.extend(line for line in dump.stdout if b"const-string" in line)
-                    require(dump.wait() == 0, f"dexdump failed on {name}/{entry}")
-            verify_code(name, b"\n".join(loads), debug)
+        # Keep the sample's existing assertions over instruction text, not the string pool.
+        loads = (line for _, lines in dex_instructions(outputs / name, tool, lambda line: b"const-string" in line)
+                 for line in lines)
+        verify_code(name, b"\n".join(loads), debug)
         print(f"PASS {name} (DEX string loads)")
     mapping = (outputs / "mapping/release/mapping.txt").read_text()
     for package in QA_PACKAGES:

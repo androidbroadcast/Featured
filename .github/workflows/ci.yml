@@ -49,7 +49,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Start Android R8 evidence manifest
+        run: |
+          mkdir -p build/r8-evidence
+          printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nstage=start\n' \
+            "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > build/r8-evidence/manifest.txt
       - uses: ./.github/actions/setup-build-env
+      - name: Verify the Android R8 removal recipe
+        run: |
+          bash scripts/probe-android-r8-setup.sh build/r8-evidence
+          bash scripts/prepare-android-r8.sh --out build/r8-evidence/normal --install-missing
       - name: Assemble and Lint
         run: >-
           ./gradlew assembleDebug lint :sample:android-app:assembleRelease :sample:android-app:bundleRelease
@@ -67,6 +76,12 @@ jobs:
           name: lint-results
           path: "**/build/reports/lint-results-debug.html"
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: r8-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/r8-evidence/
+          if-no-files-found: error
 
   lint:
     name: Lint
