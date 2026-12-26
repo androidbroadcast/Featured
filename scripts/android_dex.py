@@ -9,13 +9,16 @@ import zipfile
 import zlib
 from pathlib import Path
 
+BUILD_TOOLS = "37.0.0"
 CLASS_COUNT = re.compile(rb"class_defs_size\s*:\s*([0-9]+)\s*")
+CLASS_HEADER = re.compile(rb"Class #([0-9]+) header:\r?\n")
 CLASS = re.compile(rb"Class #([0-9]+)\s+-\s*")
 # In dexdump -n this terminator contains only the index, not free-form SourceFile text.
 SOURCE_FILE_PREFIX = b"  source_file_idx"
 CLASS_END = re.compile(rb"  source_file_idx[ \t]*: -?[0-9]+\r?\n")
-METHOD_SECTIONS = {b"  Direct methods    -", b"  Virtual methods   -"}
-METHOD_DECLARATION = re.compile(rb"    #[0-9]+[ \t]+: \(in [^\r\n]+\)\r?\n")
+METHOD_SECTIONS = {b"  Direct methods    -": "direct", b"  Virtual methods   -": "virtual"}
+METHOD_COUNT = re.compile(rb"(direct|virtual)_methods_size[ \t]*: ([0-9]+)\r?\n")
+METHOD_DECLARATION = re.compile(rb"    #([0-9]+)[ \t]+: \(in [^\r\n]+\)\r?\n")
 CODE_START = b"      code          -"
 NO_CODE = b"      code          : (none)"
 CODE_SIZE = re.compile(rb"      insns size[ \t]+: ([0-9]+) 16-bit code units\r?\n")
@@ -24,6 +27,8 @@ DISASSEMBLY_END = re.compile(rb"      catches[ \t]+: (?:\(none\)|[0-9]+)\r?\n")
 INSTRUCTION_ROW = re.compile(rb"([0-9a-f]+):((?: [0-9a-f]{4}){1,7})( \.\.\.)? *\|([0-9a-f]+): ([^\r\n]+)\r?\n")
 PAYLOAD = re.compile(rb"(?:packed-switch|sparse-switch|array)-data \(([0-9]+) units\)")
 DEBUG_SECTION = re.compile(rb"      (?:positions|locals)[ \t]+:\r?\n")
+STRING_OPCODES = {b"1a": b"const-string", b"1b": b"const-string/jumbo"}
+STRING_OPERAND = re.compile(rb'v([0-9]+), "((?:[^"\\\r\n]|\\[^\r\n])*)" // string@([0-9a-f]+)')
 
 
 class DexError(RuntimeError):
@@ -32,11 +37,13 @@ class DexError(RuntimeError):
 
 def find_dexdump():
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    install = f'Install Android SDK Build Tools {BUILD_TOOLS} (sdkmanager "build-tools;{BUILD_TOOLS}").'
     if sdk:
-        for tool in sorted((Path(sdk) / "build-tools").glob("*/dexdump"), reverse=True):
-            if tool.is_file() and os.access(tool, os.X_OK):
-                return tool
-    raise DexError("Set ANDROID_HOME or ANDROID_SDK_ROOT and install Android SDK build-tools with dexdump")
+        tool = Path(sdk) / "build-tools" / BUILD_TOOLS / "dexdump"
+        if tool.is_file() and os.access(tool, os.X_OK):
+            return tool
+        raise DexError(f"Missing executable {tool}. {install}")
+    raise DexError(f"Set ANDROID_HOME or ANDROID_SDK_ROOT. {install}")
 
 
 def dex_entries(archive, primary):
@@ -56,11 +63,28 @@ def dex_entries(archive, primary):
     return entries
 
 
+def consistent_string_instruction(words, instruction):
+    raw_opcode = words[1:3]
+    decoded, _, operand = instruction.partition(b" ")
+    if raw_opcode not in STRING_OPCODES:
+        return decoded not in STRING_OPCODES.values()
+    if decoded != STRING_OPCODES[raw_opcode] or words.count(b" ") != (2 if raw_opcode == b"1a" else 3):
+        return False
+    fields = STRING_OPERAND.fullmatch(operand)
+    if not fields:
+        return False
+    raw = bytes.fromhex(words.decode("ascii"))
+    return int(fields[1]) == raw[1] and int(fields[3], 16) == int.from_bytes(raw[2:], "little")
+
+
 def scan_dump(stream, select):
     headers = classes = finished_classes = 0
     expected_classes = []
     ordered_classes = True
-    in_methods = False
+    class_header = False
+    method_counts = {}
+    seen_methods = {}
+    section = None
     phase = None
     size = pc = code_offset = 0
     lines = []
@@ -83,6 +107,8 @@ def scan_dump(stream, select):
                         or width <= 0 or pc + width > size or visible_width != min(width, 7)
                         or bool(truncated) != (width > 7)):
                     error = f"inconsistent instruction at DEX PC {pc:#x}: {plain[:120]!r}"
+                elif not consistent_string_instruction(words, mnemonic):
+                    error = f"conflicting or malformed const-string opcode/operand at DEX PC {pc:#x}: {plain[:120]!r}"
                 else:
                     pc += width
                     if select(line):
@@ -107,9 +133,23 @@ def scan_dump(stream, select):
             headers += 1
         elif count := CLASS_COUNT.fullmatch(line):
             expected_classes.append(int(count[1]))
+        elif header := CLASS_HEADER.fullmatch(line):
+            if class_header or int(header[1]) != classes or classes != finished_classes or phase is not None:
+                error = "unexpected DEX class header"
+            class_header = True
+            method_counts = {}
+        elif count := METHOD_COUNT.fullmatch(line):
+            name = count[1].decode("ascii")
+            if not class_header or name in method_counts:
+                error = "unexpected or repeated DEX method count"
+            method_counts[name] = int(count[2])
         elif item := CLASS.fullmatch(line):
+            if not class_header or method_counts.keys() != {"direct", "virtual"}:
+                error = f"Class #{classes} has no complete -h method counts"
             ordered_classes &= int(item[1]) == classes == finished_classes and phase is None
-            in_methods = False
+            class_header = False
+            seen_methods = {}
+            section = None
             classes += 1
         elif line.startswith(SOURCE_FILE_PREFIX):
             # SourceFile is emitted unescaped. Do not treat any continuation as syntax.
@@ -117,15 +157,24 @@ def scan_dump(stream, select):
                 error = "unexpected SourceFile text in dexdump -n output"
             else:
                 ordered_classes &= classes == finished_classes + 1 and phase is None
+                if seen_methods != method_counts:
+                    error = f"Class #{classes - 1} method count mismatch: expected {method_counts}, saw {seen_methods}"
                 finished_classes += 1
-                in_methods = False
+                section = None
         elif DEBUG_SECTION.fullmatch(line):
             error = "unexpected debug metadata in dexdump -n output"
         elif classes == finished_classes + 1 and plain in METHOD_SECTIONS:
             ordered_classes &= phase is None
-            in_methods = True
-        elif in_methods and METHOD_DECLARATION.fullmatch(line):
+            section = METHOD_SECTIONS[plain]
+            if section in seen_methods or (section == "virtual" and "direct" not in seen_methods):
+                error = f"unexpected {section} method section in Class #{classes - 1}"
+            seen_methods[section] = 0
+        elif section and (item := METHOD_DECLARATION.fullmatch(line)):
             ordered_classes &= phase is None
+            # With -e dexdump can hide an entry while preserving its original ordinal.
+            if int(item[1]) != seen_methods[section]:
+                error = f"Class #{classes - 1} method count mismatch: missing {section} method #{seen_methods[section]}"
+            seen_methods[section] += 1
             phase = "declaration"
         elif plain in (CODE_START, NO_CODE):
             if phase != "declaration":
@@ -134,7 +183,7 @@ def scan_dump(stream, select):
                 phase = "size" if plain == CODE_START else None
         elif DISASSEMBLY_START.fullmatch(line) or DISASSEMBLY_END.fullmatch(line) or CODE_SIZE.fullmatch(line):
             error = "disassembly outside a declared method"
-    if not error and (headers != 1 or expected_classes != [classes]
+    if not error and (headers != 1 or expected_classes != [classes] or class_header
                       or classes != finished_classes or not ordered_classes or phase is not None):
         error = (f"headers={headers}, class_defs_size={expected_classes}, "
                  f"classes={classes}, finished_classes={finished_classes}, method phase={phase}")
@@ -143,8 +192,8 @@ def scan_dump(stream, select):
 
 def dump_lines(tool, dex, select):
     with tempfile.TemporaryFile() as errors:
-        # -f describes even classless DEX; -n keeps free-form debug locals out of the text.
-        with subprocess.Popen([tool, "-d", "-f", "-n", dex], stdout=subprocess.PIPE, stderr=errors) as dump:
+        # -f describes even classless DEX; -h adds class method counts; -n excludes free-form debug text.
+        with subprocess.Popen([tool, "-d", "-f", "-h", "-n", dex], stdout=subprocess.PIPE, stderr=errors) as dump:
             lines, error = scan_dump(dump.stdout, select)
             status = dump.wait()
         errors.seek(0)

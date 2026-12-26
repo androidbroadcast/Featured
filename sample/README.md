@@ -40,7 +40,7 @@ The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroad
 
 ## Verify the sample
 
-Run these commands at the repository root. The Android UI tests use Robolectric. The Desktop UI tests exercise the local launcher and the distribution policy before shrinking.
+Run these commands at the repository root. The artifact checker needs Android SDK Build Tools 37.0.0 (`sdkmanager "build-tools;37.0.0"`) under `ANDROID_HOME` or `ANDROID_SDK_ROOT`. It does not fall back to older `dexdump` formats. The Android UI tests use Robolectric. The Desktop UI tests exercise the local launcher and the distribution policy before shrinking.
 
 ```sh
 ./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \

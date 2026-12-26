@@ -13,12 +13,14 @@ from unittest.mock import patch
 from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from android_dex import DexError, dex_instructions, dump_lines
+from android_dex import DexError, dex_instructions, dump_lines, find_dexdump
 from android_r8 import CONTROL, GUARDED, verify_artifact
 from android_r8_matrix import CLI, caller_methods, check_debug_test
 
-HEADER = b"DEX file header:\nclass_defs_size     : 1\nClass #0            -\n"
+HEADER = (b"DEX file header:\nclass_defs_size     : 1\nClass #0 header:\n"
+          b"direct_methods_size : 1\nvirtual_methods_size: 0\nClass #0            -\n")
 METHODS = b"  Direct methods    -\n"
+VIRTUAL = b"  Virtual methods   -\n"
 METHOD_DECLARATION = b"    #0              : (in LFixture;)\n"
 CODE_START = b"      code          -\n"
 CODE_HEADER = b"001000:                                        |[001000] Fixture.value:()V\n"
@@ -54,7 +56,7 @@ class AndroidR8Test(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.work = Path(work.name)
         self.tool = self.work / "dexdump"
-        self.tool.write_text('#!/bin/sh\n[ "$1" = "-d" ] && [ "$2" = "-f" ] && [ "$3" = "-n" ] || exit 17\ntail -c +9 "$4"\n')
+        self.tool.write_text('#!/bin/sh\n[ "$*" = "-d -f -h -n $5" ] || exit 17\ntail -c +9 "$5"\n')
         self.tool.chmod(0o700)
         self.output = io.StringIO()
         self.enterContext(contextlib.redirect_stdout(self.output))
@@ -64,7 +66,7 @@ class AndroidR8Test(unittest.TestCase):
         with warnings.catch_warnings(), ZipFile(path, "w") as archive:
             warnings.filterwarnings("ignore", message="Duplicate name:.*", category=UserWarning)
             for dex, body in entries:
-                dump = body[0] if raw else HEADER + METHODS + method(*body) + CLASS_END
+                dump = body[0] if raw else HEADER + METHODS + method(*body) + VIRTUAL + CLASS_END
                 archive.writestr(dex, b"dex\n035\0" + dump)
         return path
 
@@ -78,9 +80,11 @@ class AndroidR8Test(unittest.TestCase):
         self.assertIn("control=1 guarded=1", self.output.getvalue())
 
     def test_substring_pool_and_other_opcode_are_not_loads(self):
-        lines = (load(CONTROL), load(f"before{GUARDED}after"), load(GUARDED, "other-op"))
+        lines = (load(CONTROL), load(f"before{GUARDED}after"),
+                 b"1c00 0000|const-class v0, L" + GUARDED.encode() + b"; // type@0000")
         pool = f"  string[000001] - '{GUARDED}'\n".encode()
-        path = self.archive("app.apk", ("classes.dex", (HEADER + pool + METHODS + method(*lines) + CLASS_END,)), raw=True)
+        path = self.archive("app.apk", ("classes.dex", (HEADER + pool + METHODS + method(*lines) + VIRTUAL + CLASS_END,)),
+                            raw=True)
         verify_artifact(path, self.tool, "off")
         self.assertIn("control=1 guarded=0", self.output.getvalue())
 
@@ -101,14 +105,14 @@ class AndroidR8Test(unittest.TestCase):
         self.assertNotIn("PASS", self.output.getvalue())
 
     def test_failed_dump_blocks_pass_even_after_a_valid_dex(self):
-        self.tool.write_text('#!/bin/sh\ntail -c +9 "$4"\nif grep -aq BROKEN "$4"; then echo broken >&2; exit 23; fi\n')
+        self.tool.write_text('#!/bin/sh\ntail -c +9 "$5"\nif grep -aq BROKEN "$5"; then echo broken >&2; exit 23; fi\n')
         path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (load("BROKEN"),)))
         with self.assertRaisesRegex(DexError, r"app\.apk!/classes2\.dex: dexdump failed \(exit 23\): broken"):
             verify_artifact(path, self.tool, "off")
         self.assertNotIn("PASS", self.output.getvalue())
 
     def test_silent_secondary_dex_cannot_prove_off(self):
-        self.tool.write_text(f'#!/bin/sh\nif grep -aq {GUARDED} "$4"; then exit 0; fi\ntail -c +9 "$4"\n')
+        self.tool.write_text(f'#!/bin/sh\nif grep -aq {GUARDED} "$5"; then exit 0; fi\ntail -c +9 "$5"\n')
         path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (load(GUARDED),)))
         result = self.cli("--artifact", path, "--expect", "off")
         self.assertEqual(result.returncode, 1)
@@ -130,10 +134,10 @@ class AndroidR8Test(unittest.TestCase):
         self.assertIn(f"{path}!/classes2.dex (expected OFF)", full.stderr)
 
         self.tool.write_text(f'''#!/bin/sh
-if grep -aq {GUARDED} "$4"; then
-    tail -c +9 "$4" | sed '/^Class #0/q'
+if grep -aq {GUARDED} "$5"; then
+    tail -c +9 "$5" | sed '/^Class #0 .*-/q'
 else
-    tail -c +9 "$4"
+    tail -c +9 "$5"
 fi
 ''')
         truncated = self.cli(*args)
@@ -149,8 +153,9 @@ fi
             verify_artifact(path, self.tool, "off")
 
     def test_valid_secondary_dex_without_strings_passes(self):
-        primary = HEADER + METHODS + method(load(CONTROL)) + CLASS_END
-        secondary = HEADER + METHODS + method(RETURN) + b"  Virtual methods   -\n" + METHOD_DECLARATION
+        primary = HEADER + METHODS + method(load(CONTROL)) + VIRTUAL + CLASS_END
+        secondary = HEADER.replace(b"virtual_methods_size: 0", b"virtual_methods_size: 1")
+        secondary += METHODS + method(RETURN) + VIRTUAL + METHOD_DECLARATION
         secondary += b"      code          : (none)\n" + CLASS_END
         path = self.archive("app.apk", ("classes.dex", (primary,)), ("classes2.dex", (secondary,)), raw=True)
         result = self.cli("--artifact", path, "--expect", "off")
@@ -159,7 +164,7 @@ fi
         self.assertIn("PASS", result.stdout)
 
     def test_instruction_shaped_source_file_continuation_is_not_a_control_load(self):
-        body = HEADER + METHODS + method(RETURN) + CLASS_END + code_rows(load(CONTROL))[1]
+        body = HEADER + METHODS + method(RETURN) + VIRTUAL + CLASS_END + code_rows(load(CONTROL))[1]
         path = self.archive("metadata.apk", ("classes.dex", (body,)), raw=True)
         result = self.cli("--artifact", path, "--expect", "off")
         self.assertEqual(result.returncode, 1)
@@ -196,10 +201,10 @@ fi
         ):
             with self.subTest(instruction_rows=instruction_rows):
                 self.tool.write_text(f'''#!/bin/sh
-if grep -aq {GUARDED} "$4"; then
-    tail -c +9 "$4" | sed '{instruction_rows}'
+if grep -aq {GUARDED} "$5"; then
+    tail -c +9 "$5" | sed '{instruction_rows}'
 else
-    tail -c +9 "$4"
+    tail -c +9 "$5"
 fi
 ''')
                 result = self.cli(*args)
@@ -207,6 +212,58 @@ fi
                 self.assertIn(f"{path}!/classes2.dex", result.stderr)
                 self.assertIn(error, result.stderr)
                 self.assertNotIn("PASS", result.stdout)
+
+    def test_conflicting_or_truncated_string_opcodes_in_late_dex_cannot_prove_off(self):
+        guarded = load(GUARDED)
+        jumbo = load(GUARDED, "const-string/jumbo")
+        for damaged in (
+            guarded.replace(b"const-string", b"const-str"),
+            jumbo.replace(b"const-string/jumbo", b"const-string"),
+            guarded.replace(b"1a00", b"1c00"),
+            guarded.replace(b"string@0000", b"string@0001"),
+        ):
+            with self.subTest(damaged=damaged):
+                path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (damaged,)))
+                result = self.cli("--artifact", path, "--expect", "off")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{path}!/classes2.dex", result.stderr)
+                self.assertIn("malformed const-string opcode/operand", result.stderr)
+                self.assertNotIn("PASS", result.stdout)
+
+    def test_missing_entire_method_in_late_dex_cannot_prove_off(self):
+        primary = HEADER + METHODS + method(load(CONTROL)) + VIRTUAL + CLASS_END
+        cases = (
+            ("direct", HEADER.replace(b"direct_methods_size : 1", b"direct_methods_size : 2")),
+            ("virtual", HEADER.replace(b"virtual_methods_size: 0", b"virtual_methods_size: 1")),
+        )
+        for kind, header in cases:
+            with self.subTest(kind=kind):
+                secondary = header + METHODS + method(RETURN) + VIRTUAL + CLASS_END
+                path = self.archive("app.apk", ("classes.dex", (primary,)), ("classes2.dex", (secondary,)), raw=True)
+                result = self.cli("--artifact", path, "--expect", "off")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{path}!/classes2.dex", result.stderr)
+                self.assertIn("method count mismatch", result.stderr)
+                self.assertNotIn("PASS", result.stdout)
+
+    def test_sdk_auto_discovery_does_not_fall_back_to_36(self):
+        sdk = self.work / "sdk"
+        old = sdk / "build-tools/36.0.0/dexdump"
+        old.parent.mkdir(parents=True)
+        old.write_text("not a supported dexdump")
+        old.chmod(0o700)
+        with patch.dict("os.environ", {"ANDROID_HOME": str(sdk)}):
+            with self.assertRaisesRegex(DexError, r'Missing executable .*37\.0\.0/dexdump.*sdkmanager "build-tools;37\.0\.0"'):
+                find_dexdump()
+            result = subprocess.run([sys.executable, "-B", CLI, "--artifact", "app.apk", "--expect", "off"],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('sdkmanager "build-tools;37.0.0"', result.stderr)
+            self.assertNotIn("PASS", result.stdout)
+            supported = sdk / "build-tools/37.0.0/dexdump"
+            supported.parent.mkdir()
+            supported.symlink_to(self.tool)
+            self.assertEqual(find_dexdump(), supported)
 
     def test_cli_rejects_repeated_artifact_and_expect(self):
         leaking = self.archive("leaking.apk", ("classes.dex", (load(CONTROL), load(GUARDED))))

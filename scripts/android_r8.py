@@ -2,7 +2,7 @@
 
 import re
 
-from android_dex import DexError, dex_instructions
+from android_dex import STRING_OPERAND, DexError, dex_instructions
 
 CONTROL = "FEATURED_R8_CONTROL_368"
 GUARDED = "FEATURED_R8_GUARDED_368"
@@ -10,7 +10,6 @@ GUARDED = "FEATURED_R8_GUARDED_368"
 # dexdump -d: byte address, raw code units, DEX PC, opcode, register, quoted operand, string index.
 # The shared reader supplies only rows inside method disassembly. Match the exact opcode here.
 OPCODE = re.compile(rb"^\s*[0-9a-f]+: [0-9a-f .]+\|[0-9a-f]+: const-string(?:/jumbo)?\s+")
-OPERAND = re.compile(rb'v[0-9]+, "((?:[^"\\\r\n]|\\[^\r\n])*)" // string@[0-9a-f]+\s*$')
 
 
 def verify_artifact(artifact, tool, expect, guarded=GUARDED, control=CONTROL):
@@ -21,11 +20,11 @@ def verify_artifact(artifact, tool, expect, guarded=GUARDED, control=CONTROL):
     for entry, lines in dex_instructions(artifact, tool, OPCODE.match):
         guarded_count = control_count = 0
         for line in lines:
-            operand = OPERAND.fullmatch(line, OPCODE.match(line).end())
+            operand = STRING_OPERAND.fullmatch(line.rstrip(b"\r\n"), OPCODE.match(line).end())
             if not operand:
                 raise DexError(f"{artifact}!/{entry}: unrecognized const-string instruction: {line[:160]!r}")
-            guarded_count += operand[1] == guarded_bytes
-            control_count += operand[1] == control_bytes
+            guarded_count += operand[2] == guarded_bytes
+            control_count += operand[2] == control_bytes
         path = f"{artifact}!/{entry}"
         scanned.append(path)
         print(f"DEX {path}: control={control_count} guarded={guarded_count}")

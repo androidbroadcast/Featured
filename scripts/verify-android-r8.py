@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from android_dex import DexError, find_dexdump
+from android_dex import BUILD_TOOLS, DexError, find_dexdump
 from android_r8 import CONTROL, GUARDED, verify_artifact
 
 
@@ -33,7 +33,8 @@ def main():
     parser.add_argument("--guarded", action="once", type=marker, help=f"guarded literal (default {GUARDED})")
     parser.add_argument("--control", action="once", type=marker, help=f"always-present literal (default {CONTROL})")
     parser.add_argument("--out", action="once", type=Path, help="new or empty evidence directory for --repo")
-    parser.add_argument("--dexdump", action="once", type=Path, help="use this executable instead of looking in the SDK")
+    parser.add_argument("--dexdump", action="once", type=Path,
+                        help=f"path to dexdump (compatible with SDK Build Tools {BUILD_TOOLS}); default: find it in SDK")
     args = parser.parse_args()
     if args.artifact is not None:
         if args.expect is None or args.out is not None:
