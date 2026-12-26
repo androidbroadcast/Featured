@@ -9,6 +9,10 @@ import zipfile
 import zlib
 from pathlib import Path
 
+OPENED = re.compile(rb"Opened '.*', DEX version '[0-9]{3}'\r?\n")
+CLASS_COUNT = re.compile(rb"class_defs_size\s*:\s*([0-9]+)\s*")
+CLASS = re.compile(rb"Class #([0-9]+)\s+-\s*")
+
 
 class DexError(RuntimeError):
     pass
@@ -41,14 +45,33 @@ def dex_entries(archive, primary):
 
 
 def dump_lines(tool, dex, select):
+    opened = headers = classes = 0
+    expected_classes = []
+    ordered_classes = True
+    lines = []
     with tempfile.TemporaryFile() as errors:
-        with subprocess.Popen([tool, "-d", dex], stdout=subprocess.PIPE, stderr=errors) as dump:
-            lines = [line for line in dump.stdout if select(line)]
+        # -f describes the DEX even if it has no classes or string loads.
+        with subprocess.Popen([tool, "-d", "-f", dex], stdout=subprocess.PIPE, stderr=errors) as dump:
+            for line in dump.stdout:
+                if OPENED.fullmatch(line):
+                    opened += 1
+                elif line.rstrip(b"\r\n") == b"DEX file header:":
+                    headers += 1
+                elif count := CLASS_COUNT.fullmatch(line):
+                    expected_classes.append(int(count[1]))
+                elif item := CLASS.fullmatch(line):
+                    ordered_classes &= int(item[1]) == classes
+                    classes += 1
+                if select(line):
+                    lines.append(line)
             status = dump.wait()
         errors.seek(0)
         stderr = errors.read().decode(errors="replace").strip()
     if status or stderr:
         raise DexError(f"dexdump failed (exit {status}): {stderr or 'no diagnostic'}")
+    if opened != 1 or headers != 1 or expected_classes != [classes] or not ordered_classes:
+        raise DexError(f"dexdump produced no recognizable complete DEX dump (exit {status}; "
+                       f"opened={opened}, headers={headers}, class_defs_size={expected_classes}, classes={classes})")
     return lines
 
 

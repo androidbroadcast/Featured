@@ -10,6 +10,13 @@ from android_dex import DexError, find_dexdump
 from android_r8 import CONTROL, GUARDED, verify_artifact
 
 
+class StoreOnce(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"{option_string} may only be specified once")
+        setattr(namespace, self.dest, values)
+
+
 def marker(value):
     if not value.strip() or any(not 32 <= ord(c) <= 126 or c in '\\"' for c in value):
         raise argparse.ArgumentTypeError('use a non-empty printable ASCII marker without quote or backslash')
@@ -17,15 +24,16 @@ def marker(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.register("action", "once", StoreOnce)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--artifact", type=Path, help="APK or AAB to check (run separately for each file)")
-    mode.add_argument("--repo", type=Path, help="isolated Maven Local for the quick-start matrix")
-    parser.add_argument("--expect", choices=("on", "off"), help="expected guarded load in --artifact")
-    parser.add_argument("--guarded", type=marker, help=f"guarded literal (default {GUARDED})")
-    parser.add_argument("--control", type=marker, help=f"always-present literal (default {CONTROL})")
-    parser.add_argument("--out", type=Path, help="new or empty evidence directory for --repo")
-    parser.add_argument("--dexdump", type=Path, help="use this executable instead of looking in the SDK")
+    mode.add_argument("--artifact", action="once", type=Path, help="APK or AAB to check (run separately for each file)")
+    mode.add_argument("--repo", action="once", type=Path, help="isolated Maven Local for the quick-start matrix")
+    parser.add_argument("--expect", action="once", choices=("on", "off"), help="expected guarded load in --artifact")
+    parser.add_argument("--guarded", action="once", type=marker, help=f"guarded literal (default {GUARDED})")
+    parser.add_argument("--control", action="once", type=marker, help=f"always-present literal (default {CONTROL})")
+    parser.add_argument("--out", action="once", type=Path, help="new or empty evidence directory for --repo")
+    parser.add_argument("--dexdump", action="once", type=Path, help="use this executable instead of looking in the SDK")
     args = parser.parse_args()
     if args.artifact is not None:
         if args.expect is None or args.out is not None:

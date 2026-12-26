@@ -13,6 +13,7 @@ import tempfile
 import warnings
 from contextlib import contextmanager
 from pathlib import Path
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,18 @@ EXCLUSIVE_LOCAL = f'''exclusiveContent {{
             forRepository {{ mavenLocal() }}
             filter {{ includeGroupAndSubgroups("{GROUP}") }}
         }}'''
+DEFAULT_PROPERTIES_ABSENT = "Android R8 default-off: restricted and withoutIr are absent"
+CHECK_DEFAULT_PROPERTIES = f"""gradle.lifecycle.beforeProject {{
+    if (path == ":") {{
+        for (name in listOf("restricted", "withoutIr")) {{
+            check(!providers.gradleProperty(name).isPresent) {{
+                "Android R8 default-off requires Gradle property '$name' to be absent"
+            }}
+        }}
+        println("{DEFAULT_PROPERTIES_ABSENT}")
+    }}
+}}
+"""
 
 
 def require(condition, message):
@@ -86,6 +99,18 @@ def generated(build, evidence, variant, effective, fixed):
     ), f"{target}: unexpected restricted generatedParam {param}")
     require(getter == ["this[CheckoutFlags.restricted.parameter()]" if fixed is None else literal],
             f"{target}: unexpected restricted getter {getter}")
+
+
+def check_debug_test(xml):
+    try:
+        suite = ElementTree.parse(xml).getroot()
+    except ElementTree.ParseError as error:
+        raise RuntimeError(f"{xml}: invalid JUnit XML: {error}") from error
+    name = "readsDebugRestrictedDefaultWithoutOverride"
+    cases = suite.findall(f"./testcase[@classname='example.checkout.CheckoutTest'][@name='{name}']")
+    require(suite.tag == "testsuite" and len(cases) == 1, f"{xml}: expected exactly one {name} testcase")
+    require(not any(child.tag in ("skipped", "failure", "error") for child in cases[0]),
+            f"{xml}: {name} did not pass")
 
 
 @contextmanager
@@ -162,6 +187,9 @@ def release(project, evidence, gradle, tool, version, *, ir, on, leak=False):
     with retain_reports(project, evidence, "release") as build:
         graph = classpath(project, evidence, gradle, version)
         stdout, stderr = run(project, evidence, "release", [*gradle, "assembleRelease", "bundleRelease"])
+        if evidence.name == "default-off":
+            require(DEFAULT_PROPERTIES_ABSENT in stdout.splitlines(),
+                    f"{evidence}/release.stdout: missing default-off property check")
         require(re.search(r"^> Task :minifyReleaseWithR8$", stdout, re.M),
                 f"{evidence}/release.stdout: minifyReleaseWithR8 did not run")
         require("Featured IR disabled" not in stdout + stderr or not ir, f"{evidence}: unexpected IR fallback")
@@ -296,10 +324,13 @@ def run_matrix(repo, out, tool):
             run(project, evidence, "debug", [*gradle, "testDebugUnitTest"])
             generated(build, evidence, "debug", True, None)
             xml = build / "test-results/testDebugUnitTest/TEST-example.checkout.CheckoutTest.xml"
-            require('name="readsDebugRestrictedDefaultWithoutOverride"' in xml.read_text(), f"{xml}: missing debug test")
+            check_debug_test(xml)
 
         project, evidence = scenario("default-off")
-        release(project, evidence, gradle, tool, version, ir=True, on=False)
+        # Ask Gradle for effective presence, without logging any property values or listing other properties.
+        guard = evidence / "check-default-properties.init.gradle.kts"
+        guard.write_text(CHECK_DEFAULT_PROPERTIES)
+        release(project, evidence, [*gradle, "--init-script", guard], tool, version, ir=True, on=False)
         artifact_check(project / "build/outputs" / APK, tool, "on", evidence, "apk-as-on",
                        errors=("missing guarded load", "classes.dex"))
         stdout, stderr = run(project, evidence, "invalid-property", [*gradle, "-Prestricted=invalid", "assembleRelease"],
