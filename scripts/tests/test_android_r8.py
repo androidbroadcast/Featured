@@ -17,17 +17,35 @@ from android_dex import DexError, dex_instructions, dump_lines
 from android_r8 import CONTROL, GUARDED, verify_artifact
 from android_r8_matrix import CLI, caller_methods, check_debug_test
 
-HEADER = b"Opened 'code.dex', DEX version '035'\nDEX file header:\nclass_defs_size     : 1\nClass #0            -\n"
-METHOD_START = (b"  Direct methods    -\n"
-                b"      code          -\n"
-                b"001000:                                        |[001000] Fixture.value:()V\n")
+HEADER = b"DEX file header:\nclass_defs_size     : 1\nClass #0            -\n"
+METHODS = b"  Direct methods    -\n"
+METHOD_DECLARATION = b"    #0              : (in LFixture;)\n"
+CODE_START = b"      code          -\n"
+CODE_HEADER = b"001000:                                        |[001000] Fixture.value:()V\n"
 METHOD_END = b"      catches       : (none)\n"
-CLASS_END = b"  source_file_idx   : -1 (unknown)\n"
-RETURN = b"001004: 0e00 |0002: return-void\n"
+CLASS_END = b"  source_file_idx   : -1\n"
+RETURN = b"0e00|return-void"
 
 
 def load(marker, opcode="const-string"):
-    return f'001000: 1a00 0000 |0000: {opcode} v0, "{marker}" // string@0000\n'.encode()
+    words = "1b00 0000 0000" if opcode == "const-string/jumbo" else "1a00 0000"
+    return f'{words}|{opcode} v0, "{marker}" // string@0000'.encode()
+
+
+def code_rows(*instructions):
+    rows = []
+    pc = 0
+    for instruction in instructions:
+        words, text = instruction.split(b"|", 1)
+        rows.append(f"{0x1010 + 2 * pc:06x}: ".encode() + words + f" |{pc:04x}: ".encode() + text + b"\n")
+        pc += len(words.split())
+    return pc, b"".join(rows)
+
+
+def method(*instructions):
+    pc, rows = code_rows(*instructions)
+    return (METHOD_DECLARATION + CODE_START + f"      insns size    : {pc} 16-bit code units\n".encode()
+            + CODE_HEADER + rows + METHOD_END)
 
 
 class AndroidR8Test(unittest.TestCase):
@@ -36,17 +54,18 @@ class AndroidR8Test(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.work = Path(work.name)
         self.tool = self.work / "dexdump"
-        self.tool.write_text('#!/bin/sh\n[ "$1" = "-d" ] && [ "$2" = "-f" ] || exit 17\ntail -c +9 "$3"\n')
+        self.tool.write_text('#!/bin/sh\n[ "$1" = "-d" ] && [ "$2" = "-f" ] && [ "$3" = "-n" ] || exit 17\ntail -c +9 "$4"\n')
         self.tool.chmod(0o700)
         self.output = io.StringIO()
         self.enterContext(contextlib.redirect_stdout(self.output))
 
-    def archive(self, name, *entries, header=HEADER + METHOD_START, end=METHOD_END + CLASS_END):
+    def archive(self, name, *entries, raw=False):
         path = self.work / name
         with warnings.catch_warnings(), ZipFile(path, "w") as archive:
             warnings.filterwarnings("ignore", message="Duplicate name:.*", category=UserWarning)
-            for dex, lines in entries:
-                archive.writestr(dex, b"dex\n035\0" + header + lines + end)
+            for dex, body in entries:
+                dump = body[0] if raw else HEADER + METHODS + method(*body) + CLASS_END
+                archive.writestr(dex, b"dex\n035\0" + dump)
         return path
 
     def cli(self, *args):
@@ -54,14 +73,14 @@ class AndroidR8Test(unittest.TestCase):
                               text=True, capture_output=True)
 
     def test_exact_load_and_jumbo(self):
-        path = self.archive("app.apk", ("classes.dex", load(CONTROL) + load(GUARDED, "const-string/jumbo")))
+        path = self.archive("app.apk", ("classes.dex", (load(CONTROL), load(GUARDED, "const-string/jumbo"))))
         verify_artifact(path, self.tool, "on")
         self.assertIn("control=1 guarded=1", self.output.getvalue())
 
     def test_substring_pool_and_other_opcode_are_not_loads(self):
-        lines = (load(CONTROL) + load(f"before{GUARDED}after") + load(GUARDED, "other-op")
-                 + f"  string[000001] - '{GUARDED}'\n".encode())
-        path = self.archive("app.apk", ("classes.dex", lines))
+        lines = (load(CONTROL), load(f"before{GUARDED}after"), load(GUARDED, "other-op"))
+        pool = f"  string[000001] - '{GUARDED}'\n".encode()
+        path = self.archive("app.apk", ("classes.dex", (HEADER + pool + METHODS + method(*lines) + CLASS_END,)), raw=True)
         verify_artifact(path, self.tool, "off")
         self.assertIn("control=1 guarded=0", self.output.getvalue())
 
@@ -70,27 +89,27 @@ class AndroidR8Test(unittest.TestCase):
                  ("app.aab", "base/dex/classes.dex", "feature/dex/classes.dex"))
         for name, primary, late in cases:
             with self.subTest(name=name):
-                path = self.archive(name, (primary, load(CONTROL)), (late, load(GUARDED)))
+                path = self.archive(name, (primary, (load(CONTROL),)), (late, (load(GUARDED),)))
                 with self.assertRaisesRegex(DexError, rf"unexpected guarded load .*!/{re.escape(late)}"):
                     verify_artifact(path, self.tool, "off")
                 self.assertIn(f"{path}!/{late}: control=0 guarded=1", self.output.getvalue())
 
     def test_missing_control_blocks_pass(self):
-        path = self.archive("app.apk", ("classes.dex", load(GUARDED)))
+        path = self.archive("app.apk", ("classes.dex", (load(GUARDED),)))
         with self.assertRaisesRegex(DexError, "missing control load"):
             verify_artifact(path, self.tool, "on")
         self.assertNotIn("PASS", self.output.getvalue())
 
     def test_failed_dump_blocks_pass_even_after_a_valid_dex(self):
-        self.tool.write_text('#!/bin/sh\ntail -c +9 "$3"\nif grep -aq BROKEN "$3"; then echo broken >&2; exit 23; fi\n')
-        path = self.archive("app.apk", ("classes.dex", load(CONTROL)), ("classes2.dex", b"BROKEN\n"))
+        self.tool.write_text('#!/bin/sh\ntail -c +9 "$4"\nif grep -aq BROKEN "$4"; then echo broken >&2; exit 23; fi\n')
+        path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (load("BROKEN"),)))
         with self.assertRaisesRegex(DexError, r"app\.apk!/classes2\.dex: dexdump failed \(exit 23\): broken"):
             verify_artifact(path, self.tool, "off")
         self.assertNotIn("PASS", self.output.getvalue())
 
     def test_silent_secondary_dex_cannot_prove_off(self):
-        self.tool.write_text(f'#!/bin/sh\nif grep -aq {GUARDED} "$3"; then exit 0; fi\ntail -c +9 "$3"\n')
-        path = self.archive("app.apk", ("classes.dex", load(CONTROL)), ("classes2.dex", load(GUARDED)))
+        self.tool.write_text(f'#!/bin/sh\nif grep -aq {GUARDED} "$4"; then exit 0; fi\ntail -c +9 "$4"\n')
+        path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (load(GUARDED),)))
         result = self.cli("--artifact", path, "--expect", "off")
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"{path}!/classes2.dex: dexdump produced no recognizable complete DEX dump", result.stderr)
@@ -99,22 +118,22 @@ class AndroidR8Test(unittest.TestCase):
     def test_unrecognized_or_truncated_output_cannot_prove_off(self):
         for stub in (b"unrelated output\n", HEADER.replace(b": 1", b": 2")):
             with self.subTest(stub=stub):
-                path = self.archive("app.apk", ("classes.dex", stub), header=b"", end=b"")
+                path = self.archive("app.apk", ("classes.dex", (stub,)), raw=True)
                 with self.assertRaisesRegex(DexError, r"classes\.dex: dexdump produced no recognizable complete"):
                     verify_artifact(path, self.tool, "off")
 
     def test_truncated_last_class_in_secondary_dex_cannot_prove_off(self):
-        path = self.archive("app.apk", ("classes.dex", load(CONTROL)), ("classes2.dex", load(GUARDED)))
+        path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (load(GUARDED),)))
         args = ("--artifact", path, "--expect", "off")
         full = self.cli(*args)
         self.assertEqual(full.returncode, 1)
         self.assertIn(f"{path}!/classes2.dex (expected OFF)", full.stderr)
 
         self.tool.write_text(f'''#!/bin/sh
-if grep -aq {GUARDED} "$3"; then
-    tail -c +9 "$3" | sed '/^Class #0/q'
+if grep -aq {GUARDED} "$4"; then
+    tail -c +9 "$4" | sed '/^Class #0/q'
 else
-    tail -c +9 "$3"
+    tail -c +9 "$4"
 fi
 ''')
         truncated = self.cli(*args)
@@ -125,37 +144,73 @@ fi
 
     def test_later_class_end_does_not_cover_missing_earlier_end(self):
         body = HEADER.replace(b": 1\n", b": 2\n") + b"Class #1            -\n" + CLASS_END * 2
-        path = self.archive("app.apk", ("classes.dex", body), header=b"", end=b"")
+        path = self.archive("app.apk", ("classes.dex", (body,)), raw=True)
         with self.assertRaisesRegex(DexError, r"classes\.dex: dexdump produced no recognizable complete"):
             verify_artifact(path, self.tool, "off")
 
     def test_valid_secondary_dex_without_strings_passes(self):
-        path = self.archive("app.apk", ("classes.dex", load(CONTROL)), ("classes2.dex", RETURN))
+        primary = HEADER + METHODS + method(load(CONTROL)) + CLASS_END
+        secondary = HEADER + METHODS + method(RETURN) + b"  Virtual methods   -\n" + METHOD_DECLARATION
+        secondary += b"      code          : (none)\n" + CLASS_END
+        path = self.archive("app.apk", ("classes.dex", (primary,)), ("classes2.dex", (secondary,)), raw=True)
         result = self.cli("--artifact", path, "--expect", "off")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"{path}!/classes2.dex: control=0 guarded=0", result.stdout)
         self.assertIn("PASS", result.stdout)
 
     def test_instruction_shaped_source_file_continuation_is_not_a_control_load(self):
-        body = RETURN + METHOD_END + b"  source_file_idx   : 4 (Fixture.java)\n" + load(CONTROL) + b")\n"
-        path = self.archive("metadata.apk", ("classes.dex", body), end=b"")
+        body = HEADER + METHODS + method(RETURN) + CLASS_END + code_rows(load(CONTROL))[1]
+        path = self.archive("metadata.apk", ("classes.dex", (body,)), raw=True)
         result = self.cli("--artifact", path, "--expect", "off")
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"missing control load {CONTROL!r} in {path}!/classes.dex", result.stderr)
         self.assertIn(f"DEX {path}!/classes.dex: control=0 guarded=0", result.stdout)
         self.assertNotIn("PASS", result.stdout)
 
-    def test_instruction_shaped_debug_info_is_not_a_guarded_load(self):
-        body = load(CONTROL) + METHOD_END + b"      locals        :\n" + load(GUARDED) + CLASS_END
-        path = self.archive("metadata.apk", ("classes.dex", body), end=b"")
-        result = self.cli("--artifact", path, "--expect", "off")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("control=1 guarded=0", result.stdout)
-        self.assertIn("PASS", result.stdout)
+    def test_metadata_cannot_open_an_entire_disassembly_block(self):
+        body = HEADER + METHODS + method(RETURN)
+        fake = method(load(CONTROL), RETURN)
+        for metadata, error in (
+            (b"  source_file_idx   : 4 (Fixture.java\n" + fake + b"  source_file_idx   : -1 (unknown)\n",
+             "unexpected SourceFile text"),
+            (b"      locals        :\n        0x0000 - 0x0001 reg=0 name\n" + fake + CLASS_END,
+             "unexpected debug metadata"),
+            (fake.removeprefix(METHOD_DECLARATION) + CLASS_END, "without a preceding method declaration"),
+        ):
+            with self.subTest(error=error):
+                path = self.archive("metadata.apk", ("classes.dex", (body + metadata,)), raw=True)
+                result = self.cli("--artifact", path, "--expect", "off")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{path}!/classes.dex", result.stderr)
+                self.assertIn(error, result.stderr)
+                self.assertNotIn("PASS", result.stdout)
+
+    def test_missing_late_dex_instruction_rows_cannot_prove_off(self):
+        path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (load(GUARDED), RETURN)))
+        args = ("--artifact", path, "--expect", "off")
+        self.assertIn(f"{path}!/classes2.dex (expected OFF)", self.cli(*args).stderr)
+        for instruction_rows, error in (
+            ("/^[0-9a-f]*: [0-9a-f]/d", "covered 0 of 3 code units"),
+            ("/const-string/d", "inconsistent instruction at DEX PC 0x0"),
+            ("/return-void/d", "covered 2 of 3 code units"),
+        ):
+            with self.subTest(instruction_rows=instruction_rows):
+                self.tool.write_text(f'''#!/bin/sh
+if grep -aq {GUARDED} "$4"; then
+    tail -c +9 "$4" | sed '{instruction_rows}'
+else
+    tail -c +9 "$4"
+fi
+''')
+                result = self.cli(*args)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{path}!/classes2.dex", result.stderr)
+                self.assertIn(error, result.stderr)
+                self.assertNotIn("PASS", result.stdout)
 
     def test_cli_rejects_repeated_artifact_and_expect(self):
-        leaking = self.archive("leaking.apk", ("classes.dex", load(CONTROL) + load(GUARDED)))
-        clean = self.archive("clean.apk", ("classes.dex", load(CONTROL)))
+        leaking = self.archive("leaking.apk", ("classes.dex", (load(CONTROL), load(GUARDED))))
+        clean = self.archive("clean.apk", ("classes.dex", (load(CONTROL),)))
         for option, args in (
             ("--artifact", ["--artifact", leaking, f"--artifact={clean}", "--expect", "off"]),
             ("--expect", ["--artifact", leaking, "--expect", "off", "--expect=on"]),
@@ -167,8 +222,8 @@ fi
                 self.assertEqual(result.stdout, "")
 
     def test_duplicate_late_path_is_rejected_before_dump(self):
-        path = self.archive("app.aab", ("base/dex/classes.dex", load(CONTROL)),
-                            ("other/dex/classes.dex", load(GUARDED)), ("other/dex/classes.dex", load(CONTROL)))
+        path = self.archive("app.aab", ("base/dex/classes.dex", (load(CONTROL),)),
+                            ("other/dex/classes.dex", (load(GUARDED),)), ("other/dex/classes.dex", (load(CONTROL),)))
         with patch("android_dex.dump_lines") as dump, self.assertRaisesRegex(
             DexError, "duplicate DEX path other/dex/classes.dex"
         ):
@@ -177,7 +232,7 @@ fi
         self.assertNotIn("PASS", self.output.getvalue())
 
     def test_reads_by_zip_info_and_not_by_name(self):
-        path = self.archive("app.apk", ("classes.dex", load(CONTROL)), ("classes2.dex", load(GUARDED)))
+        path = self.archive("app.apk", ("classes.dex", (load(CONTROL),)), ("classes2.dex", (load(GUARDED),)))
         original = ZipFile.open
         reads = []
 
@@ -189,7 +244,7 @@ fi
         with patch.object(ZipFile, "open", open_dex):
             entries = list(dex_instructions(path, self.tool, lambda _: True))
         self.assertEqual(reads, ["classes.dex", "classes2.dex"])
-        self.assertEqual(entries[1], ("classes2.dex", [load(GUARDED)]))
+        self.assertEqual(entries[1], ("classes2.dex", [code_rows(load(GUARDED))[1]]))
 
     def test_warned_dump_cannot_prove_absence(self):
         self.tool.write_text('#!/bin/sh\necho incomplete >&2\n')

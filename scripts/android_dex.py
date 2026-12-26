@@ -9,15 +9,21 @@ import zipfile
 import zlib
 from pathlib import Path
 
-OPENED = re.compile(rb"Opened '.*', DEX version '[0-9]{3}'\r?\n")
 CLASS_COUNT = re.compile(rb"class_defs_size\s*:\s*([0-9]+)\s*")
 CLASS = re.compile(rb"Class #([0-9]+)\s+-\s*")
-# In dexdump's plain-text format this line follows the class's fields and methods.
-CLASS_END = re.compile(rb"  source_file_idx[ \t]*: -?[0-9]+ \(.*\)\r?\n")
+# In dexdump -n this terminator contains only the index, not free-form SourceFile text.
+SOURCE_FILE_PREFIX = b"  source_file_idx"
+CLASS_END = re.compile(rb"  source_file_idx[ \t]*: -?[0-9]+\r?\n")
 METHOD_SECTIONS = {b"  Direct methods    -", b"  Virtual methods   -"}
+METHOD_DECLARATION = re.compile(rb"    #[0-9]+[ \t]+: \(in [^\r\n]+\)\r?\n")
+CODE_START = b"      code          -"
+NO_CODE = b"      code          : (none)"
+CODE_SIZE = re.compile(rb"      insns size[ \t]+: ([0-9]+) 16-bit code units\r?\n")
 DISASSEMBLY_START = re.compile(rb"([0-9a-f]+):[ \t]+\|\[\1\] [^\r\n]+\r?\n")
 DISASSEMBLY_END = re.compile(rb"      catches[ \t]+: (?:\(none\)|[0-9]+)\r?\n")
-INSTRUCTION_ROW = re.compile(rb"^[0-9a-f]+: [0-9a-f .]+\|[0-9a-f]+: ")
+INSTRUCTION_ROW = re.compile(rb"([0-9a-f]+):((?: [0-9a-f]{4}){1,7})( \.\.\.)? *\|([0-9a-f]+): ([^\r\n]+)\r?\n")
+PAYLOAD = re.compile(rb"(?:packed-switch|sparse-switch|array)-data \(([0-9]+) units\)")
+DEBUG_SECTION = re.compile(rb"      (?:positions|locals)[ \t]+:\r?\n")
 
 
 class DexError(RuntimeError):
@@ -50,57 +56,103 @@ def dex_entries(archive, primary):
     return entries
 
 
-def dump_lines(tool, dex, select):
-    opened = headers = classes = finished_classes = 0
+def scan_dump(stream, select):
+    headers = classes = finished_classes = 0
     expected_classes = []
     ordered_classes = True
     in_methods = False
-    method_code = None
-    complete_methods = True
+    phase = None
+    size = pc = code_offset = 0
     lines = []
+    error = None
+    for line in stream:
+        if error:
+            continue  # Drain the child so its exit status and stderr are still available.
+        plain = line.rstrip(b"\r\n")
+        if phase == "instructions":
+            if DISASSEMBLY_END.fullmatch(line):
+                if pc != size:
+                    error = f"incomplete method disassembly: covered {pc} of {size} code units"
+                phase = None
+            elif row := INSTRUCTION_ROW.fullmatch(line):
+                address, words, truncated, printed_pc, mnemonic = row.groups()
+                visible_width = words.count(b" ")
+                payload = PAYLOAD.fullmatch(mnemonic)
+                width = int(payload[1]) if payload else visible_width
+                if (int(printed_pc, 16) != pc or int(address, 16) != code_offset + 16 + 2 * pc
+                        or width <= 0 or pc + width > size or visible_width != min(width, 7)
+                        or bool(truncated) != (width > 7)):
+                    error = f"inconsistent instruction at DEX PC {pc:#x}: {plain[:120]!r}"
+                else:
+                    pc += width
+                    if select(line):
+                        lines.append(line)
+            else:
+                # Metadata cannot interrupt a method and subsequently reopen disassembly.
+                error = f"incomplete method disassembly at DEX PC {pc:#x}: {plain[:120]!r}"
+        elif phase == "header":
+            if header := DISASSEMBLY_START.fullmatch(line):
+                code_offset = int(header[1], 16)
+                pc = 0
+                phase = "instructions"
+            else:
+                error = "missing disassembly header after insns size"
+        elif phase == "size":
+            if declaration := CODE_SIZE.fullmatch(line):
+                size = int(declaration[1])
+                phase = "header"
+            elif not re.fullmatch(rb"      (?:registers|ins|outs)[ \t]+: [0-9]+", plain):
+                error = "missing insns size in method disassembly"
+        elif plain == b"DEX file header:":
+            headers += 1
+        elif count := CLASS_COUNT.fullmatch(line):
+            expected_classes.append(int(count[1]))
+        elif item := CLASS.fullmatch(line):
+            ordered_classes &= int(item[1]) == classes == finished_classes and phase is None
+            in_methods = False
+            classes += 1
+        elif line.startswith(SOURCE_FILE_PREFIX):
+            # SourceFile is emitted unescaped. Do not treat any continuation as syntax.
+            if not CLASS_END.fullmatch(line):
+                error = "unexpected SourceFile text in dexdump -n output"
+            else:
+                ordered_classes &= classes == finished_classes + 1 and phase is None
+                finished_classes += 1
+                in_methods = False
+        elif DEBUG_SECTION.fullmatch(line):
+            error = "unexpected debug metadata in dexdump -n output"
+        elif classes == finished_classes + 1 and plain in METHOD_SECTIONS:
+            ordered_classes &= phase is None
+            in_methods = True
+        elif in_methods and METHOD_DECLARATION.fullmatch(line):
+            ordered_classes &= phase is None
+            phase = "declaration"
+        elif plain in (CODE_START, NO_CODE):
+            if phase != "declaration":
+                error = "method code without a preceding method declaration"
+            else:
+                phase = "size" if plain == CODE_START else None
+        elif DISASSEMBLY_START.fullmatch(line) or DISASSEMBLY_END.fullmatch(line) or CODE_SIZE.fullmatch(line):
+            error = "disassembly outside a declared method"
+    if not error and (headers != 1 or expected_classes != [classes]
+                      or classes != finished_classes or not ordered_classes or phase is not None):
+        error = (f"headers={headers}, class_defs_size={expected_classes}, "
+                 f"classes={classes}, finished_classes={finished_classes}, method phase={phase}")
+    return lines, error
+
+
+def dump_lines(tool, dex, select):
     with tempfile.TemporaryFile() as errors:
-        # -f describes the DEX even if it has no classes or string loads.
-        with subprocess.Popen([tool, "-d", "-f", dex], stdout=subprocess.PIPE, stderr=errors) as dump:
-            for line in dump.stdout:
-                plain = line.rstrip(b"\r\n")
-                if OPENED.fullmatch(line):
-                    opened += 1
-                elif plain == b"DEX file header:":
-                    headers += 1
-                elif count := CLASS_COUNT.fullmatch(line):
-                    expected_classes.append(int(count[1]))
-                elif item := CLASS.fullmatch(line):
-                    ordered_classes &= int(item[1]) == classes == finished_classes
-                    classes += 1
-                elif CLASS_END.fullmatch(line):
-                    ordered_classes &= classes == finished_classes + 1
-                    finished_classes += 1
-                    complete_methods &= method_code is None
-                    in_methods = False
-                elif classes == finished_classes + 1 and plain in METHOD_SECTIONS:
-                    complete_methods &= method_code is None
-                    in_methods = True
-                elif in_methods and plain == b"      code          -":
-                    complete_methods &= method_code is None
-                    method_code = "header"
-                elif method_code == "header" and DISASSEMBLY_START.fullmatch(line):
-                    method_code = "instructions"
-                elif method_code is not None and DISASSEMBLY_END.fullmatch(line):
-                    complete_methods &= method_code == "instructions"
-                    method_code = None
-                elif method_code == "instructions" and INSTRUCTION_ROW.match(line) and select(line):
-                    lines.append(line)
+        # -f describes even classless DEX; -n keeps free-form debug locals out of the text.
+        with subprocess.Popen([tool, "-d", "-f", "-n", dex], stdout=subprocess.PIPE, stderr=errors) as dump:
+            lines, error = scan_dump(dump.stdout, select)
             status = dump.wait()
         errors.seek(0)
         stderr = errors.read().decode(errors="replace").strip()
     if status or stderr:
         raise DexError(f"dexdump failed (exit {status}): {stderr or 'no diagnostic'}")
-    if (opened != 1 or headers != 1 or expected_classes != [classes] or classes != finished_classes
-            or not ordered_classes or not complete_methods or method_code is not None):
-        raise DexError(f"dexdump produced no recognizable complete DEX dump (exit {status}; "
-                       f"opened={opened}, headers={headers}, class_defs_size={expected_classes}, "
-                       f"classes={classes}, finished_classes={finished_classes}; "
-                       f"method disassembly complete={complete_methods and method_code is None})")
+    if error:
+        raise DexError(f"dexdump produced no recognizable complete DEX dump (exit {status}): {error}")
     return lines
 
 
