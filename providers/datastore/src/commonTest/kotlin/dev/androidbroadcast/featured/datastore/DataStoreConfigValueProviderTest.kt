@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.cash.turbine.test
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
+import dev.androidbroadcast.featured.contracts.assertClearUpdatesObserver
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
@@ -282,4 +283,7 @@ class DataStoreConfigValueProviderTest {
             assertEquals("third", result.value)
             assertEquals(ConfigValue.Source.LOCAL, result.source)
         }
+
+    @Test
+    fun clearUpdatesExistingObserver() = testScope.runTest { assertClearUpdatesObserver(createProvider()) }
 }

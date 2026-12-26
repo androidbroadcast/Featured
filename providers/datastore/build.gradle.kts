@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    id("dev.androidbroadcast.featured.internal.android-api-compat")
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.skie)
@@ -29,7 +30,6 @@ kotlin {
     }
 
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
@@ -43,7 +43,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":core"))
+            implementation(project(":legacy-core"))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.datastore.preferences)
         }
@@ -54,6 +54,7 @@ kotlin {
 
         @Suppress("unused")
         val commonTest by getting {
+            kotlin.srcDir("../test-contracts")
             dependencies {
                 implementation(libs.kotlin.test)
                 implementation(libs.kotlinx.coroutines.test)

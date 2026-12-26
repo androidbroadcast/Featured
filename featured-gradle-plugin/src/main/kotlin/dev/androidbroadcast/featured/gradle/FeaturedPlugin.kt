@@ -1,263 +1,103 @@
 package dev.androidbroadcast.featured.gradle
 
-import dev.androidbroadcast.featured.gradle.manifest.FEATURED_MANIFEST_CONFIGURATION_NAME
-import dev.androidbroadcast.featured.gradle.manifest.FEATURED_MANIFEST_USAGE
-import dev.androidbroadcast.featured.gradle.manifest.GENERATE_FEATURED_MANIFEST_TASK_NAME
-import dev.androidbroadcast.featured.gradle.manifest.GenerateFeaturedManifestTask
-import dev.androidbroadcast.featured.gradle.manifest.SCHEMA_VERSION
-import dev.androidbroadcast.featured.gradle.manifest.schemaMajorAttr
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.attributes.Usage
 import org.gradle.api.tasks.TaskProvider
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
-internal const val RESOLVE_FLAGS_TASK_NAME = "resolveFeatureFlags"
-internal const val VERIFY_EXPIRED_FLAGS_TASK_NAME = "verifyExpiredFlags"
-internal const val GENERATE_PROGUARD_TASK_NAME = "generateFeaturedProguardRules"
-internal const val GENERATE_IOS_CONST_VAL_TASK_NAME = "generateIosConstVal"
-internal const val GENERATE_XCCONFIG_TASK_NAME = "generateXcconfig"
-internal const val GENERATE_CONFIG_PARAM_TASK_NAME = "generateConfigParam"
+internal val featuredVersion: String by lazy {
+    checkNotNull(FeaturedPlugin::class.java.getResourceAsStream("/dev/androidbroadcast/featured/version.txt"))
+        .bufferedReader()
+        .use { it.readText().trim() }
+}
 
-/**
- * Gradle plugin (`dev.androidbroadcast.featured`) that:
- * 1. Exposes the `featured { }` DSL extension for declaring local and remote feature flags.
- * 2. Generates typed `ConfigParam` objects and ergonomic `ConfigValues` extension functions.
- * 3. Generates per-function R8 `-assumevalues` rules for local flags (dead-code elimination).
- * 4. Generates iOS constant-value files and xcconfig for Swift dead-code elimination.
- *
- * Usage in `build.gradle.kts`:
- * ```kotlin
- * plugins { id("dev.androidbroadcast.featured") }
- *
- * featured {
- *     localFlags {
- *         boolean("dark_mode", default = false) { category = "UI" }
- *     }
- *     remoteFlags {
- *         boolean("promo_banner", default = false) { description = "Show promo banner" }
- *     }
- * }
- * ```
- */
+public class FeaturedApplicationPlugin : Plugin<Project> {
+    override fun apply(target: Project) {
+        target.pluginManager.apply(FeaturedPlugin::class.java)
+        target.afterEvaluate {
+            val extension = target.extensions.getByType(FeaturedExtension::class.java)
+            // A KMP library may leave symbols open. A final application must close its entire graph.
+            if (extension.product == null) verifyUnboundNativeOutputs(target)
+            if (extension.product?.desktop.isNullOrEmpty()) verifyUnboundDesktopOutputs(target, extension)
+        }
+    }
+}
+
 public class FeaturedPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         val extension = target.extensions.create("featured", FeaturedExtension::class.java)
-        val resolveTask = registerResolveFlagsTask(target, extension)
-
-        val verifyTask = registerVerifyExpiredFlagsTask(target, extension, resolveTask)
-        registerConfigParamTask(target, extension, resolveTask, verifyTask)
-        val proguardTask = registerProguardTask(target, extension, resolveTask, verifyTask)
-        registerIosConstValTask(target, extension, resolveTask, verifyTask)
-        registerXcconfigTask(target, resolveTask, verifyTask)
-        val manifestTask = registerManifestTask(target, resolveTask)
-        registerFeaturedManifestConfiguration(target, manifestTask)
-        target.plugins.withId("com.android.application") {
-            wireProguardToApplicationVariants(target, proguardTask)
+        extension.configureContracts = { wirePolicyContracts(target, extension) }
+        wireTestPolicies(target, extension)
+        val outputs = mutableSetOf<Pair<String, String>>()
+        var desktop = false
+        extension.configureProduct = { product ->
+            if (product.desktop.isNotEmpty()) wireDesktopPolicies(target, extension, product) { desktop = true }
+            wireNativePolicies(target, product, outputs)
         }
-        target.plugins.withId("com.android.library") {
-            wireProguardToLibraryVariants(target, proguardTask)
+        extension.inspector.configureDesktop = { wireDesktopInspector(target, it) }
+        extension.inspector.configureIos = { wireIosInspector(target) }
+        target.pluginManager.apply(CompilerSupport::class.java)
+        val contexts = mutableSetOf<Context>()
+        val owner = target.path
+
+        fun generate(
+            context: Context? = null,
+            common: Boolean = false,
+            native: Boolean = false,
+        ): TaskProvider<GenerateConfigParamTask> {
+            val suffix = context?.name?.replaceFirstChar { it.uppercase() }.orEmpty()
+            val output = target.layout.buildDirectory.dir("generated/featured/${context?.name ?: "commonMain"}")
+            val sources = target.provider { extension.render(owner, context, common, native) }
+            return target.tasks.register("generateConfigParam$suffix", GenerateConfigParamTask::class.java) {
+                it.group = "featured"
+                it.outputDir.set(output)
+                it.sources.set(sources)
+            }
         }
-        target.plugins.withId("com.android.kotlin.multiplatform.library") {
-            wireProguardToKmpLibraryVariants(target, proguardTask)
+        target.pluginManager.withPlugin("application") {
+            val check = verifyKeys(target, "jvm", target.configurations.getByName("runtimeClasspath"), extension)
+            target.tasks.matching { it.name == "jar" || it.name == "run" }.configureEach { it.dependsOn(check) }
         }
-    }
-
-    private fun registerResolveFlagsTask(
-        target: Project,
-        extension: FeaturedExtension,
-    ): TaskProvider<ResolveFlagsTask> =
-        target.tasks.register(RESOLVE_FLAGS_TASK_NAME, ResolveFlagsTask::class.java) { task ->
-            task.group = "featured"
-            task.description = "Resolves feature flags declared in the featured { } DSL for '${target.path}'."
-            task.moduleName.set(target.path)
-            task.outputFile.set(target.layout.buildDirectory.file("featured/flags.txt"))
-            // Use lazy providers so the descriptors are evaluated after the build script's
-            // featured { } block has run. This ensures that changes to flag defaults are
-            // reflected in the task's @Input fingerprint and correctly invalidate the build cache.
-            task.localFlagDescriptors.set(target.provider { extension.localFlags.toDescriptors() })
-            task.remoteFlagDescriptors.set(target.provider { extension.remoteFlags.toDescriptors() })
+        target.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+            wireGeneratedSourcesToKotlinJvm(target, generate().flatMap { it.outputDir })
         }
-
-    private fun registerVerifyExpiredFlagsTask(
-        target: Project,
-        extension: FeaturedExtension,
-        resolveTask: TaskProvider<ResolveFlagsTask>,
-    ): TaskProvider<VerifyExpiredFlagsTask> =
-        target.tasks.register(VERIFY_EXPIRED_FLAGS_TASK_NAME, VerifyExpiredFlagsTask::class.java) { task ->
-            task.group = "featured"
-            task.description = "Verifies feature flags whose expiresAt date is in the past for '${target.path}'."
-            task.flagsFile.set(resolveTask.flatMap { it.outputFile })
-            task.mode.set(target.provider { extension.expiredFlagsMode })
-            task.dependsOn(resolveTask)
-        }
-
-    private fun registerConfigParamTask(
-        target: Project,
-        extension: FeaturedExtension,
-        resolveTask: TaskProvider<ResolveFlagsTask>,
-        verifyTask: TaskProvider<VerifyExpiredFlagsTask>,
-    ) {
-        target.tasks.register(GENERATE_CONFIG_PARAM_TASK_NAME, GenerateConfigParamTask::class.java) { task ->
-            task.group = "featured"
-            task.description =
-                "Generates ConfigParam objects and ConfigValues extension functions for '${target.path}'."
-            task.flagsFile.set(resolveTask.flatMap { it.outputFile })
-            task.modulePath.set(target.path)
-            // Use lazy providers so the generation { } settings are read after the build
-            // script's featured { } block has run and participate in the @Input fingerprint.
-            // A provider returning null leaves the @Optional class-name property absent.
-            task.localPackageName.set(target.provider { extension.localPackageName() })
-            task.localClassName.set(target.provider { extension.localClassName() })
-            task.localVisibility.set(target.provider { extension.localVisibility() })
-            task.remotePackageName.set(target.provider { extension.remotePackageName() })
-            task.remoteClassName.set(target.provider { extension.remoteClassName() })
-            task.remoteVisibility.set(target.provider { extension.remoteVisibility() })
-            task.outputDir.set(target.layout.buildDirectory.dir("generated/featured/commonMain"))
-            task.dependsOn(resolveTask)
-            task.dependsOn(verifyTask)
-        }
-    }
-
-    private fun registerProguardTask(
-        target: Project,
-        extension: FeaturedExtension,
-        resolveTask: TaskProvider<ResolveFlagsTask>,
-        verifyTask: TaskProvider<VerifyExpiredFlagsTask>,
-    ): TaskProvider<GenerateProguardRulesTask> =
-        target.tasks.register(GENERATE_PROGUARD_TASK_NAME, GenerateProguardRulesTask::class.java) { task ->
-            task.group = "featured"
-            task.description = "Generates ProGuard/R8 -assumevalues rules for local flags in '${target.path}'."
-            task.scanResultFile.set(resolveTask.flatMap { it.outputFile })
-            task.modulePath.set(target.path)
-            // Rules target the local extensions file, so the local section's package applies.
-            task.packageName.set(target.provider { extension.localPackageName() })
-            task.outputFile.set(target.layout.buildDirectory.file("featured/proguard-featured.pro"))
-            task.dependsOn(resolveTask)
-            task.dependsOn(verifyTask)
-        }
-
-    private fun registerIosConstValTask(
-        target: Project,
-        extension: FeaturedExtension,
-        resolveTask: TaskProvider<ResolveFlagsTask>,
-        verifyTask: TaskProvider<VerifyExpiredFlagsTask>,
-    ) {
-        target.tasks.register(GENERATE_IOS_CONST_VAL_TASK_NAME, GenerateIosConstValTask::class.java) { task ->
-            task.group = "featured"
-            task.description = "Generates iOS const val declarations for local flags in '${target.path}'."
-            task.scanResultFile.set(resolveTask.flatMap { it.outputFile })
-            task.packageName.set(target.provider { extension.localPackageName() })
-            task.iosMainOutputFile.set(
-                target.layout.buildDirectory.file("generated/featured/iosMain/FeatureFlagOverrides.kt"),
-            )
-            task.commonMainOutputFile.set(
-                target.layout.buildDirectory.file("generated/featured/commonMain/FeatureFlagExpect.kt"),
-            )
-            task.dependsOn(resolveTask)
-            task.dependsOn(verifyTask)
-        }
-    }
-
-    // Effective generation { } settings: section override → featured { generation { } }
-    // default → built-in default. Validation happens at resolution so error messages name
-    // the exact DSL property.
-
-    private fun FeaturedExtension.localPackageName() = resolvePackageName(localFlags.generation, generation, "localFlags")
-
-    private fun FeaturedExtension.localClassName() = resolveClassName(localFlags.generation, generation, "localFlags")
-
-    private fun FeaturedExtension.localVisibility() = resolveVisibility(localFlags.generation, generation)
-
-    private fun FeaturedExtension.remotePackageName() = resolvePackageName(remoteFlags.generation, generation, "remoteFlags")
-
-    private fun FeaturedExtension.remoteClassName() = resolveClassName(remoteFlags.generation, generation, "remoteFlags")
-
-    private fun FeaturedExtension.remoteVisibility() = resolveVisibility(remoteFlags.generation, generation)
-
-    private fun registerXcconfigTask(
-        target: Project,
-        resolveTask: TaskProvider<ResolveFlagsTask>,
-        verifyTask: TaskProvider<VerifyExpiredFlagsTask>,
-    ) {
-        target.tasks.register(GENERATE_XCCONFIG_TASK_NAME, GenerateXcconfigTask::class.java) { task ->
-            task.group = "featured"
-            task.description = "Generates FeatureFlags.generated.xcconfig for iOS in '${target.path}'."
-            task.scanResultFile.set(resolveTask.flatMap { it.outputFile })
-            task.outputFile.set(target.layout.buildDirectory.file("featured/FeatureFlags.generated.xcconfig"))
-            task.dependsOn(resolveTask)
-            task.dependsOn(verifyTask)
-        }
-    }
-
-    private fun registerManifestTask(
-        target: Project,
-        resolveTask: TaskProvider<ResolveFlagsTask>,
-    ): TaskProvider<GenerateFeaturedManifestTask> =
-        target.tasks.register(
-            GENERATE_FEATURED_MANIFEST_TASK_NAME,
-            GenerateFeaturedManifestTask::class.java,
-        ) { task ->
-            task.group = "featured"
-            task.description = "Generates featured-manifest.json for '${target.path}'."
-            task.flagsFile.set(resolveTask.flatMap { it.outputFile })
-            // Snapshot target.path at configuration time — Project must not be captured by
-            // task state to remain Configuration Cache compliant.
-            task.modulePath.set(target.path)
-            task.outputFile.convention(
-                target.layout.buildDirectory.file("featured/featured-manifest.json"),
-            )
-            task.dependsOn(resolveTask)
-        }
-
-    private fun registerFeaturedManifestConfiguration(
-        target: Project,
-        manifestTask: TaskProvider<GenerateFeaturedManifestTask>,
-    ) {
-        // Register the schemaMajorAttr in the project's attribute schema so that Gradle's
-        // dependency resolution can match it precisely between producer and consumer.
-        target.dependencies.attributesSchema.attribute(schemaMajorAttr)
-
-        val manifestConfiguration =
-            target.configurations.consumable(
-                FEATURED_MANIFEST_CONFIGURATION_NAME,
-            ) { config ->
-                config.attributes {
-                    it.attribute(
-                        Usage.USAGE_ATTRIBUTE,
-                        target.objects.named(Usage::class.java, FEATURED_MANIFEST_USAGE),
-                    )
-                    // Use SCHEMA_VERSION constant — not a hardcoded literal — so that a future bump
-                    // automatically flows through to the attribute without a separate edit here.
-                    it.attribute(schemaMajorAttr, SCHEMA_VERSION)
+        target.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+            wireGeneratedSourcesToKmp(target, generate(common = true).flatMap { it.outputDir })
+            val kotlin = target.extensions.getByType(KotlinMultiplatformExtension::class.java)
+            kotlin.targets.all { platform ->
+                if (platform.platformType != KotlinPlatformType.common) {
+                    val context = Context(platform.name, true)
+                    contexts += context
+                    val task = generate(context, native = platform.platformType == KotlinPlatformType.native)
+                    platform.compilations.matching { it.name == "main" }.all { compilation ->
+                        compilation.defaultSourceSet.kotlin.srcDir(task.flatMap { it.outputDir })
+                    }
                 }
             }
-
-        // Wire the manifest file as an outgoing artifact. The provider chain already carries
-        // the task dependency; builtBy is explicit for IDE / --dry-run readability.
-        target.artifacts.add(
-            FEATURED_MANIFEST_CONFIGURATION_NAME,
-            manifestTask.flatMap { it.outputFile },
-        ) { artifact ->
-            artifact.builtBy(manifestTask)
         }
-
-        // Maven-publish guard intentionally omitted (verified 2026-05-18 via KMP smoke test).
-        //
-        // The `java`, `java-library`, `kotlinMultiplatform`, and `com.android.library` software
-        // components do NOT auto-publish arbitrary consumable configurations. Each component
-        // exposes only the variants it explicitly added via `addVariantsFromConfiguration` —
-        // typically `apiElements` / `runtimeElements` for Java, target-specific
-        // `*ApiElements` / `*RuntimeElements` for KMP, build-type variants for AGP.
-        //
-        // The `featuredManifest` configuration is never registered with any of these components,
-        // so it does not appear in published Maven metadata. A guard via
-        // `withVariantsFromConfiguration(...) { skip() }` is not only unnecessary — it actively
-        // throws `Variant for configuration 'featuredManifest' does not exist in component`
-        // during publication because `withVariantsFromConfiguration` requires the variant to
-        // have been added first.
-        //
-        // The KMP smoke fixture (`kmp-publish-project`) and `FeaturedKmpPublicationTest` verify
-        // this invariant: a KMP module that applies both `dev.androidbroadcast.featured` and
-        // `maven-publish` produces module metadata with no `featured-manifest` Usage variant.
+        target.pluginManager.withPlugin("com.android.library") {
+            wireAndroid(target, extension, contexts, false) { generate(it) }
+        }
+        target.pluginManager.withPlugin("com.android.application") {
+            wireAndroid(target, extension, contexts, true) { generate(it) }
+        }
+        target.afterEvaluate {
+            val android = target.pluginManager.hasPlugin("com.android.application")
+            extension.validate(owner, contexts, android)
+            extension.product?.let {
+                val variants =
+                    if (android) {
+                        contexts
+                            .filterNot { context ->
+                                context.kmp
+                            }.map { context -> context.name }
+                            .toSet()
+                    } else {
+                        emptySet()
+                    }
+                it.validate(variants, outputs, desktop)
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    id("dev.androidbroadcast.featured.internal.android-api-compat")
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.kover)
@@ -9,6 +10,9 @@ plugins {
 
 kotlin {
     explicitApi()
+    compilerOptions {
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
+    }
     jvmToolchain(17)
 
     android {
@@ -17,8 +21,14 @@ kotlin {
             libs.versions.android.compileSdk
                 .get()
                 .toInt()
+        aarMetadata {
+            minCompileSdk =
+                libs.versions.alpha.minCompileSdk
+                    .get()
+                    .toInt()
+        }
         minSdk =
-            libs.versions.android.minSdk
+            libs.versions.alpha.minSdk
                 .get()
                 .toInt()
         compilerOptions {
@@ -27,7 +37,6 @@ kotlin {
     }
 
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
@@ -41,6 +50,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(libs.alpha.stdlib)
             api(projects.core)
         }
 
@@ -61,7 +71,7 @@ mavenPublishing {
     )
     pom {
         name.set("Featured Testing")
-        description.set("Testing utilities for Featured – FakeConfigValues and test DSL for KMP")
+        description.set("In-memory sessions and staged remote configuration for Featured")
         inceptionYear.set("2024")
         url.set("https://github.com/AndroidBroadcast/Featured")
         licenses {
@@ -88,11 +98,6 @@ mavenPublishing {
 
 kover {
     reports {
-        filters {
-            excludes {
-                classes("*Test*", "*Mock*", "*Fake*")
-            }
-        }
 
         total {
             html {

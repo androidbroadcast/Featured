@@ -9,13 +9,14 @@ plugins {
 kotlin {
     explicitApi()
     jvmToolchain(17)
+    sourceSets.test { kotlin.srcDir("../test-contracts") }
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":legacy-core"))
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.kotlin.test)

@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
+    id("dev.androidbroadcast.featured.internal.android-api-compat")
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.skie)
@@ -17,6 +18,9 @@ plugins {
 
 kotlin {
     explicitApi()
+    compilerOptions {
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
+    }
 
     android {
         namespace = "dev.androidbroadcast.featured.core"
@@ -24,8 +28,14 @@ kotlin {
             libs.versions.android.compileSdk
                 .get()
                 .toInt()
+        aarMetadata {
+            minCompileSdk =
+                libs.versions.alpha.minCompileSdk
+                    .get()
+                    .toInt()
+        }
         minSdk =
-            libs.versions.android.minSdk
+            libs.versions.alpha.minSdk
                 .get()
                 .toInt()
         compilerOptions {
@@ -35,7 +45,6 @@ kotlin {
 
     val xcf = XCFramework("FeaturedCore")
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
@@ -50,7 +59,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.kotlinx.coroutines.core)
+            api(libs.alpha.stdlib)
+            api(libs.kotlinx.coroutines.core)
         }
 
         @Suppress("unused")

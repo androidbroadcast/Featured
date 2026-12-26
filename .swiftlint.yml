@@ -7,6 +7,7 @@ opt_in_rules:
 
 included:
   - iosApp/iosApp
+  - iosApp/iosAppUITests
 
 excluded:
   - iosApp/iosApp.xcodeproj

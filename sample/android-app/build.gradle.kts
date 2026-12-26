@@ -1,7 +1,11 @@
 plugins {
     alias(libs.plugins.androidApplication)
+    id("dev.androidbroadcast.featured.application")
     alias(libs.plugins.composeCompiler)
+    id("checkout-lab.policies")
 }
+
+apply(from = "../local-artifacts.gradle.kts")
 
 android {
     namespace = "dev.androidbroadcast.featured.sample.app"
@@ -20,8 +24,9 @@ android {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = providers.gradleProperty("VERSION_NAME").get()
     }
 
     compileOptions {
@@ -31,6 +36,21 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
+    sourceSets.named("debug") {
+        kotlin.directories.add("../debug/kotlin")
+    }
+    sourceSets.named("testDebug") {
+        kotlin.directories.add("../debugTest/kotlin")
+    }
+    sourceSets.matching { it.name == "testRelease" }.configureEach {
+        kotlin.directories.add("../releaseTest/kotlin")
     }
 
     buildTypes {
@@ -46,11 +66,15 @@ android {
 
 dependencies {
     implementation(project(":sample:shared"))
-    implementation(project(":featured-debug-ui"))
-    implementation(project(":featured-platform"))
-    implementation(project(":providers:datastore"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
-    // viewModel { } composable used in setContent to scope VMs to the Activity ViewModelStore.
-    implementation(libs.androidx.lifecycle.viewmodelCompose)
+    debugImplementation(libs.compose.foundation)
+    debugImplementation(libs.compose.material3)
+    testImplementation(libs.compose.ui.test)
+    testImplementation(libs.robolectric)
+    androidTestImplementation(project(":featured-testing-junit4"))
+    androidTestImplementation(libs.androidx.testExt.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.compose.ui.test)
+    androidTestImplementation(libs.androidx.espresso.core)
 }

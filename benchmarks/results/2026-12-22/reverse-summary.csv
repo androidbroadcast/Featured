@@ -1,0 +1,13 @@
+n,case,mode,runs,min_ms,median_ms,max_ms,paired_delta_plain_ms,paired_delta_no_ir_ms,configuration,verify,generated,compiled,cached,r8,daemon_starts
+10,clean,plain,6,3717.1,4123.77,4636.94,0.0,,reused,-,0,50,0,ran,0
+10,clean,no-ir,6,4600.79,4797.6,5931.52,771.15,,reused,ran,50,50,0,ran,0
+10,clean,ir,6,4372.02,4462.38,4838.23,416.59,-293.96,reused,ran,50,50,0,ran,0
+50,clean,plain,6,4131.65,4512.02,5141.35,0.0,,reused,-,0,50,0,ran,0
+50,clean,no-ir,6,5520.4,5718.89,6423.84,1203.69,,reused,ran,50,50,0,ran,0
+50,clean,ir,6,5580.98,5714.66,6196.95,1421.66,11.9,reused,ran,50,50,0,ran,0
+100,clean,plain,6,3965.97,4655.78,4904.31,0.0,,reused,-,0,50,0,ran,0
+100,clean,no-ir,6,5871.51,5998.16,6502.26,1509.43,,reused,ran,50,50,0,ran,0
+100,clean,ir,6,5999.94,6073.38,6185.58,1428.49,42.77,reused,ran,50,50,0,ran,0
+1000,clean,plain,6,4742.1,4840.97,5580.17,0.0,,reused,-,0,50,0,ran,0
+1000,clean,no-ir,6,7531.41,7815.57,8474.9,2775.83,,reused,ran,50,50,0,ran,0
+1000,clean,ir,6,7402.33,7634.11,8019.98,2644.48,-210.31,reused,ran,50,50,0,ran,0

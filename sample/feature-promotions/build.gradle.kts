@@ -1,3 +1,5 @@
+import dev.androidbroadcast.featured.gradle.FeaturedVisibility
+import dev.androidbroadcast.featured.gradle.FlagCategory
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -5,6 +7,8 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
     id("dev.androidbroadcast.featured")
 }
+
+apply(from = "../local-artifacts.gradle.kts")
 
 kotlin {
     jvmToolchain(17)
@@ -24,7 +28,6 @@ kotlin {
         }
     }
 
-    iosX64()
     iosArm64()
     iosSimulatorArm64()
 
@@ -33,22 +36,17 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
-            api(libs.kotlinx.coroutines.core)
-            // PromotionsFlagsViewModel is in this module's public API surface.
-            api(libs.androidx.lifecycle.viewmodel)
         }
     }
-
-    sourceSets.commonMain.get().kotlin.srcDir(
-        tasks.named("generateConfigParam").map { it.outputs.files.singleFile },
-    )
 }
 
 featured {
-    remoteFlags {
-        boolean("promo_banner_enabled", default = false) {
-            description = "Show the promotional banner on the main screen"
-            category = "promotions"
+    packageName = "dev.androidbroadcast.featured.sample.promotions"
+    visibility = FeaturedVisibility.PUBLIC
+    flags("PromotionsFlags") {
+        "promoBanner"(key = "promo.banner", default = false) {
+            category(FlagCategory.Rollout)
+            remoteKey("promo")
         }
     }
 }

@@ -1,145 +1,124 @@
 # Featured
 
-[![CI](https://github.com/AndroidBroadcast/Featured/actions/workflows/ci.yml/badge.svg)](https://github.com/AndroidBroadcast/Featured/actions/workflows/ci.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/dev.androidbroadcast.featured/featured-core.svg?label=Maven%20Central)](https://central.sonatype.com/search?q=dev.androidbroadcast.featured)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flags that work offline. Start with a local default, then roll out a feature remotely without changing the Kotlin code that reads it.
 
-Featured is a type-safe, reactive feature-flag and configuration management library for Kotlin Multiplatform — Android, iOS (via SKIE), and JVM.
+[Documentation](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
-## Highlights
+**Maven Central:** the setup below uses [2.0.0-alpha01](docs/specs/2.0-alpha01/07-integration.md).
+**Local candidate:** [2.0.0-alpha02](docs/specs/2.0-alpha02/integration.md) is not published.
+It adds [application profiles](docs/specs/2.0/README.md), so two applications can keep
+different branches of the same compiled KMP feature, and changes how Boolean flags
+are read. Use the candidate guide to reproduce the standalone Android, iOS and Desktop
+checks and migrate from alpha01.
 
-- **Type-safe flags** — declared in the Gradle DSL, accessed via generated typed extensions on `ConfigValues`. No string keys, no unchecked casts.
-- **Dead-code elimination in release builds** — a flag with `default = false` makes the guarded code unreachable. The Gradle plugin emits R8 `-assumevalues` rules (Android/JVM) and an xcconfig with `DISABLE_<FLAG>` Swift compilation conditions (iOS), so the respective compilers physically strip disabled branches from release binaries.
-- **Reactive** — every value is observable via `Flow`; Compose and SwiftUI/Combine integrations included.
-- **Multiple providers** — DataStore, SharedPreferences, NSUserDefaults, JavaPreferences, Firebase Remote Config, ConfigCat, or a custom one.
-- **Debug UI** — a ready-made Compose screen for overriding flags at runtime.
+## 1. Add Featured
 
-## Platform stability
+In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#repositories), include `mavenCentral()` in both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`. Merge **one** snippet into your module’s `build.gradle.kts`.
 
-| Platform | Status |
-|---|---|
-| Android | **Stable** |
-| iOS (SKIE / DCE) | **Preview** |
-| JVM | **Preview** |
-
-*Preview* means the platform is functional but its public API may change in minor releases without a major version bump. *Stable* platforms follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## Quick example
+**Android app** · minSdk 23+ · compileSdk 36+
 
 ```kotlin
-// build.gradle.kts — declare the flag
 plugins {
-    id("dev.androidbroadcast.featured") version "<version>"
+    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha01"
 }
 
 dependencies {
-    implementation(platform("dev.androidbroadcast.featured:featured-bom:<version>"))
-    implementation("dev.androidbroadcast.featured:featured-core")
-    implementation("dev.androidbroadcast.featured:featured-datastore-provider")
+    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+}
+```
+
+**Kotlin Multiplatform library**
+
+```kotlin
+plugins {
+    id("dev.androidbroadcast.featured") version "2.0.0-alpha01"
 }
 
+dependencies {
+    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+}
+```
+
+## 2. Declare a flag
+
+In the same `build.gradle.kts`, keep the classic checkout by default.
+
+```kotlin
 featured {
-    localFlags {
-        boolean("new_checkout", default = false) {
-            description = "Enable the new checkout flow"
+    packageName = "example.checkout"
+    flags("CheckoutFlags") {
+        "newCheckout"(key = "checkout.enabled", default = false) {
+            remoteKey("checkout_enabled")
         }
     }
 }
 ```
 
-```kotlin
-// Application.kt — wire up ConfigValues once
-val dataStore = PreferenceDataStoreFactory.create { context.dataStoreFile("feature_flags.preferences_pb") }
+## 3. Read it in Kotlin
 
-val configValues = ConfigValues(
-    localProvider = DataStoreConfigValueProvider(dataStore),
-)
-```
+Build once to generate the Kotlin API. Use `src/main/kotlin` on Android or `src/commonMain/kotlin` in a shared module.
 
 ```kotlin
-// Read the generated extension anywhere
-val isEnabled: Boolean = configValues.isNewCheckoutEnabled()
-```
+import dev.androidbroadcast.featured.ConfigReader
+import dev.androidbroadcast.featured.Featured
+import example.checkout.isNewCheckoutEnabled
 
-## Customizing generated code
+internal fun checkoutRoute(flags: ConfigReader): String =
+    if (flags.isNewCheckoutEnabled()) "checkout/v2" else "checkout"
 
-By default the plugin generates `internal` objects named `GeneratedLocalFlags<ModuleSuffix>` /
-`GeneratedRemoteFlags<ModuleSuffix>` in the `dev.androidbroadcast.featured.generated` package.
-The `generation { }` block overrides the package, class names, and visibility — module-wide in
-`featured { }` and per section inside `localFlags { }` / `remoteFlags { }` (section values win):
-
-```kotlin
-import dev.androidbroadcast.featured.gradle.FeaturedVisibility
-
-featured {
-    generation {                                  // module-wide defaults
-        packageName = "com.example.checkout.flags"
-        visibility = FeaturedVisibility.INTERNAL
-    }
-    localFlags {
-        generation {                              // overrides for local flags only
-            className = "CheckoutLocalFlags"      // exact name, no module suffix appended
-            visibility = FeaturedVisibility.PUBLIC
-        }
-        boolean("new_checkout", default = false)
+suspend fun tryCheckout() {
+    Featured.create().use { session ->
+        println(checkoutRoute(session.configValues)) // checkout
     }
 }
 ```
 
-The generated `.kt` file is named after the custom class name. With a custom name the
-module-suffix-based JVM-name uniqueness no longer applies — make sure two modules don't
-generate the same package + class name. ProGuard/R8 `-assumevalues` rules and the iOS
-const-val files automatically follow the local section's effective package, so release-build
-dead-code elimination keeps working with custom packages.
+Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, open one session per user and close it on sign-out.
 
-## Multi-module pattern
+## Switch screens in Compose · local alpha02 candidate
 
-In a multi-module app, construct one `ConfigValues` per feature module plus one debug aggregator,
-all sharing the same `LocalConfigValueProvider`:
+With the current generator and the matching `featured-compose` module, subscribe to the group.
+Read its flags through the same generated getter as in plain Kotlin. The live reader supplies
+the first frame until the first group snapshot arrives. This requires an immutable provider
+version. See the [sample](sample/shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt)
+and the [published alpha01 example](https://github.com/androidbroadcast/Featured/wiki/V2-Compose#switch-checkout-screens).
 
 ```kotlin
-// Construct one ConfigValues per feature module + one debug aggregator, all over a shared provider
-val sharedLocal: LocalConfigValueProvider = defaultLocalProvider(applicationContext)
-
-val checkoutConfig = ConfigValues(localProvider = sharedLocal)
-val promotionsConfig = ConfigValues(localProvider = sharedLocal)
-val uiConfig = ConfigValues(localProvider = sharedLocal)
-
-// Debug-only aggregator that the FeatureFlagsDebugScreen drives
-val debugConfig = ConfigValues(localProvider = sharedLocal)
-
-FeatureFlagsDebugScreen(
-    configValues = debugConfig,
-    registry = GeneratedFeaturedRegistry.all,
-)
+val reader: ConfigReader = values.collectAsState(CheckoutFlags).value ?: values
+if (reader.isNewCheckoutEnabled()) NewCheckoutScreen() else ClassicCheckoutScreen()
 ```
 
-Each feature module owns its own `ConfigValues` and observes only its own flags (via public
-observe-bridge extensions). The generated `GeneratedLocalFlagsX` / `GeneratedRemoteFlagsX` objects
-are `internal` to their module — cross-module flag listing flows exclusively through
-`GeneratedFeaturedRegistry.all`, which is built from the per-module manifests by the aggregator
-plugin. The single source of truth for stored overrides is the shared `LocalConfigValueProvider`,
-so writes from any instance propagate to every other one through its reactive `observe` flow.
+## Configure the rollout
 
-## Documentation
+Only an explicit force can make a flag constant. For branch removal, keep the generated
+getter directly in the condition and optimize the final application. See the
+[platform requirements](docs/specs/2.0/removal.md).
 
-Full documentation lives in the [Wiki](https://github.com/AndroidBroadcast/Featured/wiki):
+Add a snippet after `remoteKey(...)` inside `"newCheckout"`. Use your [Android variant](https://github.com/androidbroadcast/Featured/wiki/V2-Builds) or [Kotlin Multiplatform target](https://github.com/androidbroadcast/Featured/wiki/V2-Multiplatform) names.
 
-- [Getting Started](https://github.com/AndroidBroadcast/Featured/wiki/Getting-Started)
-- [Installation](https://github.com/AndroidBroadcast/Featured/wiki/Installation)
-- [Providers](https://github.com/AndroidBroadcast/Featured/wiki/Providers)
-- [Release Optimization (DCE)](https://github.com/AndroidBroadcast/Featured/wiki/Release-Optimization) — how flags get stripped from release binaries
-- [iOS Usage](https://github.com/AndroidBroadcast/Featured/wiki/iOS-Usage)
-- [Best Practices](https://github.com/AndroidBroadcast/Featured/wiki/Best-Practices)
+```kotlin
+// Android
+defaultFor("debug", true)  // The server can still turn it off.
+forceFor("release", false) // Always show the classic screen.
+```
 
-## Contributing
+```kotlin
+// Kotlin Multiplatform
+defaultFor(target("jvm"), true) // Enable by default on JVM only.
+```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+For a [server-controlled rollout](https://github.com/androidbroadcast/Featured/wiki/V2-Resolution#choose-a-resolver), import `dev.androidbroadcast.featured.gradle.Resolver` in `build.gradle.kts`.
 
-## Security
+```kotlin
+resolver(Resolver.RemoteRequired) // Off until the server returns true.
+```
 
-See [SECURITY.md](SECURITY.md).
+## How it works
 
-## License
+- **Typed values.** Use a [default value](https://github.com/androidbroadcast/Featured/wiki/V2-Flags#add-more-types) of type `Boolean`, `Int`, `Long`, `Double` or `String`. Android and JVM app builds also catch [duplicate keys across modules](https://github.com/androidbroadcast/Featured/wiki/V2-Modules).
+- **Reads stay in memory.** You decide when to [fetch and activate changes](https://github.com/androidbroadcast/Featured/wiki/V2-Updates) from [Firebase](https://github.com/androidbroadcast/Featured/wiki/V2-Firebase) or [your own provider](https://github.com/androidbroadcast/Featured/wiki/V2-Providers).
+- **Snapshots.** [Take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions#take-one-snapshot-per-order) to keep the same screen and cart limit for an entire order.
+- **Test both paths.** [Set a flag in a test](https://github.com/androidbroadcast/Featured/wiki/V2-Testing) or [enable overrides in a QA build](https://github.com/androidbroadcast/Featured/wiki/V2-Overrides).
+- **Inspect flags in a debug build.** [Featured Inspector](featured-inspector/README.md) groups flags by feature on Android, iOS and Desktop. Search by key or Kotlin name, open a flag to see how its value was resolved and test a local override.
 
-MIT — see [LICENSE](LICENSE).
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

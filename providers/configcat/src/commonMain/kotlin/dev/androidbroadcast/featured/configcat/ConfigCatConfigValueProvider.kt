@@ -4,6 +4,7 @@ import com.configcat.ConfigCatClient
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
 import dev.androidbroadcast.featured.RemoteConfigValueProvider
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.reflect.KClass
 
 /**
@@ -54,7 +55,12 @@ public class ConfigCatConfigValueProvider(
      * @param activate Ignored — ConfigCat activates values on every [forceRefresh] call.
      */
     override suspend fun fetch(activate: Boolean) {
-        client.forceRefresh()
+        val result = client.forceRefresh()
+        if (!result.isSuccess) {
+            val cause = result.errorException
+            if (cause is CancellationException) throw cause
+            throw IllegalStateException("ConfigCat refresh failed (${result.errorCode}): ${result.error.orEmpty()}", cause)
+        }
     }
 
     @Suppress("UNCHECKED_CAST")

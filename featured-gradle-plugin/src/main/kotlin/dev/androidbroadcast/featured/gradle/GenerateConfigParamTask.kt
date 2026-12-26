@@ -2,127 +2,129 @@ package dev.androidbroadcast.featured.gradle
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.provider.Property
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 
-/**
- * Gradle task that reads the [ResolveFlagsTask] output and generates four Kotlin source files:
- *
- * - `GeneratedLocalFlags<Suffix>.kt` — object with one `ConfigParam` per local flag.
- * - `GeneratedRemoteFlags<Suffix>.kt` — object with one `ConfigParam` per remote flag.
- * - `GeneratedLocalFlagExtensions<Suffix>.kt` / `GeneratedRemoteFlagExtensions<Suffix>.kt` —
- *   extension functions on `ConfigValues`, one per flag. The suffix is derived from
- *   [modulePath] (e.g. `SampleFeatureCheckout`) so that each module's file produces a
- *   unique JVM class name.
- *
- * Package, object names, and visibility follow the effective `generation { }` DSL settings
- * carried by the `local*` / `remote*` properties; [FeaturedPlugin] resolves the section /
- * module-wide fallback chain before wiring them.
- *
- * All files are written to [outputDir] (`build/generated/featured/commonMain/`).
- * Add [outputDir] to the Kotlin compilation source set:
- * ```kotlin
- * kotlin {
- *     sourceSets.commonMain.get().kotlin.srcDir(
- *         tasks.named("generateConfigParam").map { it.outputDir }
- *     )
- * }
- * ```
- */
 @CacheableTask
 public abstract class GenerateConfigParamTask : DefaultTask() {
-    /** The flag report produced by [ResolveFlagsTask]. */
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val flagsFile: RegularFileProperty
+    @get:Input public abstract val sources: MapProperty<String, String>
 
-    /** The Gradle module path (e.g. `":sample:feature-checkout"`) used to derive the file-name suffix. */
-    @get:Input
-    public abstract val modulePath: Property<String>
-
-    /** Effective package for the local flags object and its extensions file. */
-    @get:Input
-    public abstract val localPackageName: Property<String>
-
-    /** Custom local flags object name; absent → `GeneratedLocalFlags<Suffix>`. */
-    @get:Input
-    @get:Optional
-    public abstract val localClassName: Property<String>
-
-    /** Effective visibility for the local flags object and its extensions. */
-    @get:Input
-    public abstract val localVisibility: Property<FeaturedVisibility>
-
-    /** Effective package for the remote flags object and its extensions file. */
-    @get:Input
-    public abstract val remotePackageName: Property<String>
-
-    /** Custom remote flags object name; absent → `GeneratedRemoteFlags<Suffix>`. */
-    @get:Input
-    @get:Optional
-    public abstract val remoteClassName: Property<String>
-
-    /** Effective visibility for the remote flags object and its extensions. */
-    @get:Input
-    public abstract val remoteVisibility: Property<FeaturedVisibility>
-
-    /** Output directory receiving the generated `.kt` files. */
-    @get:OutputDirectory
-    public abstract val outputDir: DirectoryProperty
-
-    init {
-        // Conventions cover direct task usage; FeaturedPlugin always wires the resolved
-        // DSL values explicitly.
-        localPackageName.convention(ConfigParamGenerator.DEFAULT_PACKAGE)
-        remotePackageName.convention(ConfigParamGenerator.DEFAULT_PACKAGE)
-        localVisibility.convention(FeaturedVisibility.INTERNAL)
-        remoteVisibility.convention(FeaturedVisibility.INTERNAL)
-    }
+    @get:OutputDirectory public abstract val outputDir: DirectoryProperty
 
     @TaskAction
     public fun generate() {
-        val entries = flagsFile.parseLocalFlagEntries()
-        val dir = outputDir.get().asFile
-        // Clean before writing — custom class names change the output file names between
-        // runs, so stale files from previous runs must be removed to avoid duplicate-class
-        // compile errors.
-        dir.deleteRecursively()
-        dir.mkdirs()
-
-        val path = modulePath.get()
-        val localCodegen = ObjectCodegen(localPackageName.get(), localClassName.orNull, localVisibility.get())
-        val remoteCodegen = ObjectCodegen(remotePackageName.get(), remoteClassName.orNull, remoteVisibility.get())
-        validateDistinctObjectFqns(path, localCodegen, remoteCodegen)
-
-        val (localSource, remoteSource) = ConfigParamGenerator.generate(entries, path, localCodegen, remoteCodegen)
-        val (localExtensionsSource, remoteExtensionsSource) =
-            ExtensionFunctionGenerator.generate(entries, path, localCodegen, remoteCodegen)
-
-        if (localSource.isNotEmpty()) {
-            dir.resolve(ConfigParamGenerator.localFileName(path, localCodegen.objectName)).writeText(localSource)
+        val root = outputDir.get().asFile
+        root.deleteRecursively()
+        root.mkdirs()
+        sources.get().forEach { (name, text) ->
+            val file = root.resolve(name)
+            file.parentFile.mkdirs()
+            file.writeText(text)
         }
-        if (remoteSource.isNotEmpty()) {
-            dir.resolve(ConfigParamGenerator.remoteFileName(path, remoteCodegen.objectName)).writeText(remoteSource)
-        }
-        if (localExtensionsSource.isNotEmpty()) {
-            dir.resolve(ExtensionFunctionGenerator.localFileName(path)).writeText(localExtensionsSource)
-        }
-        if (remoteExtensionsSource.isNotEmpty()) {
-            dir.resolve(ExtensionFunctionGenerator.remoteFileName(path)).writeText(remoteExtensionsSource)
-        }
-
-        val local = entries.count { it.isLocal }
-        val remote = entries.count { !it.isLocal }
-        logger.lifecycle(
-            "[featured] Generated ConfigParam + extensions: $local local, $remote remote flag(s) → ${dir.path}",
-        )
     }
 }
+
+internal fun String.quoted(): String =
+    buildString {
+        append('"')
+        for (c in this@quoted) {
+            when (c) {
+                '\\', '"', '$' -> append('\\').append(c)
+                in '\u0000'..'\u001f' -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
+                else -> append(c)
+            }
+        }
+        append('"')
+    }
+
+private fun Any?.literal(): String =
+    when (this) {
+        is String -> quoted()
+        is Long -> if (this == Long.MIN_VALUE) "Long.MIN_VALUE" else "${this}L"
+        is Int -> if (this == Int.MIN_VALUE) "Int.MIN_VALUE" else toString()
+        else -> toString()
+    }
+
+private val Flag<*>.referenceType: String
+    get() = if (base is Boolean) "FeatureFlag" else "ConfigParam<$type>"
+
+private fun Flag<*>.parameter(group: String): String = if (base is Boolean) "$group.$name.parameter()" else "$group.$name"
+
+private fun Flag<*>.declaration(
+    context: Context?,
+    link: String?,
+): String {
+    val args = listOf(key, base, defaults[context] ?: base, remote).joinToString { it.literal() }
+    val resolver = policies[context] ?: policy ?: Resolver.Standard
+    val value = link?.let { "when ($it) { 0 -> false; 1 -> true; else -> null }" } ?: fixed[context].literal()
+    val declaration = "generatedParam<$type>($args, Policy.$resolver, $value)"
+    return if (base is Boolean) "FeatureFlag($declaration)" else declaration
+}
+
+internal fun FeaturedExtension.render(
+    owner: String,
+    context: Context?,
+    common: Boolean,
+    native: Boolean = false,
+): Map<String, String> =
+    groups.filter { it.flags.isNotEmpty() }.associate { group ->
+        val name = group.name
+        val pkg = group.packageName ?: packageName
+        val visibility = (group.visibility ?: visibility).name.lowercase()
+        val actual = context?.kmp == true
+        val suffix = if (actual) "Platform" else ""
+        val fields = group.flags.joinToString { it.parameter(name) }
+        val keys = group.flags.joinToString { it.key.quoted() }
+        val metadata = group.flags.associateWith { it.schema("$pkg.$name") }
+        val schema = metadata.values.joinToString { it.row().quoted() }
+
+        fun link(flag: Flag<*>): String? = metadata.getValue(flag).takeIf { it.category != null }?.call(native)
+        val snapshot = "${name}Snapshot"
+        "${pkg.replace('.','/')}/$name$suffix.kt" to
+            buildString {
+                appendLine("@file:OptIn(dev.androidbroadcast.featured.FeaturedInternalApi::class)")
+                appendLine("package $pkg")
+                appendLine("import dev.androidbroadcast.featured.*")
+                if (!actual) {
+                    appendLine("@FeaturedKeys(${("$owner:$pkg.$name").quoted()}, $keys, schema = [$schema])")
+                    appendLine("$visibility object $name : ConfigGroup<$snapshot>(::$snapshot, { listOf($fields) }) {")
+                    for (p in group.flags) {
+                        val value = if (common) "create${name}_${p.name}()" else p.declaration(context, link(p))
+                        appendLine("    public val ${p.name}: ${p.referenceType} = $value")
+                    }
+                    appendLine("}")
+                    appendLine(
+                        "$visibility class $snapshot internal constructor(_captured: ConfigSnapshot) : ConfigGroup.Snapshot(_captured) {",
+                    )
+                    for (p in group.flags.filterNot { it.base is Boolean }) {
+                        appendLine("    public val ${p.name}: ${p.type} get() = this[$name.${p.name}]")
+                    }
+                    appendLine("}")
+                }
+                for (p in group.flags) {
+                    val method = "fun ConfigReader.${p.getter}(): ${p.type}"
+                    val factory = "fun create${name}_${p.name}(): ${p.referenceType}"
+                    if (common) {
+                        appendLine("internal expect $factory")
+                        appendLine("$visibility expect $method")
+                    } else {
+                        val binding = link(p)
+                        if (actual) appendLine("internal actual $factory = ${p.declaration(context, binding)}")
+                        val fixed = p.fixed[context]
+                        fixed?.let { appendLine("@FeaturedConstant(${it.toString().quoted()})") }
+                        val modifier = if (actual) "actual " else ""
+                        val dynamic = "this[${p.parameter(name)}]"
+                        val read =
+                            when {
+                                binding != null -> "when ($binding) { 0 -> false; 1 -> true; else -> $dynamic }"
+                                fixed is Boolean -> fixed.toString()
+                                else -> dynamic
+                            }
+                        appendLine("$visibility $modifier$method = $read")
+                    }
+                }
+            }
+    }

@@ -9,7 +9,6 @@ kotlin {
     explicitApi()
 
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
@@ -21,7 +20,7 @@ kotlin {
 
     sourceSets {
         iosMain.dependencies {
-            implementation(project(":core"))
+            implementation(project(":legacy-core"))
             implementation(libs.kotlinx.coroutines.core)
         }
 

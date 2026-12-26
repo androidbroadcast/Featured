@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:label="Featured Sample"
-        android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+        android:theme="@style/Theme.Featured">
         <activity
             android:name="dev.androidbroadcast.featured.sample.MainActivity"
             android:exported="true"

@@ -1,0 +1,246 @@
+package dev.androidbroadcast.featured.gradle
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.Project
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.file.RegularFile
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.ClasspathNormalizer
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.testing.Test
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeCompilation
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
+import java.io.File
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
+
+/** Only the producer compiler sees these signatures. No stub is a runtime or published dependency. */
+internal fun wirePolicyContracts(
+    project: Project,
+    extension: FeaturedExtension,
+) {
+    val symbols =
+        project.provider {
+            extension
+                .declarations()
+                .filter { it.category != null }
+                .map { it.symbol }
+                .sorted()
+        }
+    val jar by lazy { jvmContracts(project, "Contracts", symbols, test = false) }
+    for (plugin in listOf("org.jetbrains.kotlin.jvm", "com.android.application", "com.android.library")) {
+        project.pluginManager.withPlugin(plugin) { project.dependencies.add("compileOnly", project.files(jar)) }
+    }
+    project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+        val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+        val signatures by lazy {
+            val output = project.layout.buildDirectory.dir("generated/featured/Contracts")
+            project.tasks
+                .register("generateFeaturedNativeContracts", GenerateConfigParamTask::class.java) {
+                    it.outputDir.set(output)
+                    it.sources.set(
+                        symbols.map { names ->
+                            mapOf("Contract.kt" to nativeBindings(names.associateWith { null }))
+                        },
+                    )
+                }.flatMap { it.outputDir }
+        }
+        kotlin.targets.all { target ->
+            when {
+                target is KotlinNativeTarget -> {
+                    val main = target.compilations.getByName("main")
+                    val contract = policyCompilation(project, main, "featuredContract")
+                    contract.defaultSourceSet.kotlin.srcDir(signatures)
+                    val files = contract.output.classesDirs
+                    // compileDependencyFiles is also used by the final linker. Pass signatures to the compiler only.
+                    main.compileTaskProvider.configure {
+                        it.inputs.files(files).withNormalizer(ClasspathNormalizer::class.java)
+                        it.compilerOptions.freeCompilerArgs.addAll(
+                            files.elements.map { entries ->
+                                entries.flatMap { file -> listOf("-library", file.asFile.absolutePath) }
+                            },
+                        )
+                    }
+                }
+
+                target.platformType == KotlinPlatformType.jvm || target.platformType == KotlinPlatformType.androidJvm -> {
+                    target.compilations
+                        .getByName("main")
+                        .defaultSourceSet
+                        .dependencies { compileOnly(project.files(jar)) }
+                }
+            }
+        }
+    }
+}
+
+private fun jvmContracts(
+    project: Project,
+    name: String,
+    symbols: Provider<List<String>>,
+    test: Boolean,
+): Provider<RegularFile> {
+    val output = project.layout.buildDirectory.file("featured/contracts/$name.jar")
+    return project.tasks
+        .register("generateFeaturedJvm$name", GenerateJvmContracts::class.java) {
+            it.symbols.set(symbols)
+            it.testPolicy.set(test)
+            it.jar.set(output)
+        }.flatMap { it.jar }
+}
+
+private fun testSymbols(schema: RegularFile): List<String> =
+    schema.asFile
+        .readLines()
+        .map(FlagSchema::read)
+        .filter { it.category != null }
+        .map { it.symbol }
+        .sorted()
+
+// A library test is its own final program. Bind the complete graph, including prebuilt implementation
+// dependencies, without exporting a test policy, introducing it into main or changing an application profile.
+internal fun wireTestPolicies(
+    project: Project,
+    extension: FeaturedExtension,
+) {
+    project.afterEvaluate {
+        if (extension.product == null && !project.pluginManager.hasPlugin("com.android.application")) {
+            for (name in project.tasks.withType(Test::class.java).names) {
+                val runtime = project.objects.fileCollection()
+                val output = name + "Policy"
+                val check = verifyKeys(project, output, runtime)
+                val symbols = check.flatMap { it.schema }.map(::testSymbols)
+                val bindings = jvmContracts(project, output.replaceFirstChar { it.uppercase() }, symbols, test = true)
+                project.tasks.named(name, Test::class.java).configure {
+                    runtime.from(it.classpath)
+                    it.classpath = project.files(bindings, runtime)
+                }
+            }
+        }
+    }
+    project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+        val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+        kotlin.targets.withType(KotlinNativeTarget::class.java).all { target ->
+            target.binaries.withType(TestExecutable::class.java).all { binary ->
+                val main = target.compilations.getByName("main")
+                val suffix = binary.name.replaceFirstChar { it.uppercase() }
+                val output = target.name + suffix + "Policy"
+                val check = nativePolicySchema(project, main, output, NativePolicyMode.TEST)
+                check.configure { it.klibs.from(binary.compilation.compileDependencyFiles) }
+                val symbols = check.flatMap { it.schema }.map(::testSymbols)
+                val folder = project.layout.buildDirectory.dir("featured/$output/bindings")
+                val generate =
+                    project.tasks.register(
+                        "generateFeatured" + output.replaceFirstChar { it.uppercase() },
+                        GenerateConfigParamTask::class.java,
+                    ) {
+                        it.outputDir.set(folder)
+                        it.sources.set(
+                            symbols.map { names ->
+                                if (names.isEmpty()) {
+                                    emptyMap()
+                                } else {
+                                    mapOf("TestPolicy.kt" to nativeBindings(names.associateWith { Decision.DYNAMIC }))
+                                }
+                            },
+                        )
+                    }
+                val tests = policyCompilation(project, main, "featured${suffix}Policy")
+                tests.defaultSourceSet.kotlin.srcDir(generate.flatMap { it.outputDir })
+                binary.linkTaskProvider.configure { it.libraries.from(tests.output.classesDirs) }
+            }
+        }
+    }
+}
+
+internal fun policyCompilation(
+    project: Project,
+    owner: KotlinNativeCompilation,
+    name: String,
+): KotlinNativeCompilation {
+    val compilation = owner.target.compilations.create(name)
+    // Both sides must have the same KLIB identity. Debug builds resolve a dependency by its manifest name.
+    compilation.compileTaskProvider.configure { it.compilerOptions.moduleName.set(LINK_PACKAGE) }
+    // Compose requires the owner's runtime even for constant functions. Importing the complete
+    // classpath here would create a dependency cycle between the binding KLIB and its callers.
+    project.pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
+        val graph = project.configurations.getByName(owner.compileDependencyConfigurationName)
+        val groups = setOf("androidx.compose.runtime", "org.jetbrains.compose.runtime")
+        val runtime =
+            graph.incoming.artifactView { view ->
+                view.componentFilter {
+                    it is ModuleComponentIdentifier && it.group in groups
+                }
+            }
+        compilation.compileDependencyFiles += runtime.files
+    }
+    return compilation
+}
+
+@CacheableTask
+public abstract class GenerateJvmContracts : DefaultTask() {
+    @get:Input public abstract val symbols: ListProperty<String>
+
+    @get:Input public abstract val testPolicy: Property<Boolean>
+
+    @get:OutputFile public abstract val jar: RegularFileProperty
+
+    @TaskAction
+    public fun generate() {
+        val decision = if (testPolicy.get()) Decision.DYNAMIC else null
+        writeBindings(jar.get().asFile, symbols.get().associateWith { decision })
+    }
+}
+
+internal fun nativeBindings(bindings: Map<String, Decision?>): String =
+    buildString {
+        appendLine("package $LINK_PACKAGE")
+        for ((symbol, decision) in bindings.toSortedMap()) {
+            val body = decision?.code?.toString() ?: "error(\"Missing Featured application policy\")"
+            appendLine("public fun $symbol(): Int = $body")
+        }
+    }
+
+internal fun writeBindings(
+    file: File,
+    bindings: Map<String, Decision?>,
+) {
+    JarOutputStream(file.outputStream().buffered()).use { jar ->
+        for ((symbol, decision) in bindings.toSortedMap()) {
+            val name = "${LINK_PACKAGE.replace('.', '/')}/$symbol"
+            val writer = ClassWriter(ClassWriter.COMPUTE_MAXS)
+            // Only the compile-time signatures are source-callable. The implementation is a binary bridge.
+            val access = Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or (if (decision != null) Opcodes.ACC_SYNTHETIC else 0)
+            writer.visit(Opcodes.V1_8, access, name, null, "java/lang/Object", null)
+            val method = writer.visitMethod(access or Opcodes.ACC_STATIC, "decision", "()I", null, null)
+            method.visitCode()
+            if (decision == null) {
+                method.visitTypeInsn(Opcodes.NEW, "java/lang/LinkageError")
+                method.visitInsn(Opcodes.DUP)
+                method.visitLdcInsn("Missing Featured application policy")
+                method.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/LinkageError", "<init>", "(Ljava/lang/String;)V", false)
+                method.visitInsn(Opcodes.ATHROW)
+            } else {
+                method.visitInsn(Opcodes.ICONST_0 + decision.code)
+                method.visitInsn(Opcodes.IRETURN)
+            }
+            method.visitMaxs(0, 0)
+            method.visitEnd()
+            writer.visitEnd()
+            jar.putNextEntry(JarEntry("$name.class").apply { time = 0 })
+            jar.write(writer.toByteArray())
+            jar.closeEntry()
+        }
+    }
+}

@@ -10,6 +10,8 @@ import com.configcat.fetch.RefreshErrorCode
 import com.configcat.fetch.RefreshResult
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
+import dev.androidbroadcast.featured.ConfigValues
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +25,7 @@ class ConfigCatConfigValueProviderTest {
 
     private class FakeConfigCatClient(
         private val values: Map<String, Any?> = emptyMap(),
+        private val refresh: suspend () -> RefreshResult = { RefreshResult(true, null, RefreshErrorCode.NONE, null) },
     ) : ConfigCatClient {
         var refreshCalled = false
 
@@ -48,7 +51,7 @@ class ConfigCatConfigValueProviderTest {
 
         override suspend fun forceRefresh(): RefreshResult {
             refreshCalled = true
-            return RefreshResult(true, null, RefreshErrorCode.NONE, null)
+            return refresh()
         }
 
         override fun setOnline(): Unit = Unit
@@ -200,5 +203,51 @@ class ConfigCatConfigValueProviderTest {
             provider.fetch(activate = false)
 
             assertEquals(true, client.refreshCalled)
+        }
+
+    @Test
+    fun fetchHandlesMissingKeysAndUnchangedValues() =
+        runTest {
+            val client = FakeConfigCatClient(mapOf("present" to "remote"))
+            val values = ConfigValues(remoteProvider = ConfigCatConfigValueProvider(client))
+            val missing = ConfigParam("missing", "declared")
+            val present = ConfigParam("present", "declared")
+            assertEquals(ConfigValue("declared", ConfigValue.Source.DEFAULT), values.getValue(missing))
+            val expected = ConfigValue("remote", ConfigValue.Source.REMOTE)
+            assertEquals(expected, values.getValue(present))
+            values.fetch()
+            assertEquals(expected, values.getValue(present))
+        }
+
+    @Test
+    fun fetchReportsSdkFailureWithCause() =
+        runTest {
+            val cause = IllegalArgumentException("offline")
+            val client = FakeConfigCatClient { RefreshResult(false, "disconnected", RefreshErrorCode.OFFLINE_CLIENT, cause) }
+            val error =
+                assertFailsWith<IllegalStateException> {
+                    ConfigValues(remoteProvider = ConfigCatConfigValueProvider(client)).fetch()
+                }
+            kotlin.test.assertSame(cause, error.cause)
+            kotlin.test.assertContains(error.message.orEmpty(), "disconnected")
+            kotlin.test.assertContains(error.message.orEmpty(), "OFFLINE_CLIENT")
+        }
+
+    @Test
+    fun fetchPropagatesCancellation() =
+        runTest {
+            val cancellation = CancellationException("cancelled")
+            val clients =
+                listOf(
+                    FakeConfigCatClient { throw cancellation },
+                    FakeConfigCatClient { RefreshResult(false, null, RefreshErrorCode.UNEXPECTED_ERROR, cancellation) },
+                )
+            for (client in clients) {
+                val failure =
+                    assertFailsWith<CancellationException> {
+                        ConfigValues(remoteProvider = ConfigCatConfigValueProvider(client)).fetch()
+                    }
+                kotlin.test.assertSame(cancellation, failure)
+            }
         }
 }

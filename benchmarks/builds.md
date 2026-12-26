@@ -1,0 +1,197 @@
+# Gradle, Kotlin IR and Android shrinker measurements
+
+[Recorded results and raw data](results/2026-12-22/builds.md) · [Runtime benchmarks](README.md)
+
+Use the [benchmark prerequisites](README.md) with JDK 17. The tools run through the
+repository wrapper in fresh standalone directories. The build fixture targets published
+**2.0.0-alpha01** and Kotlin 2.4.21. Give each command a new output directory outside
+the checkout. Keep other builds idle. Use `--offline` once the required inputs are cached.
+Build Tools 37.0.0 supplies `dexdump` for the artifact checks.
+
+## What is compared
+
+The [generator](fixture.py) creates 49 JVM libraries and one minified Android app. The
+app consumes all libraries directly. Libraries 10–48 also depend on two libraries each,
+creating repeated paths to the same producers. AndroidX Activity 1.13.0 supplies a real
+external AAR and transitive dependencies. The release build uses R8, resource shrinking
+and a local debug signature. All three builds use the same graph of consumer modules,
+Android dependencies and Kotlin toolchain.
+
+| Mode | App and library code |
+|---|---|
+| `plain` | Handwritten map lookups, parsing and equivalent constants. No Featured plugins or library dependencies. |
+| `no-ir` | Generated declarations, published core, Gradle plugin and key verification. The optional Kotlin IR plugin is disabled. |
+| `ir` | The same declarations and reads with the matching IR plugin enabled. |
+
+Four gates belong to the app. Each remaining key has one library owner, distributed
+round-robin. At 50 flags, 46 libraries declare one Int each. Empty producers are retained
+so graph size stays constant. The number of forced call sites is fixed at two. Scaling
+N increases the number of dynamic parameters. The difference between `plain` and
+`no-ir` includes the generated source, dependencies, compilation and R8 work. The
+comparison between `no-ir` and `ir` isolates enabling the compiler plugin in this graph.
+
+## Wall time and caches
+
+```sh
+work=$(mktemp -d)
+python3 -B benchmarks/builds.py --sizes 50 --warmups 2 --runs 6 --out "$work/main"
+python3 -B benchmarks/builds.py --order blocked --sizes 50 --warmups 2 --runs 6 --out "$work/steady50"
+python3 -B benchmarks/builds.py --order blocked --sizes 10 100 1000 --warmups 2 --runs 3 --out "$work/scale"
+python3 -B benchmarks/summarize_builds.py "$work/main/builds.csv"
+python3 -B benchmarks/summarize_builds.py "$work/steady50/builds.csv" "$work/scale/builds.csv"
+```
+
+For a quick check, select `--cases clean noop` and `--runs 1`. The first assemble
+prepares dependencies outside the measurement. Every timed call is offline. The runner
+rotates the three projects and uses four workers, parallel Gradle execution, a 4 GiB
+heap and in-process Kotlin compilation. Each case starts with a fresh daemon for its
+warmups. The wrapper uses a private registry inside the generated directory and stops
+only that registry's daemons at the end of the case. A restart in a timed round
+invalidates the series. The elapsed time includes wrapper startup,
+configuration, tasks, shrinking and packaging when applicable. It excludes input edits,
+output validation and ZIP inspection. Every row records cache outcomes and a daemon-start
+indicator. The summary also gives the median of within-round differences. This can
+differ from subtracting two medians.
+
+The second series uses `--order blocked`. Each mode runs all its warmups and measurements
+for one case consecutively before switching projects. This avoids paying for switching
+between consumers with different plugin classpaths in every iteration. It is also more
+exposed to host drift. The two schedules are reported separately.
+
+For the main 50-flag comparison, `--order isolated` runs each mode on its own
+fresh daemon. After each batch the private daemon stops. The order rotates across
+three blocks so every mode runs first, second and third once per case. With the
+settings below each batch has four warmups and four measurements. CSV rounds
+1–4, 5–8 and 9–12 correspond to those three blocks. This costs more time but
+avoids switching plugin classpaths inside a measured daemon.
+
+```sh
+python3 -B benchmarks/builds.py --order isolated --sizes 50 --warmups 4 --runs 4 --out "$work/isolated"
+python3 -B benchmarks/summarize_builds.py "$work/isolated/builds.csv"
+```
+
+The clean build control reverses the order of the flag counts and takes six
+measurements at each size. Keep it separate from the original observations.
+
+```sh
+python3 -B benchmarks/builds.py --order blocked --sizes 1000 100 50 10 --cases clean \
+  --warmups 2 --runs 6 --out "$work/reverse"
+python3 -B benchmarks/summarize_builds.py "$work/reverse/builds.csv"
+```
+
+To compare just the compiler switch, keep the same Gradle plugins loaded in both
+consumers. The pair runs in alternating AB/BA order to balance the first position.
+
+```sh
+python3 -B benchmarks/builds.py --ir-pair --sizes 50 --warmups 2 --runs 6 --out "$work/ir-pair"
+python3 -B benchmarks/summarize_builds.py --ir-pair "$work/ir-pair/builds.csv"
+```
+
+| Case | Input before `:app:assembleRelease` | Configuration cache | Task output cache |
+|---|---|---|---|
+| `clean` | `clean` | Reused after warmup | Off |
+| `noop` | Unchanged | Reused | Off |
+| `no-cc` | Unchanged | Off | Off |
+| `restore` | `clean` after populating each project's own local cache | Reused | On |
+| `body` | Change a private function body in feature0 | Reused | Off |
+| `abi` | Add or rename a public function in feature0 | Reused | Off |
+| `key` | Rename a key in the library DSL or the handwritten baseline lookup | Observed per run | Off |
+
+Gradle's configuration cache and UP-TO-DATE tasks are distinct from FROM-CACHE
+restoration. A real DSL edit also changes a Kotlin build script. Its cost includes
+reconfiguration and possible Kotlin DSL compilation. The baseline edits a Kotlin source
+file. Each verification report must contain exactly N unique keys including the four app
+gates. The runner also checks that a renamed key reaches the report and that verification
+is restored from cache in the restore case.
+
+## Verification cost and memory
+
+```sh
+python3 -B benchmarks/diagnose.py --sizes 50 --scans 6 --profiles 3 --out "$work/diagnostics"
+python3 -B benchmarks/diagnose.py --sizes 10 100 1000 --scans 6 --profiles 0 --out "$work/scaling"
+```
+
+These are separate diagnostic runs. Both caches are disabled. The [init script](scan.gradle)
+records the resolved classpath and times the real verification action in a prepared graph.
+`--rerun` targets only `:app:verifyFeaturedKeysRelease`. The timer includes archive
+traversal, ASM annotation reads, duplicate checks, sorting and writing the report.
+The Gradle profile reports the wider task time, including task bookkeeping and the
+diagnostic hooks. Class counts and uncompressed bytes are collected afterwards using
+the file types visited by the task. Two warmups precede six measured scans per mode.
+
+The clean profiles use a new single-use Gradle daemon per run. The script samples that
+daemon's RSS via `ps` about every 100 ms from the first observed PID until completion.
+This is a sampled lower bound on peak resident memory. It excludes the wrapper,
+external worker processes and system caches. Kotlin runs in the daemon. The Gradle
+profile's absolute durations include diagnostic overhead. Library compile task times
+overlap under parallel execution, so their sum is never treated as elapsed wall time.
+
+### Retained classes after repeated compiles
+
+```sh
+python3 -B benchmarks/retention.py --edits 12 --out "$work/retention"
+```
+
+An exploratory run exhausted the daemon's compressed class space after alternating
+projects and tasks for more than 130 builds. The failure occurred while compiling
+the plain project. This triggered separate investigation and the per-case isolation
+above. The retention experiment runs one daemon per sequence, warms up with three
+private function edits and records HotSpot counters at zero, six and twelve more edits.
+It checks each mode separately, then rotates three plain copies, three Featured
+projects and a mixed set. The last control alternates three plain projects. Two
+of those put a JAR containing only a text file on the buildscript classpath.
+It contains no code or plugins and the app's dependency graph stays unchanged.
+Use `--series plain-classpaths` to repeat just this control.
+JDK 17 `jcmd` reads the owning daemon's heap and class loader counters before and after
+an explicit GC. Those builds are excluded from all elapsed-time comparisons.
+
+## Does code survive R8?
+
+```sh
+python3 -B benchmarks/proof.py --sizes 10 50 100 1000 --out "$work/proof"
+cat "$work/proof/50/ir.dex.txt" "$work/proof/50/unguarded.dex.txt"
+diff -u "$work/proof/50/no-ir.javap" "$work/proof/50/ir.javap"
+```
+
+The last command should show a difference. The [app declaration](consumer/app/build.gradle.kts)
+sets the guarded flag's default to true and applies `forceFor("release", false)`. The
+generated activity calls `guardedPath()` under `if (reader.isGuardedEnabled())`.
+The IR transform can remove that call in the caller's bytecode. The private method
+declaration may still exist before R8. This release has no Featured assume-values
+rules for ordinary defaults. The key report is `app/build/featured/release/keys.txt`.
+
+The proof checks `javap -c -p` before shrinking and `const-string` instructions from
+**every** DEX after shrinking. APK bytes are the size of the signed ZIP. DEX bytes
+are the sum of uncompressed DEX sizes. Class bytes cover the app and 49 project JARs
+before shrinking. The unique markers make the observable side effect detectable
+after inlining. A name missing from `mapping.txt` alone cannot distinguish inlining,
+renaming and elimination.
+
+| Marker | Plain | No IR | IR | IR forced on | IR with unguarded call |
+|---|---|---|---|---|---|
+| `PROBE_GUARDED_4287` | Absent | Present | Absent | Present | Present |
+| `PROBE_ALWAYS_8146` | Present | Present | Present | Present | Present |
+| `PROBE_DYNAMIC_3901` | Present | Present | Present | Present | Present |
+| `PROBE_FALLBACK_7734` | Absent | Present | Present | Present | Present |
+
+The script switches the release force to true, restores it, then adds a direct call
+outside the guard. The unguarded artifact must fail the removal assertion. After
+restoring the sources the same assertion must pass again. Missing caller bytecode,
+APK, DEX or positive controls fail the check. The fallback uses `DefaultOnly` and
+must remain a dynamic accessor in the Featured builds.
+
+## Execute the artifacts
+
+```sh
+python3 -B benchmarks/device.py --proof "$work/proof" --device "$ANDROID_SERIAL" \
+  --sizes 50 10 100 1000 --runs 6 --out "$work/launch"
+```
+
+The [device runner](device.py) replaces only the test package `bench.app.buildprobe`.
+It compiles each release in ART `speed` mode, force-stops that app, starts it with
+`live=true` and `live=false`, checks logs for that PID and records launch time
+and process PSS. At 50 flags the expected score is 2,128 with `rule.0=999`.
+The dynamic marker follows the input. The forced-off branch never logs, even in
+the no-IR build where its code is still present. Both positive controls for that
+branch must log. A cold process on a warmed OS page cache is a coarse integration
+measurement. It includes activity creation, a view and rendering.

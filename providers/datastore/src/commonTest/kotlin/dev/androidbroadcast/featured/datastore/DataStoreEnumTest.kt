@@ -1,9 +1,13 @@
 package dev.androidbroadcast.featured.datastore
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.cash.turbine.test
 import dev.androidbroadcast.featured.ConfigParam
 import dev.androidbroadcast.featured.ConfigValue
+import dev.androidbroadcast.featured.TypeConverter
 import dev.androidbroadcast.featured.enumConverter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
@@ -89,5 +93,40 @@ class DataStoreEnumTest {
             provider.clear()
 
             assertNull(provider.get(param))
+        }
+
+    @Test
+    fun malformedValueFallsBackAndRecoversInSameSubscription() =
+        testScope.runTest {
+            val provider = createProvider()
+            provider.registerConverter(enumConverter<CheckoutVariant>())
+            val param = ConfigParam("recover", CheckoutVariant.LEGACY)
+            val raw = ConfigParam("recover", "")
+            provider.set(param, CheckoutVariant.NEW_SINGLE_PAGE)
+            provider.observe(param).test {
+                assertEquals(ConfigValue(CheckoutVariant.NEW_SINGLE_PAGE, ConfigValue.Source.LOCAL), awaitItem())
+                provider.set(raw, "obsolete-enum-entry")
+                assertEquals(ConfigValue(CheckoutVariant.LEGACY, ConfigValue.Source.DEFAULT), awaitItem())
+                provider.set(param, CheckoutVariant.NEW_MULTI_STEP)
+                assertEquals(ConfigValue(CheckoutVariant.NEW_MULTI_STEP, ConfigValue.Source.LOCAL), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun decodeCancellationPropagates() =
+        testScope.runTest {
+            val provider = createProvider()
+            val cancelled = CancellationException("decode cancelled")
+            provider.registerConverter(
+                object : TypeConverter<CheckoutVariant> {
+                    override fun fromString(value: String): CheckoutVariant = throw cancelled
+
+                    override fun toString(value: CheckoutVariant): String = value.name
+                },
+            )
+            val param = ConfigParam("cancel", CheckoutVariant.LEGACY)
+            provider.set(param, CheckoutVariant.NEW_SINGLE_PAGE)
+            kotlin.test.assertSame(cancelled, assertFailsWith<CancellationException> { provider.observe(param).first() })
         }
 }

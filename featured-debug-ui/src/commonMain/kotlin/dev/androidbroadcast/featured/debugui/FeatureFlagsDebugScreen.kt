@@ -90,7 +90,7 @@ import kotlin.coroutines.cancellation.CancellationException
  *   The screen keys its internal `LaunchedEffect` on this list via `equals` (structural).
  *   A freshly-allocated list on every recomposition may restart the effect; prefer a
  *   stable top-level `val` or `object` property for predictable behavior.
- *   Each [ConfigParam.key] must be unique within the list; duplicates cause a
+ *   Each scoped [ConfigParam.localStorageKey] must be unique within the list; duplicates cause a
  *   runtime crash in `LazyColumn` key collision.
  * @param onError Callback invoked when a non-fatal internal error occurs — for example,
  *   a provider failure while building a flag item, a dead collector, or a failed
@@ -158,51 +158,7 @@ public fun FeatureFlagsDebugScreen(
     // Initial build is parallel — O(latency), not O(N×latency).
     LaunchedEffect(configValues, registry) {
         isInitializing = true
-        try {
-            // Parallel initial read of all params. Per-child runCatching isolates failures:
-            // one bad provider cannot cancel siblings or leave isInitializing true forever.
-            val initial: Map<String, DebugFlagItem<*>> =
-                coroutineScope {
-                    registry
-                        .map { param ->
-                            async {
-                                runCatching { buildDebugItemForParam(configValues, param) }
-                                    .onFailure { e ->
-                                        if (e is CancellationException) throw e
-                                        reportError(
-                                            onError,
-                                            debugUiError("Failed to build item for '${param.key}'", e),
-                                        )
-                                    }.getOrNull()
-                            }
-                        }.mapNotNull { deferred -> deferred.await() }
-                        .associateBy { it.key }
-                }
-            itemsById = initial
-        } finally {
-            // Guarantee the spinner is cleared even if coroutineScope throws.
-            isInitializing = false
-        }
-
-        // Per-item reactive subscriptions: each param update only its own map slot.
-        // Single-threaded UI dispatcher: collectors are main-confined and the update has no
-        // suspension between read and write, so the copy-on-write map update is race-free.
-        // Do not move collection off the main dispatcher.
-        registry.forEach { param ->
-            launch {
-                try {
-                    configValues.observe(param).collect { _ ->
-                        val updated = buildDebugItemForParam(configValues, param)
-                        itemsById = itemsById + (updated.key to updated)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Slot stays stale; screen remains functional for other params.
-                    reportError(onError, debugUiError("Collector died for '${param.key}'", e))
-                }
-            }
-        }
+        collectInspectorItems(configValues, registry, onError, { isInitializing = false }) { itemsById = it }
     }
 
     // Collapse search on back press — Android only; no-op on iOS and JVM desktop.
@@ -478,7 +434,7 @@ public fun FeatureFlagsDebugScreen(
                                     )
                                 }
                             }
-                            items(flagsInCategory, key = { it.key }) { item ->
+                            items(flagsInCategory, key = { it.param.localStorageKey() }) { item ->
                                 FlagItemCard(
                                     item = item,
                                     onToggleBoolean = { newValue ->
@@ -644,7 +600,7 @@ private fun FlagItemCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.key,
+                        text = item.param.localStorageKey(),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     item.description?.let { desc ->
@@ -660,7 +616,7 @@ private fun FlagItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SourceBadge(source = item.source)
-                    if (item.defaultValue is Boolean) {
+                    if (item.canEdit && item.defaultValue is Boolean) {
                         Switch(
                             checked = item.currentValue as Boolean,
                             onCheckedChange = { onToggleBoolean(it) },
@@ -673,7 +629,7 @@ private fun FlagItemCard(
                 }
             }
 
-            if (isScalarParam(item.param) && item.defaultValue !is Boolean) {
+            if (item.canEdit && isScalarParam(item.param) && item.defaultValue !is Boolean) {
                 ScalarInputField(
                     item = item,
                     onScalarInput = onScalarInput,
@@ -686,7 +642,7 @@ private fun FlagItemCard(
 
             @Suppress("UNCHECKED_CAST")
             val enumConstants = item.param.enumConstants as List<Enum<*>>?
-            if (enumConstants != null) {
+            if (item.canEdit && enumConstants != null) {
                 EnumDropdown(
                     label = item.key,
                     currentValue = item.currentValue as Enum<*>,
@@ -699,7 +655,7 @@ private fun FlagItemCard(
                 )
             }
 
-            if (item.isOverridden) {
+            if (item.canEdit && item.isOverridden) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -707,7 +663,7 @@ private fun FlagItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Default: ${item.defaultValue}",
+                        text = "Base default: ${item.defaultValue}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -718,7 +674,13 @@ private fun FlagItemCard(
                         )
                     }
                 }
+            } else {
+                Text("Base default: ${item.defaultValue}")
             }
+            if (!item.canEdit) {
+                Text("Read-only value: ${item.currentValue}")
+            }
+            Text("Android build-type defaults may differ.")
         }
     }
 }
@@ -861,3 +823,61 @@ private fun EnumDropdown(
         }
     }
 }
+
+internal suspend fun collectInspectorItems(
+    configValues: ConfigValues,
+    registry: List<ConfigParam<*>>,
+    onError: (Throwable) -> Unit,
+    onInitialized: () -> Unit,
+    onItems: (Map<String, DebugFlagItem<*>>) -> Unit,
+): Unit =
+    coroutineScope {
+        var itemsById: Map<String, DebugFlagItem<*>>
+        try {
+            // Parallel initial read of all params. Per-child runCatching isolates failures:
+            // one bad provider cannot cancel siblings or leave isInitializing true forever.
+            val initial: Map<String, DebugFlagItem<*>> =
+                coroutineScope {
+                    registry
+                        .map { param ->
+                            async {
+                                runCatching { buildDebugItemForParam(configValues, param) }
+                                    .onFailure { e ->
+                                        if (e is CancellationException) throw e
+                                        reportError(
+                                            onError,
+                                            debugUiError("Failed to build item for '${param.key}'", e),
+                                        )
+                                    }.getOrNull()
+                            }
+                        }.mapNotNull { deferred -> deferred.await() }
+                        .associateBy { it.param.localStorageKey() }
+                }
+            itemsById = initial
+            onItems(initial)
+        } finally {
+            // Guarantee the spinner is cleared even if coroutineScope throws.
+            onInitialized()
+        }
+
+        // Per-item reactive subscriptions: each param update only its own map slot.
+        // Single-threaded UI dispatcher: collectors are main-confined and the update has no
+        // suspension between read and write, so the copy-on-write map update is race-free.
+        // Do not move collection off the main dispatcher.
+        registry.forEach { param ->
+            launch {
+                try {
+                    configValues.observe(param).collect { _ ->
+                        val updated = buildDebugItemForParam(configValues, param)
+                        itemsById = itemsById + (updated.param.localStorageKey() to updated)
+                        onItems(itemsById)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Slot stays stale; screen remains functional for other params.
+                    reportError(onError, debugUiError("Collector died for '${param.key}'", e))
+                }
+            }
+        }
+    }

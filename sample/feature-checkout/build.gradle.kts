@@ -1,3 +1,6 @@
+import dev.androidbroadcast.featured.gradle.FeaturedVisibility
+import dev.androidbroadcast.featured.gradle.FlagCategory
+import dev.androidbroadcast.featured.gradle.Resolver
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -5,6 +8,8 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
     id("dev.androidbroadcast.featured")
 }
+
+apply(from = "../local-artifacts.gradle.kts")
 
 kotlin {
     jvmToolchain(17)
@@ -24,7 +29,6 @@ kotlin {
         }
     }
 
-    iosX64()
     iosArm64()
     iosSimulatorArm64()
 
@@ -33,30 +37,35 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
-            api(libs.kotlinx.coroutines.core)
-            // CheckoutFlagsViewModel is in this module's public API surface.
-            api(libs.androidx.lifecycle.viewmodel)
         }
     }
-
-    sourceSets.commonMain.get().kotlin.srcDir(
-        tasks.named("generateConfigParam").map { it.outputs.files.singleFile },
-    )
 }
 
 featured {
-    localFlags {
-        boolean("new_checkout", default = false) {
-            description = "Enable the redesigned checkout flow"
-            category = "checkout"
+    packageName = "dev.androidbroadcast.featured.sample.checkout"
+    visibility = FeaturedVisibility.PUBLIC
+    flags("CheckoutFlags") {
+        "newCheckout"(key = "checkout.enabled", default = false) {
+            category(FlagCategory.Experimental)
+            remoteKey("checkout_enabled")
+            resolver(Resolver.RemoteRequired)
         }
-        enum(
-            key = "checkout_variant",
-            typeFqn = "dev.androidbroadcast.featured.sample.checkout.CheckoutVariant",
-            default = "LEGACY",
-        ) {
-            description = "Controls which checkout flow variant is shown to the user"
-            category = "checkout"
+        "maxItems"(key = "checkout.limit", default = 20) {
+            remoteKey("size")
+            defaultFor(target("jvm"), 40)
+            defaultFor(target("android"), 30)
+            defaultFor(target("iosArm64"), 25)
+            defaultFor(target("iosSimulatorArm64"), 35)
+        }
+        "restricted"(key = "checkout.restricted", default = true) {
+            remoteKey("restricted")
+            category(FlagCategory.Experimental)
+        }
+        "timeout"(key = "checkout.timeout", default = 5000L) { remoteKey("timeout") }
+        "factor"(key = "checkout.factor", default = 1.25) { remoteKey("factor") }
+        "title"(key = "checkout.title", default = "Pay") {
+            getter = "checkoutTitle"
+            remoteKey("title")
         }
     }
 }

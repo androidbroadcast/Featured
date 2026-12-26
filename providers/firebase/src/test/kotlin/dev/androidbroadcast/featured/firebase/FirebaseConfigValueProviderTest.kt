@@ -1,370 +1,218 @@
+@file:OptIn(dev.androidbroadcast.featured.FeaturedInternalApi::class)
+
 package dev.androidbroadcast.featured.firebase
 
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.remoteconfig.ConfigUpdate
+import com.google.firebase.remoteconfig.ConfigUpdateListener
+import com.google.firebase.remoteconfig.ConfigUpdateListenerRegistration
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigInfo
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
-import dev.androidbroadcast.featured.ConfigParam
-import dev.androidbroadcast.featured.ConfigValue
+import dev.androidbroadcast.featured.Featured
+import dev.androidbroadcast.featured.PendingUpdate
+import dev.androidbroadcast.featured.Policy
+import dev.androidbroadcast.featured.UpdateResult
+import dev.androidbroadcast.featured.generatedParam
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-class FirebaseConfigValueProviderTest {
-    private lateinit var remoteConfig: FirebaseRemoteConfig
-    private lateinit var provider: FirebaseConfigValueProvider
+internal class FirebaseConfigValueProviderTest {
+    private val sdk = mockk<FirebaseRemoteConfig>()
+    private val adapter = FirebaseConfigValueProvider(sdk)
 
-    @Before
-    fun setUp() {
-        remoteConfig = mockk(relaxed = true)
-        provider = FirebaseConfigValueProvider(remoteConfig)
-    }
-
-    // --- get() source mapping ---
-
-    @Test
-    fun `get returns ConfigValue with REMOTE source when value is from remote`() =
-        runTest {
-            val param = ConfigParam("feature_flag", "default")
-            val mockValue = mockk<FirebaseRemoteConfigValue>()
-            every { mockValue.source } returns FirebaseRemoteConfig.VALUE_SOURCE_REMOTE
-            every { mockValue.asString() } returns "remote_value"
-            every { remoteConfig.getValue("feature_flag") } returns mockValue
-
-            val result = requireNotNull(provider.get(param))
-
-            assertEquals(ConfigValue.Source.REMOTE, result.source)
-            assertEquals("remote_value", result.value)
-        }
-
-    @Test
-    fun `get returns ConfigValue with REMOTE_DEFAULT source when value is from default`() =
-        runTest {
-            val param = ConfigParam("feature_flag", "default")
-            val mockValue = mockk<FirebaseRemoteConfigValue>()
-            every { mockValue.source } returns FirebaseRemoteConfig.VALUE_SOURCE_DEFAULT
-            every { mockValue.asString() } returns "default_value"
-            every { remoteConfig.getValue("feature_flag") } returns mockValue
-
-            val result = requireNotNull(provider.get(param))
-
-            assertEquals(ConfigValue.Source.REMOTE_DEFAULT, result.source)
-        }
-
-    @Test
-    fun `get returns ConfigValue with DEFAULT source when value is static`() =
-        runTest {
-            val param = ConfigParam("feature_flag", "default")
-            val mockValue = mockk<FirebaseRemoteConfigValue>()
-            every { mockValue.source } returns FirebaseRemoteConfig.VALUE_SOURCE_STATIC
-            every { mockValue.asString() } returns ""
-            every { remoteConfig.getValue("feature_flag") } returns mockValue
-
-            val result = requireNotNull(provider.get(param))
-
-            assertEquals(ConfigValue.Source.DEFAULT, result.source)
-        }
-
-    // --- Type conversions ---
-
-    @Test
-    fun `get converts String value correctly`() =
-        runTest {
-            val param = ConfigParam("string_key", "fallback")
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asString() } returns "hello"
-            every { remoteConfig.getValue("string_key") } returns mockValue
-
-            val result = provider.get(param)
-
-            assertEquals("hello", result!!.value)
-        }
-
-    @Test
-    fun `get converts Boolean value correctly`() =
-        runTest {
-            val param = ConfigParam("bool_key", false)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asBoolean() } returns true
-            every { remoteConfig.getValue("bool_key") } returns mockValue
-
-            val result = provider.get(param)
-
-            assertEquals(true, result!!.value)
-        }
-
-    @Test
-    fun `get converts Int value correctly`() =
-        runTest {
-            val param = ConfigParam("int_key", 0)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asLong() } returns 42L
-            every { remoteConfig.getValue("int_key") } returns mockValue
-
-            val result = provider.get(param)
-
-            assertEquals(42, result!!.value)
-        }
-
-    @Test
-    fun `get converts Long value correctly`() =
-        runTest {
-            val param = ConfigParam("long_key", 0L)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asLong() } returns 9876543210L
-            every { remoteConfig.getValue("long_key") } returns mockValue
-
-            val result = provider.get(param)
-
-            assertEquals(9876543210L, result!!.value)
-        }
-
-    @Test
-    fun `get converts Double value correctly`() =
-        runTest {
-            val param = ConfigParam("double_key", 0.0)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asDouble() } returns 3.14159
-            every { remoteConfig.getValue("double_key") } returns mockValue
-
-            val result = provider.get(param)
-
-            assertEquals(3.14159, result!!.value, 0.000001)
-        }
-
-    @Test
-    fun `get converts Float value correctly`() =
-        runTest {
-            val param = ConfigParam("float_key", 0f)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asDouble() } returns 2.718
-            every { remoteConfig.getValue("float_key") } returns mockValue
-
-            val result = provider.get(param)
-
-            assertEquals(2.718f, result!!.value, 0.001f)
-        }
-
-    // --- Int overflow guard ---
-
-    @Test
-    fun `get throws IllegalArgumentException when long value overflows Int range`() =
-        runTest {
-            val param = ConfigParam("int_key", 0)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asLong() } returns Long.MAX_VALUE
-            every { remoteConfig.getValue("int_key") } returns mockValue
-
-            assertFailsWith<IllegalArgumentException> { provider.get(param) }
-        }
-
-    // --- Float non-finite guard ---
-
-    @Test
-    fun `get throws IllegalArgumentException when double value is NaN for Float`() =
-        runTest {
-            val param = ConfigParam("float_key", 0f)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asDouble() } returns Double.NaN
-            every { remoteConfig.getValue("float_key") } returns mockValue
-
-            assertFailsWith<IllegalArgumentException> { provider.get(param) }
-        }
-
-    // --- Custom converter ---
-
-    @Test
-    fun `get uses custom converter registered in converters registry`() =
-        runTest {
-            val param = ConfigParam("theme_key", Theme.LIGHT)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asString() } returns "DARK"
-            every { remoteConfig.getValue("theme_key") } returns mockValue
-
-            provider.converters.put<Theme>(Converter { Theme.valueOf(it.asString()) })
-
-            val result = provider.get(param)
-
-            assertEquals(Theme.DARK, result!!.value)
-        }
-
-    // --- Enum auto-conversion ---
-
-    @Test
-    fun `get auto-converts enum by name when no explicit converter registered`() =
-        runTest {
-            val param = ConfigParam("theme_key", Theme.LIGHT)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asString() } returns "DARK"
-            every { remoteConfig.getValue("theme_key") } returns mockValue
-
-            val result = provider.get(param)
-
-            assertEquals(Theme.DARK, result!!.value)
-        }
-
-    @Test
-    fun `get throws when enum constant name is unknown`() =
-        runTest {
-            val param = ConfigParam("theme_key", Theme.LIGHT)
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asString() } returns "INVALID_THEME"
-            every { remoteConfig.getValue("theme_key") } returns mockValue
-
-            assertFailsWith<IllegalArgumentException> { provider.get(param) }
-        }
-
-    // --- Unregistered type ---
-
-    @Test
-    fun `get throws IllegalStateException when no converter registered for type`() =
-        runTest {
-            data class CustomType(
-                val x: Int,
+    private fun template(id: String): Map<String, FirebaseRemoteConfigValue> {
+        val text = java.io.File(System.getProperty("featured.fixtures"), "Featured-RemoteConfig-$id.json").readText()
+        return Json.parseToJsonElement(text).jsonObject.getValue("parameters").jsonObject.mapValues {
+            firebaseCandidate(
+                it.value.jsonObject
+                    .getValue("defaultValue")
+                    .jsonObject
+                    .getValue("value")
+                    .jsonPrimitive.content,
             )
-            val param = ConfigParam("custom_key", CustomType(0))
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { remoteConfig.getValue("custom_key") } returns mockValue
-
-            assertFailsWith<IllegalStateException> { provider.get(param) }
         }
-
-    // --- initialize() behaviour ---
-
-    @Test
-    fun `initialize calls ensureInitialized exactly once`() =
-        runTest {
-            every { remoteConfig.ensureInitialized() } returns Tasks.forResult(mockk(relaxed = true))
-
-            provider.initialize()
-
-            verify(exactly = 1) { remoteConfig.ensureInitialized() }
-        }
-
-    @Test
-    fun `initialize does not call fetch or fetchAndActivate`() =
-        runTest {
-            every { remoteConfig.ensureInitialized() } returns Tasks.forResult(mockk(relaxed = true))
-
-            provider.initialize()
-
-            verify(exactly = 0) { remoteConfig.fetch() }
-            verify(exactly = 0) { remoteConfig.fetchAndActivate() }
-        }
-
-    @Test
-    fun `initialize wraps task failure in FirebaseConfigException`() =
-        runTest {
-            val cause = RuntimeException("disk read error")
-            every { remoteConfig.ensureInitialized() } returns Tasks.forException(cause)
-
-            val ex = assertFailsWith<FirebaseConfigException> { provider.initialize() }
-            assertSame(cause, ex.cause)
-        }
-
-    @Test
-    fun `initialize rethrows CancellationException without wrapping in FirebaseConfigException`() =
-        runTest {
-            every { remoteConfig.ensureInitialized() } returns Tasks.forException(CancellationException("cancelled"))
-
-            assertFailsWith<CancellationException> { provider.initialize() }
-        }
-
-    // --- fetch() behaviour ---
-
-    @Test
-    fun `fetch with activate=true calls fetchAndActivate`() =
-        runTest {
-            every { remoteConfig.fetchAndActivate() } returns Tasks.forResult(true)
-
-            provider.fetch(activate = true)
-
-            verify(exactly = 1) { remoteConfig.fetchAndActivate() }
-            verify(exactly = 0) { remoteConfig.fetch() }
-        }
-
-    @Test
-    fun `fetch with activate=false calls fetch only`() =
-        runTest {
-            every { remoteConfig.fetch() } returns Tasks.forResult(null)
-
-            provider.fetch(activate = false)
-
-            verify(exactly = 1) { remoteConfig.fetch() }
-            verify(exactly = 0) { remoteConfig.fetchAndActivate() }
-        }
-
-    @Test
-    fun `fetch defaults to activate=true`() =
-        runTest {
-            every { remoteConfig.fetchAndActivate() } returns Tasks.forResult(true)
-
-            provider.fetch()
-
-            verify(exactly = 1) { remoteConfig.fetchAndActivate() }
-        }
-
-    // --- Network error propagation ---
-
-    @Test
-    fun `fetch propagates exception when fetchAndActivate task fails`() =
-        runTest {
-            val networkError = RuntimeException("Network unavailable")
-            every { remoteConfig.fetchAndActivate() } returns Tasks.forException(networkError)
-
-            assertFailsWith<FirebaseConfigException> { provider.fetch(activate = true) }
-        }
-
-    @Test
-    fun `fetch propagates exception when fetch task fails`() =
-        runTest {
-            val networkError = RuntimeException("Network unavailable")
-            every { remoteConfig.fetch() } returns Tasks.forException(networkError)
-
-            assertFailsWith<FirebaseConfigException> { provider.fetch(activate = false) }
-        }
-
-    // --- Converters registry ---
-
-    @Test
-    fun `converters registry contains built-in converters for all primitive types`() {
-        assertTrue(String::class in provider.converters)
-        assertTrue(Boolean::class in provider.converters)
-        assertTrue(Int::class in provider.converters)
-        assertTrue(Long::class in provider.converters)
-        assertTrue(Double::class in provider.converters)
-        assertTrue(Float::class in provider.converters)
     }
 
     @Test
-    fun `custom converter replaces existing converter for same type`() =
+    fun templatesAreActivatedAtomically() =
         runTest {
-            val param = ConfigParam("string_key", "default")
-            val mockValue = mockRemoteValue(FirebaseRemoteConfig.VALUE_SOURCE_REMOTE)
-            every { mockValue.asString() } returns "raw"
-            every { remoteConfig.getValue("string_key") } returns mockValue
-
-            provider.converters.put<String>(Converter { "overridden_${it.asString()}" })
-
-            val result = provider.get(param)
-
-            assertEquals("overridden_raw", result!!.value)
+            val a = template("A")
+            val b = template("B")
+            val limit = generatedParam("limit", 20, 40, "size")
+            val enabled = generatedParam("enabled", true, remote = "checkout_enabled", policy = Policy.RemoteRequired)
+            val timeout = generatedParam("timeout", 5000L, remote = "timeout")
+            val title = generatedParam("title", "Pay", remote = "title")
+            every { sdk.ensureInitialized() } returns Tasks.forResult(mockk<FirebaseRemoteConfigInfo>())
+            every { sdk.all } returns
+                mapOf(
+                    "size" to firebaseCandidate("99", FirebaseRemoteConfig.VALUE_SOURCE_DEFAULT),
+                    "checkout_enabled" to firebaseCandidate("true", FirebaseRemoteConfig.VALUE_SOURCE_STATIC),
+                )
+            every { sdk.fetch() } returns Tasks.forResult<Void>(null)
+            every { sdk.activate() } returns Tasks.forResult(true)
+            val app = Featured.create { provider(adapter) }
+            val values = app.configValues
+            assertEquals(40, values[limit])
+            assertFalse(values[enabled])
+            verify(exactly = 0) { sdk.fetch() }
+            every { sdk.all } returns a
+            assertEquals(UpdateResult.Success, app.refresh())
+            val frozen = values.snapshot()
+            assertTrue(values[enabled])
+            assertEquals(42, values[limit])
+            assertEquals(9000000000L, values[timeout])
+            every { sdk.all } returns b
+            assertEquals(UpdateResult.Success, app.fetch())
+            assertEquals(42, values[limit])
+            assertEquals(UpdateResult.Success, app.activate())
+            assertEquals(40, values[limit])
+            assertFalse(values[enabled])
+            assertEquals("", values[title])
+            assertEquals(0L, values[timeout])
+            assertEquals(42, frozen[limit])
+            every { sdk.activate() } returns Tasks.forResult(false)
+            assertEquals(UpdateResult.NoChanges, app.activate())
+            every { sdk.all } returns a
+            adapter.reloadActive()
+            val failure = IllegalStateException("offline")
+            every { sdk.fetch() } returns Tasks.forException(failure)
+            assertEquals(UpdateResult.Failure(failure), app.refresh())
+            assertEquals(42, values[limit])
+            verify(exactly = 5) { sdk.all }
+            app.close()
         }
 
-    // --- Helpers ---
+    @Test
+    fun cancellingAQueuedActivationDoesNotStartAnotherSdkTask() =
+        runTest {
+            val pending = TaskCompletionSource<Boolean>()
+            every { sdk.activate() } returns pending.task
+            every { sdk.all } returns mapOf("size" to firebaseCandidate("71"))
+            val first = async(start = CoroutineStart.UNDISPATCHED) { adapter.activate() }
+            val queued = async(start = CoroutineStart.UNDISPATCHED) { adapter.activate() }
+            queued.cancelAndJoin()
+            pending.setResult(true)
+            assertEquals(UpdateResult.Success, first.await())
+            assertFailsWith<CancellationException> { queued.await() }
+            assertEquals("71", adapter.active.value["size"])
+            verify(exactly = 1) { sdk.activate() }
+            verify(exactly = 1) { sdk.all }
+        }
 
-    private fun mockRemoteValue(source: Int): FirebaseRemoteConfigValue {
-        val value = mockk<FirebaseRemoteConfigValue>()
-        every { value.source } returns source
-        return value
-    }
+    @Test
+    fun sdkCancellationAndStartFailureReleasePublicationWithoutCapturing() =
+        runTest {
+            val failure = IllegalArgumentException("cannot start")
+            every { sdk.activate() } returns Tasks.forCanceled<Boolean>() andThenThrows failure andThen Tasks.forResult(false)
+            every { sdk.all } returns mapOf("size" to firebaseCandidate("42"))
+            assertFailsWith<CancellationException> { adapter.activate() }
+            assertEquals(failure, assertFailsWith<IllegalArgumentException> { adapter.activate() })
+            assertEquals(UpdateResult.NoChanges, adapter.activate())
+            assertEquals("42", adapter.active.value["size"])
+            verify(exactly = 1) { sdk.all }
+        }
+
+    @Test
+    fun overflowInvalidatesOnceAndClosingOneSessionKeepsTheOtherListener() =
+        runTest {
+            val listeners = mutableListOf<ConfigUpdateListener>()
+            val left = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            val right = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            every { sdk.addOnConfigUpdateListener(capture(listeners)) } returnsMany listOf(left, right)
+            every { sdk.ensureInitialized() } returns Tasks.forResult(mockk<FirebaseRemoteConfigInfo>())
+            every { sdk.all } returns emptyMap()
+            val a = Featured.create { provider(adapter) }
+            val b = Featured.create { provider(adapter) }
+            val received = mutableListOf<PendingUpdate>()
+            val first = launch { a.updates.collect { error("Unrelated listener received an event") } }
+            testScheduler.runCurrent()
+            val second = launch { b.updates.collect { received += it } }
+            testScheduler.runCurrent()
+            a.close()
+            first.join()
+            verify(exactly = 1) { left.remove() }
+            verify(exactly = 0) { right.remove() }
+            val change = mockk<ConfigUpdate>()
+            every { change.updatedKeys } returns (1..256).map { "k$it" }.toSet()
+            listeners.last().onUpdate(change)
+            every { change.updatedKeys } returns setOf("extra")
+            listeners.last().onUpdate(change)
+            listeners.last().onUpdate(change)
+            testScheduler.runCurrent()
+            assertEquals(listOf(PendingUpdate(null)), received)
+            listeners.last().onUpdate(change)
+            testScheduler.runCurrent()
+            assertEquals(PendingUpdate(setOf("extra")), received.last())
+            b.close()
+            second.join()
+            verify(exactly = 1) { right.remove() }
+            verify(exactly = 0) { sdk.fetch() }
+            verify(exactly = 0) { sdk.activate() }
+        }
+
+    @Test
+    fun fullBatchSurvivesDuplicatesAndDrainsBeforeTheListenerError() =
+        runTest {
+            val listener = slot<ConfigUpdateListener>()
+            val registration = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            every { sdk.addOnConfigUpdateListener(capture(listener)) } returns registration
+            val received = mutableListOf<PendingUpdate>()
+            val failure = mockk<FirebaseRemoteConfigException>(relaxed = true)
+            val collector =
+                async {
+                    assertFailsWith<FirebaseRemoteConfigException> {
+                        adapter.updates.collect { received += it }
+                    }
+                }
+            testScheduler.runCurrent()
+            val keys = (1..256).map { "k$it" }.toSet()
+            val change = mockk<ConfigUpdate>()
+            every { change.updatedKeys } returns keys
+            listener.captured.onUpdate(change)
+            listener.captured.onUpdate(change)
+            listener.captured.onError(failure)
+            assertEquals(failure, collector.await())
+            assertEquals(listOf(PendingUpdate(keys)), received)
+            verify(exactly = 1) { registration.remove() }
+        }
+
+    @Test
+    fun realtimeListenerDoesNotActivateAndIsRemoved() =
+        runTest {
+            val listener = slot<ConfigUpdateListener>()
+            val registration = mockk<ConfigUpdateListenerRegistration>(relaxed = true)
+            every { sdk.addOnConfigUpdateListener(capture(listener)) } returns registration
+            val event = async { adapter.updates.first() }
+            testScheduler.runCurrent()
+            val change = mockk<ConfigUpdate>()
+            every { change.updatedKeys } returns setOf("size")
+            listener.captured.onUpdate(change)
+            assertEquals(setOf("size"), event.await().keys)
+            val error = async { assertFailsWith<FirebaseRemoteConfigException> { adapter.updates.first() } }
+            testScheduler.runCurrent()
+            listener.captured.onError(mockk<FirebaseRemoteConfigException>(relaxed = true))
+            error.await()
+            verify(exactly = 2) { registration.remove() }
+            verify(exactly = 0) { sdk.activate() }
+        }
 }
-
-private enum class Theme { LIGHT, DARK }

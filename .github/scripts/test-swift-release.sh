@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+cd "$fixture"
+git init -q -b main
+git config user.name test
+git config user.email test@example.com
+cp "$root/Package.swift" .
+mkdir -p .github/scripts
+cp "$root/.github/scripts/swift-release.py" .github/scripts/
+git add .
+git commit -qm 'Previous release'
+git checkout -qb develop
+echo 'new library version' > library
+git add library
+git commit -qm 'Prepare version on develop'
+git checkout -q main
+git merge -q --no-ff develop -m 'Merge develop for release'
+source_sha=$(git rev-parse HEAD)
+export source_sha
+export TAG=v9.8.7 GITHUB_REPOSITORY=example/Featured
+asset=FeaturedCore.xcframework.zip
+echo fixture > binary
+zip -q "$asset" binary
+verify=(python3 .github/scripts/swift-release.py)
+"${verify[@]}" prepare "$TAG" "$asset"
+git add Package.swift
+git commit -qm 'Prepare package' -m 'Swift-Release-Run: 42'
+git tag "$TAG"
+git checkout -q --detach "$TAG"
+"${verify[@]}" verify "$TAG" "$asset"
+if "${verify[@]}" verify v9.8.6 "$asset"; then exit 1; fi
+
+export mock_release="$fixture/mock-release" mock_artifact="$fixture/artifact"
+mkdir -p "$mock_artifact" backup
+cp "$asset" Package.swift "$mock_artifact/"
+cp "$asset" backup/
+gh() {
+  if [[ $1 == api || $1 == run ]]; then
+    echo "$*" >> "$fixture/actions-calls"
+    [[ -d "$mock_artifact" ]] || return 1
+    case "$1 $2" in
+      "api repos/example/Featured/actions/runs/42") echo '.github/workflows/prepare-swift-release.yml' ;;
+      'run view') [[ $3 == 42 ]] && echo "$source_sha" ;;
+      'run download') [[ $3 == 42 && $5 == swift-release ]] && mkdir -p "$7" && cp "$mock_artifact/"* "$7/" ;;
+      *) return 1 ;;
+    esac
+    return
+  fi
+  [[ $1 == release ]] || return 1
+  case "$2" in
+    view)
+      [[ -d "$mock_release" ]] || return 1
+      case "${5:-}" in
+        assets) if [[ -f "$mock_release/FeaturedCore.xcframework.zip" ]]; then echo FeaturedCore.xcframework.zip; fi ;;
+        isDraft) cat "$mock_release/draft" ;;
+      esac ;;
+    create) [[ "$4 $5" == '--verify-tag --draft' ]] && mkdir "$mock_release" && echo true > "$mock_release/draft" ;;
+    upload) [[ ! -e "$mock_release/${4##*/}" ]] && cp "$4" "$mock_release/" ;;
+    download) cp "$mock_release/$5" "$7/" ;;
+    edit) [[ "$4" == '--draft=false' ]] && echo false > "$mock_release/draft" ;;
+    *) return 1 ;;
+  esac
+}
+export fixture
+export -f gh
+publish=(bash "$root/.github/scripts/publish-swift-asset.sh")
+# Reject a preparation from another revision, then publish the correct bytes.
+if source_sha=wrong "${publish[@]}"; then exit 1; fi
+test ! -f "$mock_release/$asset"
+"${publish[@]}"
+test "$(cat "$mock_release/draft")" = false
+
+# The Actions run and artifact disappear. Both public and draft retries use the release asset.
+mv "$mock_artifact" "$fixture/expired"
+: > "$fixture/actions-calls"
+"${publish[@]}"
+echo true > "$mock_release/draft"
+"${publish[@]}"
+test "$(cat "$mock_release/draft")" = false
+echo true > "$mock_release/draft"
+echo corrupted >> "$mock_release/$asset"
+if "${publish[@]}"; then exit 1; fi
+test "$(cat "$mock_release/draft")" = true
+test ! -s "$fixture/actions-calls"
+
+# If expiration precedes the first upload, restore the exact original bytes.
+mv "$mock_release" "$fixture/old-release"
+if "${publish[@]}"; then exit 1; fi
+test ! -f "$mock_release/$asset"
+if "${publish[@]}" --restore "$fixture/old-release/$asset"; then exit 1; fi
+test ! -f "$mock_release/$asset"
+"${publish[@]}" --restore "$fixture/backup/$asset"
+test "$(cat "$mock_release/draft")" = true
+"${publish[@]}"
+test "$(cat "$mock_release/draft")" = false

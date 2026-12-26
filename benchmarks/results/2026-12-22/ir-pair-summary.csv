@@ -1,0 +1,15 @@
+n,case,mode,runs,min_ms,median_ms,max_ms,paired_delta_plain_ms,paired_delta_no_ir_ms,configuration,verify,generated,compiled,cached,r8,daemon_starts
+50,clean,no-ir,6,4588.6,4800.08,5148.25,,,reused,ran,50,50,0,ran,0
+50,clean,ir,6,4697.24,4864.91,5400.25,,200.02,reused,ran,50,50,0,ran,0
+50,noop,no-ir,6,616.55,637.75,652.73,,,reused,UP-TO-DATE,0,0,0,UP-TO-DATE,0
+50,noop,ir,6,612.23,627.93,648.36,,-4.44,reused,UP-TO-DATE,0,0,0,UP-TO-DATE,0
+50,no-cc,no-ir,6,1105.49,1131.65,1215.92,,,off,UP-TO-DATE,0,0,0,UP-TO-DATE,0
+50,no-cc,ir,6,1065.31,1137.21,1230.05,,-2.59,off,UP-TO-DATE,0,0,0,UP-TO-DATE,0
+50,restore,no-ir,6,1230.94,1274.57,1335.98,,,reused,FROM-CACHE,0,0,121,FROM-CACHE,0
+50,restore,ir,6,1229.48,1272.82,1283.65,,-8.4,reused,FROM-CACHE,0,0,121,FROM-CACHE,0
+50,body,no-ir,6,2164.49,2272.16,2431.48,,,reused,UP-TO-DATE,0,1,0,ran,0
+50,body,ir,6,2125.11,2272.19,2433.59,,-10.76,reused,UP-TO-DATE,0,1,0,ran,0
+50,abi,no-ir,6,2065.18,2197.95,2483.43,,,reused,ran,0,9,0,ran,0
+50,abi,ir,6,2071.13,2249.76,2388.69,,-12.02,reused,ran,0,9,0,ran,0
+50,key,no-ir,6,2747.21,2935.26,3461.37,,,stored,ran,1,9,0,ran,0
+50,key,ir,6,2741.41,2918.43,3354.44,,-12.83,stored,ran,1,9,0,ran,0

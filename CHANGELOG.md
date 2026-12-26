@@ -7,6 +7,181 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Earlier development work before the alpha redesign
+
+### Added
+
+- A session owner can perform one remote fetch and call `ConfigValues.refresh()` on peer containers to update their observers and warmed getters. (#338)
+
+- Android-only `featured-appmetrica-provider` reads remote flags through Varioqub. Maven Central
+  publication waits for the release process. (#204)
+- Sample verification path for a disabled local flag, not a library behavior change.
+  [docs/flag-stripping-runbook.md](docs/flag-stripping-runbook.md) names the Gradle and Xcode
+  commands that show `new_checkout` stripped from the Android, Desktop, and iOS sample apps.
+  The sample gains a class reached only through that flag, and two unfolded control tasks that
+  keep the class when the accessor is not folded. (#213)
+- Android public signatures are dump-and-checked by `checkAndroidApi`. A difference in a gated
+  module's committed Android dump fails CI until that baseline is updated in the same change.
+  The module list is in `docs/specs/api-compat-gate.md`. Preview iOS and JVM are not in the gate,
+  and the gate does not compute the version bump. (#225)
+- Gradle plugin: `dev.androidbroadcast.featured` and `dev.androidbroadcast.featured.application`
+  add generated Kotlin to compilation automatically (KMP `commonMain`, Kotlin/JVM `main`, or, for
+  the aggregator registry, the AGP `main` source set). Android application and library flag
+  compilations use `build/generated/featured/buildType/<buildType>` instead of AGP `main`.
+  Manual `srcDir` / `dependsOn` wiring is no longer required.
+  `generateFeaturedRegistry` writes to `build/generated/featured/registry`, separate from
+  `generateConfigParam`'s `build/generated/featured/commonMain`. (#249)
+- Gradle plugin: `discard(classSpec)` on a local boolean flag whose release effective default
+  is `false` emits an R8 `-checkdiscard` rule for that class specification. The rule runs in the
+  same R8 pass as the generated `-assumevalues` rules (application variants directly, library
+  modules through consumer rules). A release build fails if those classes are kept. Flags that
+  do not call `discard(...)` are unchanged; the generated file is empty and is a no-op.
+  `discard(...)` on a remote flag fails the build.
+- Gradle plugin: a local flag keeps its `default` as the base default. `defaultFor(buildType, value)`
+  sets a different default for that Android build type. A build type with no `defaultFor` uses the
+  base default. R8 `-assumevalues` and `-checkdiscard` use the release build type's effective
+  default. A debug build-type default is not the release rule. Product flavors are not supported.
+  iOS `DISABLE_` conditions, generated iOS constants, and non-Android compilations use the base
+  default. `defaultFor` does not write a stored override. A stored local value still wins.
+  `default = true` plus `defaultFor("release", false)` keeps iOS on `true` while Android release
+  R8 assumes `false`.
+
+### Changed
+
+- **Breaking in 2.0:** local persistence uses scoped keys. Existing bare-key overrides stay in storage; applications choose which values to migrate before startup. See the [1.2.0 upgrade guide](docs/upgrade-from-1.2.md). (#324)
+
+- Documentation clarification, no API change: `ValueResolutionStrategy` guidance now shows how to
+  enable a selected boolean flag only when both the local value and the remote value are
+  explicitly `true` (`localValue?.value == true && remoteValue?.value == true`). The combined
+  result's source is `ConfigValue.Source.UNKNOWN`, chosen by the strategy; the library does not
+  stamp a combined source. Two generated flags with the same name are not this mechanism. (#296)
+- The same name in `localFlags` and `remoteFlags` is no longer one store. Generated local flags
+  are `FlagScope.LOCAL` and generated remote flags are `FlagScope.REMOTE`. Local storage and the
+  snapshot are keyed by scope plus key (`LOCAL:FEATURE_X`, `REMOTE:FEATURE_X`, `ANY:FEATURE_X`),
+  so a previously stored bare key is not that slot. A hand-written `ConfigParam` that omits
+  `scope`, and already compiled callers of the old constructor, stay `FlagScope.ANY` and still
+  resolve `local ?: remote ?: default`. Remote providers still look up the public key. (#294)
+- Documentation: the [Sample App](https://github.com/androidbroadcast/Featured/wiki/Sample-App)
+  wiki page matches the current multi-module sample. Feature modules declare flags,
+  `:sample:shared` aggregates them, and UI observes flags through public bridges. (#214)
+- Dependency updates: Firebase BOM 34.19.0 (latest 34.x; 35.x is a separate major), SKIE 0.10.15,
+  Spotless 8.10.4, and Kover 0.9.11.
+- Dependency updates: Kotlin 2.4.20, Compose Multiplatform 1.12.2, Compose Hot Reload 1.2.0,
+  kotlinx-serialization 1.12.0, AndroidX AppCompat 1.8.0, Core 1.19.1, DataStore 1.3.0,
+  Lifecycle 2.11.0, vanniktech maven-publish 0.37.0, and Gradle plugin-publish 2.2.1.
+  Kotlin stays on 2.4.20 because SKIE 0.10.15 does not support 2.4.21. AGP stays 9.2.1
+  because 9.4.1 requires Gradle 9.6.0.
+
+### Fixed
+
+- The iOS sample tests its Combine publisher in XCTest and uses the checkout producer’s generated Swift conditions for Release builds. (#341, #342)
+- SwiftPM release preparation now records the binary checksum before tagging. The release job verifies the uploaded archive and resolves the exact package version. (#325)
+- Cached reads converge to the provider result when a flag disappears. Warm-up publishes one complete batch and preserves concurrent slot writes. Incompatible handwritten descriptors report the scoped key and conflicting types. (#322, #327, #330)
+- The debug inspector distinguishes same-key rows by scope, labels base defaults, and makes remote flags read-only. Test fixtures can now seed remote values by public key, including fallback reads from an ANY descriptor.
+- Gradle generation preserves string defaults and metadata across producer and registry source generation. Remote accessors that collide with a local getter in the same package gain a `_remote` suffix. The registry reports incompatible types for a shared scoped key with both module names. (#328, #329, #330)
+- Android consumers can minify fractional Float and Double defaults. R8 return assumptions are limited to supported types and simple string literals. (#323)
+
+
+- On iOS, the default provider-error logger safely logs the stack trace and lets reads fall back when a provider throws. (#321)
+
+- Published `featured-firebase-provider` now requires Guava `33.8.0-android`, and published
+  `featured-appmetrica-provider` now requires OkHttp `4.12.0`, so those consumer runtime edges
+  no longer resolve the vulnerable Guava and OkHttp/Okio coordinates. (#224)
+- Release stripping is now checked as one loop: the compiled generated accessor must match
+  the `-assumevalues` rule, `assembleRelease` must drop a class declared with `discard(...)`,
+  and that release build fails if the class is kept. A hand-written R8 copy of the accessor
+  no longer counts as that guarantee.
+- Gradle plugin markers are published to Maven Central again, so
+  `plugins { id("dev.androidbroadcast.featured") version "…" }` and
+  `id("dev.androidbroadcast.featured.application")` resolve. The Plugin Portal redirects
+  marker lookups to Maven Central and does not serve an unapproved plugin; markers were
+  absent from Central for every stable release after 1.0.0-Beta1. (#247)
+
+### Removed
+
+- Kotlin/Native `iosX64` (Intel iOS Simulator) from every library module, the sample, CI framework
+  linking, and the published `FeaturedCore` XCFramework. `iosArm64` (device) and
+  `iosSimulatorArm64` (Apple Silicon simulator) stay. The next XCFramework release has no
+  Intel-simulator slice. The sample Xcode project excludes simulator `x86_64`, because a generic
+  simulator build otherwise asks Compose to sync resources for the removed target.
+
+## 2.0.0-alpha02 · Candidate
+
+Local verification candidate; not published. See the [migration and verification guide](docs/specs/2.0-alpha02/integration.md).
+
+### Changed
+
+- [Featured Inspector](featured-inspector/README.md) now groups compact rows by feature.
+  Search includes Kotlin names, types and categories. Select a flag for live diagnostics,
+  typed editing and reset. **Reset all** clears local overrides across connected features
+  in one file write and restores each account's normal resolution on Android, iOS and Desktop.
+  The mobile inspector draws edge-to-edge and keeps controls clear of the system bars and keyboard.
+- [Checkout lab](sample/README.md) shares application profiles across Android, iOS and
+  Desktop. Debug collects eight settings in one editable inspector. Release removes
+  three experimental branches and keeps the promotions rollout dynamic.
+- **Breaking generated API.** Read Boolean flags with the generated `ConfigReader` getter
+  on live values, full snapshots and group snapshots. A flag reference now has type
+  `FeatureFlag` and supports QA writes and test inputs. Subscribe to the group for updates.
+  Regenerate all producer modules and rebuild consumers with matching plugin and runtime
+  versions. Custom `TestValuesBuilder` implementations need a `set(FeatureFlag, Boolean)`
+  overload. Numeric and string parameters keep their existing read APIs.
+- A module-local `forceFor` returns a literal even with the optional IR plugin disabled.
+  Application profiles supply the constant during final assembly and linking.
+  See the [branch removal contract](docs/specs/2.0/removal.md).
+
+### Added
+
+- [Application profiles](docs/specs/2.0/dsl.md) select `dynamic()` or `force(Boolean)`
+  for categorized flags in prebuilt AAR, JAR and KLIB dependencies. Bind profiles to
+  Android variants, iOS frameworks and Desktop launchers. Typed per-flag exceptions,
+  per-output reports and a [cross-platform verification build](scripts/verify-application-policies.py)
+  cover the same binaries across applications.
+- [Featured Inspector](featured-inspector/README.md) restores the debug flag screen for the
+  2.x session API on Android, iOS and Desktop. It shows live resolution diagnostics and
+  edits or resets local overrides. Android applications can opt in with
+  `inspector { enableFor("debug") }` to collect all groups from the selected dependency graph.
+- An opt-in [Android Remote Config check](docs/specs/2.0-alpha02/firebase-live.md) for
+  explicit activation, shared listeners, snapshots and offline restart. A separate
+  rehearsal runs without a Firebase project. (#375)
+- Standalone [JVM and Android benchmarks](benchmarks/README.md) for the published alpha01
+  runtime and a [50-module Android build](benchmarks/builds.md) with cache, IR, DEX and R8 checks. (#377, #378)
+- A [binary regression check](scripts/check-alpha01-regressions.py) that runs the same five
+  tests against the published alpha01 Android libraries and an isolated local build. (#372–374)
+
+### Fixed
+
+- A failed initialization can no longer hide a concurrent publication. Inspector diagnostics
+  also recover after a successful refresh or activation that keeps the current version.
+  The sample updates live sources on equal-value overrides and resets while preserving snapshots.
+- Android and JVM packaging now reject calls to a policy whose declaration was stripped
+  from a dependency, including method-body changes that leave public signatures intact.
+- Compose Desktop launchers use the local profile. Debug-only flag dependencies now supply
+  both the inspector catalog and the corresponding decisions.
+- Generated inspectors in application profiles require `overrides()` and an attached
+  store for editing. On Android without profiles, `inspector { enableFor(...) }` adds
+  the override dependency and allows editing when a store is attached. Native QA code
+  can no longer access internal members of libraries through the inspector's friend paths.
+- Gradle registers separate editor sources for each [typed rules file](docs/specs/2.0/dsl.md#работа-с-правилами-в-ide).
+  Editor preparation does not execute application rules or package them with the application.
+- Android apps and libraries can keep rules for variants disabled through `beforeVariants`.
+  Featured still rejects unknown names and conflicting rules.
+- After a shared provider publishes a fresh active version, every session reports missing keys
+  consistently. The opening error and previously captured snapshots keep their original diagnostics. (#373)
+- Firebase keeps activation and map publication ordered when the caller cancels. Later reloads
+  and activations wait for the SDK task while fetches remain independent. (#372)
+- Firebase merges pending keys for slow listeners and signals a full invalidation when a
+  batch exceeds 256 distinct keys. Activation remains explicit. (#374)
+
+## [2.0.0-alpha01](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha01/featured-bom-2.0.0-alpha01.pom) - 2026-12-22
+
+### Maven Central
+
+- Introduced grouped Gradle declarations for Boolean, Int, Long, Double and String, exact module variants and KMP targets. Application keys now have one owner across the selected binary graph.
+- Added asynchronous Featured sessions, synchronous readers, five built-in Boolean policies, diagnostics, explicit remote commands, coherent snapshots and Compose Runtime adapters.
+- Added the Android Firebase adapter, isolated QA persistence, portable testing helpers and a JUnit 4 installation rule.
+- Added opt-in configuration of automatic Kotlin IR folding for fixed getters. Ordinary defaults remain dynamic. Removed generated default-based R8 and Swift conditions.
+- Added independent Maven Local consumers, a two-account demo and [integration instructions](docs/specs/2.0-alpha01/07-integration.md). The new contract is incompatible with the earlier runtime. Legacy modules remain isolated.
+
 ## [1.2.0] - 2026-06-13
 
 ### Added

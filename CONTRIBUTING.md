@@ -14,24 +14,24 @@ cd Featured
 
 ## Running Tests
 
+Follow [AGENTS.md](AGENTS.md) for all gates. For the 2.0.0-alpha02 candidate, use the [isolated Maven Local workflow](docs/specs/2.0-alpha02/integration.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build use the [Maven Central alpha01 guide](docs/specs/2.0-alpha01/07-integration.md).
+
+The [2.0 stabilization review](docs/specs/2.0-alpha02/README.md) records the regression tests and remaining integration checks.
+Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiments](benchmarks/builds.md) for performance comparisons. Keep generated consumers outside the checkout.
+
 ```bash
-# Run all tests
-./gradlew test
+# JVM/Android, Kotlin Multiplatform JVM, and included Gradle plugin tests
+./gradlew test jvmTest :featured-gradle-plugin:test
 
-# Run tests for a specific module
-./gradlew :core:test
-./gradlew :sharedpreferences-provider:test
-./gradlew :datastore-provider:test
+# Targeted JVM and Android examples
+./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.RuntimeTest'
+./gradlew :providers:sharedpreferences:testDebugUnitTest :providers:datastore:jvmTest
 
-# Run a single test class
-./gradlew :core:test --tests "dev.androidbroadcast.featured.ConfigValuesTest"
+# Core line coverage (minimum 90%)
+./gradlew :core:koverVerify :core:koverHtmlReport
 
-# Code coverage (core module requires ≥90% line coverage)
-./gradlew :core:koverVerify
-./gradlew :core:koverHtmlReport
-
-# Android instrumentation tests (requires a connected device or emulator)
-./gradlew :core:connectedAndroidTest
+# Kotlin/Native tests on macOS with an Apple Silicon iOS simulator
+./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
 ```
 
 ## Code Style
@@ -63,14 +63,18 @@ Featured follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`
 - Changing a function signature in a way that requires call-site updates
 - Changing the behavior of an existing API in a way that requires migration
 
-Public API changes are reviewed manually during code review — there is no automated Binary Compatibility Validator gate. Reviewers verify that any public-surface change is intentional and that the version bump reflects it.
+Android public signatures are dump-and-checked by `checkAndroidApi`. The modules in that gate are listed in [docs/specs/api-compat-gate.md](docs/specs/api-compat-gate.md). The gate does not compute the version bump.
+
+- A breaking Android signature (removed, renamed, or a signature that requires a call-site update) still requires a `MAJOR` bump.
+- An additive Android signature still requires a `MINOR` bump and a baseline update (`updateAndroidApi`). CI does not run that task.
+- Review behavioral compatibility separately. A change to the meaning of a persisted Android override requires a major bump even when every public signature stays identical. The [2.0 storage upgrade](docs/upgrade-from-1.2.md) is one example.
 
 ## API Stability and Breaking Changes
 
 Featured has **no deprecation or migration window**. Breaking changes are made directly; the version number reflects the impact per the Versioning table above.
 
 - **Android (Stable):** a breaking public-API change (removed/renamed symbol, changed signature) requires a `MAJOR` version bump.
-- **iOS (Preview) and JVM (Preview):** public API may change in `MINOR` releases without a major bump; no migration window is provided.
+- **iOS (Preview) and JVM (Preview):** iOS and JVM public API may change in a minor release without a major bump; no migration window is provided. Those surfaces are not in the Android dump-and-check.
 
 ## Branching Model
 
@@ -112,14 +116,36 @@ git push origin main
 
 `main` has no branch ruleset restrictions — a direct push of a merge commit is allowed.
 
-### Step 3 — Tag `main` and push the tag
+### Step 3 — Prepare the Swift binary and tag its manifest
+
+Run **Prepare Swift release** on `main` at the merge commit. It builds the XCFramework once and saves its exact bytes alongside the generated manifest. Download the successful run's artifact and commit only that manifest as the next commit on `main`. The tag job checks the parent SHA and the run ID before publishing.
 
 ```bash
+gh workflow run prepare-swift-release.yml --ref main
+# Use the ID of the successful run for this exact main commit.
+# Keep this versioned directory in durable release storage until publication succeeds.
+archive_dir="$HOME/featured-release-archives/v1.0.0-$RUN_ID"
+gh run download "$RUN_ID" -n swift-release -D "$archive_dir"
+cp "$archive_dir/Package.swift" .
+git add Package.swift
+git commit -m "Prepare Swift package for v1.0.0" -m "Swift-Release-Run: $RUN_ID"
+git push origin main
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
 The tag must start with `v` followed by a semver string (e.g., `v1.0.0`, `v1.2.3-rc1`). Pushing the tag triggers the automated pipeline described below.
+
+A retry reuses and verifies the asset on the draft or published release even after the
+Actions preparation run expires. If the Actions archive expires before the first upload,
+check out the exact tag, restore the saved zip to the draft, then rerun the failed
+XCFramework publication job. The restore command verifies the tagged manifest and the
+downloaded asset. Publication and the fresh SwiftPM consumer check run in CI.
+
+```bash
+git checkout --detach v1.0.0
+TAG=v1.0.0 bash .github/scripts/publish-swift-asset.sh --restore "$archive_dir/FeaturedCore.xcframework.zip"
+```
 
 ### What the Workflow Does
 
@@ -127,23 +153,22 @@ Pushing a `v*` tag triggers the following automated pipeline:
 
 | Step | Description |
 |------|-------------|
-| **Publish to Maven Central** | Runs on `ubuntu-latest`; signs all artifacts with GPG and uploads the deployment bundle to Sonatype Central Portal as `USER_MANAGED` — the deployment must be promoted to release manually in the Portal UI |
-| **Build XCFramework** | Runs on `macos-latest`; assembles `FeaturedCore.xcframework.zip` |
-| **Create GitHub Release** | Creates a GitHub Release for the tag with auto-generated release notes and attaches the XCFramework zip |
-| **Update `Package.swift`** | Computes the XCFramework checksum and commits an updated `Package.swift` directly to `main` |
+| **Publish to Maven Central** | Runs on `ubuntu-latest`; signs all artifacts with GPG and uploads the deployment bundle to Sonatype Central Portal as `USER_MANAGED` — the deployment must be promoted to release manually in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Those markers are what make `plugins { id("dev.androidbroadcast.featured") version "…" }` resolve: the Plugin Portal redirects marker lookups to Maven Central and does not serve a plugin until Gradle approves the plugin id. |
+| **Publish plugin to the Plugin Portal** | Runs `publishPlugins` so the plugin can appear in the Portal catalog after approval. This does not replace the Maven Central markers. A green Portal job does not mean `plugins {}` resolves. |
+| **Verify and publish XCFramework** | Checks the prepared archive against the tagged manifest, verifies the downloaded GitHub Release asset before publishing the draft, and resolves the exact version in a fresh SwiftPM consumer. Existing assets must match the manifest checksum. |
 
 SNAPSHOT versions can be published manually via `workflow_dispatch` on the Actions tab (branch-push SNAPSHOT publishing is disabled — the Central Portal namespace does not have SNAPSHOT deployment enabled).
 
 ### Step 4 — Back-merge `main` into `develop`
 
-After the tag is pushed and the workflow has committed the updated `Package.swift` to `main`, open a PR from `main` into `develop`. This PR should:
+After the tag is pushed and the Swift release job has passed, open a PR from `main` into `develop`. This PR should:
 
 - Bump `VERSION_NAME` in `gradle.properties` to the next development version (e.g., `1.1.0-SNAPSHOT`).
-- Include the `Package.swift` update committed by the workflow bot.
+- Include the `Package.swift` update from the tagged commit.
 
 Merge this PR as a **squash merge** to keep `develop` linear.
 
-This back-merge does not introduce history divergence: because Step 2 used a real merge commit, all `develop` commits are already ancestors of `main`. The back-merge PR only carries the version bump and the bot-generated `Package.swift` change — it is not "returning" lost history.
+This back-merge does not introduce history divergence: because Step 2 used a real merge commit, all `develop` commits are already ancestors of `main`. The back-merge PR only carries the version bump and the prepared `Package.swift` change — it is not "returning" lost history.
 
 ### Required GitHub Secrets
 

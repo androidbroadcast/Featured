@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, '2.0' ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, develop, '2.0' ]
 
 permissions:
   contents: read
@@ -19,16 +19,23 @@ jobs:
     name: Tests & Coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
       - run: >-
-          ./gradlew test
+          ./gradlew test jvmTest
+          :featured-shrinker-tests:test
+          :featured-gradle-plugin:test
           :core:koverVerify
+          :legacy-core:koverVerify
+          :featured-overrides:koverVerify
           :providers:datastore:koverVerify
           :providers:sharedpreferences:koverVerify
           :providers:firebase:koverVerify
+          :providers:appmetrica:koverVerify
           :featured-compose:koverVerify
           :featured-testing:koverVerify
+      - name: Check IR folding and preserve application policy lookups
+        run: bash scripts/verify-ir.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -41,12 +48,19 @@ jobs:
     name: Build Android
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
       - name: Assemble and Lint
-        # :sample is now a KMP library — :androidApp is the application module.
-        # Firebase is conditional (checked via file existence), so no google-services.json needed.
-        run: ./gradlew assembleDebug lint
+        run: >-
+          ./gradlew assembleDebug lint :sample:android-app:assembleRelease :sample:android-app:bundleRelease
+          :sample:android-app:assembleDebugAndroidTest
+          :providers:firebase:assembleDebugAndroidTest
+      - name: Check sample release behavior and optimized Android and Desktop outputs
+        run: |
+          ./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+            :sample:android-app:testReleaseUnitTest :sample:desktop:jvmTest \
+            :sample:desktop:testDistribution :sample:desktop:packageReleaseUberJarForCurrentOS
+          python3 scripts/verify-sample-policies.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -58,26 +72,56 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
       - run: ./gradlew spotlessCheck
+
+  android-api-compat:
+    name: Android API compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+      - name: Check Android public API
+        run: ./gradlew checkAndroidApi :android-api-compat:test
 
   build-ios:
     name: Build iOS
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Verify tagged Swift package and binary checksums
+        run: bash .github/scripts/test-swift-release.sh
+
+      - name: Run Kotlin/Native simulator tests
+        run: >-
+          ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
+          :featured-overrides:iosSimulatorArm64Test :featured-testing:iosSimulatorArm64Test
+          :featured-compose:iosSimulatorArm64Test :sample:shared:iosSimulatorArm64Test
+          :featured-inspector:iosSimulatorArm64Test
+          --max-workers=2
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-test-results
+          path: |
+            **/build/test-results/iosSimulatorArm64Test/
+
+      - name: Verify dynamic flags retain their Swift branches
+        run: ./gradlew :featured-swift-dce-tests:test -PrequireSwiftDce=true
+
       - name: Cache SwiftLint
         id: cache-swiftlint
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: /usr/local/bin/swiftlint
           key: swiftlint-${{ runner.os }}-${{ hashFiles('.swiftlint.yml') }}
@@ -94,17 +138,27 @@ jobs:
           ./gradlew \
             :core:linkDebugFrameworkIosSimulatorArm64 \
             :core:linkDebugFrameworkIosArm64 \
-            :core:linkDebugFrameworkIosX64 \
             :providers:datastore:linkDebugFrameworkIosSimulatorArm64 \
-            :providers:datastore:linkDebugFrameworkIosArm64 \
-            :providers:datastore:linkDebugFrameworkIosX64
+            :providers:datastore:linkDebugFrameworkIosArm64
 
-      - name: Build Xcode project
-        # generic/platform avoids "simulator not found" failures on runners
-        # where specific iOS runtime versions are not pre-installed
+      - name: Test the sample inspector, Combine bridge and optimized iOS apps
+        run: bash .github/scripts/test-sample-ios.sh
+
+      - name: Check standalone Maven Local consumers
         run: |
-          xcodebuild build \
-            -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO
+          repo=$(mktemp -d)
+          ./gradlew --init-script .github/scripts/maven-local.init.gradle.kts \
+            -Dmaven.repo.local="$repo" --max-workers=3 \
+            :core:publishToMavenLocal :featured-bom:publishToMavenLocal \
+            :featured-gradle-plugin:publishToMavenLocal :featured-compiler-plugin:publishToMavenLocal \
+            :featured-overrides:publishToMavenLocal :featured-compose:publishToMavenLocal \
+            :featured-testing:publishToMavenLocal :featured-testing-junit4:publishToMavenLocal \
+            :featured-inspector:publishToMavenLocal \
+            :providers:firebase:publishToMavenLocal
+          python3 scripts/check-publications.py --repo "$repo" --include-inspector
+          python3 scripts/check-alpha01-regressions.py --repo "$repo"
+          python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility
+          python3 scripts/verify-flag-removal.py --repo "$repo" --ios
+          python3 scripts/verify-flag-removal.py --repo "$repo" --ios --ir
+          python3 scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel
+          python3 scripts/verify-application-policies.py --repo "$repo" --ios --ir
