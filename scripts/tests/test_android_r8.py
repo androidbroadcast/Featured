@@ -22,6 +22,8 @@ HEADER = (b"DEX file header:\nclass_defs_size     : 1\nClass #0 header:\n"
 METHODS = b"  Direct methods    -\n"
 VIRTUAL = b"  Virtual methods   -\n"
 METHOD_DECLARATION = b"    #0              : (in LFixture;)\n"
+STATIC_ACCESS = b"      access        : 0x0008 (STATIC)\n"
+NO_CODE = b"      code          : (none)\n"
 CODE_START = b"      code          -\n"
 CODE_HEADER = b"001000:                                        |[001000] Fixture.value:()V\n"
 METHOD_END = b"      catches       : (none)\n"
@@ -46,7 +48,7 @@ def code_rows(*instructions):
 
 def method(*instructions):
     pc, rows = code_rows(*instructions)
-    return (METHOD_DECLARATION + CODE_START + f"      insns size    : {pc} 16-bit code units\n".encode()
+    return (METHOD_DECLARATION + STATIC_ACCESS + CODE_START + f"      insns size    : {pc} 16-bit code units\n".encode()
             + CODE_HEADER + rows + METHOD_END)
 
 
@@ -154,14 +156,43 @@ fi
 
     def test_valid_secondary_dex_without_strings_passes(self):
         primary = HEADER + METHODS + method(load(CONTROL)) + VIRTUAL + CLASS_END
-        secondary = HEADER.replace(b"virtual_methods_size: 0", b"virtual_methods_size: 1")
+        secondary = HEADER.replace(b"virtual_methods_size: 0", b"virtual_methods_size: 2")
         secondary += METHODS + method(RETURN) + VIRTUAL + METHOD_DECLARATION
-        secondary += b"      code          : (none)\n" + CLASS_END
+        secondary += b"      access        : 0x0401 (PUBLIC ABSTRACT)\n" + NO_CODE
+        secondary += METHOD_DECLARATION.replace(b"#0", b"#1") + b"      access        : 0x0100 (NATIVE)\n"
+        secondary += NO_CODE + CLASS_END
         path = self.archive("app.apk", ("classes.dex", (primary,)), ("classes2.dex", (secondary,)), raw=True)
         result = self.cli("--artifact", path, "--expect", "off")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"{path}!/classes2.dex: control=0 guarded=0", result.stdout)
         self.assertIn("PASS", result.stdout)
+
+    def test_concrete_method_without_code_in_late_dex_cannot_prove_off(self):
+        primary = HEADER + METHODS + method(load(CONTROL)) + VIRTUAL + CLASS_END
+        header = HEADER.replace(b"direct_methods_size : 1", b"direct_methods_size : 2")
+        native = METHOD_DECLARATION + b"      access        : 0x0108 (STATIC NATIVE)\n" + NO_CODE
+        guarded = method(load(GUARDED)).replace(b"#0", b"#1", 1)
+        path = self.archive("app.apk", ("classes.dex", (primary,)),
+                            ("classes2.dex", (header + METHODS + native + guarded + VIRTUAL + CLASS_END,)),
+                            raw=True)
+        args = ("--artifact", path, "--expect", "off")
+        full = self.cli(*args)
+        self.assertEqual(full.returncode, 1)
+        self.assertIn(f"{path}!/classes2.dex (expected OFF)", full.stderr)
+
+        # Retain counts, declaration and access line, but replace this method's code with (none).
+        for flags, error in ((STATIC_ACCESS, "concrete method has no code (access=0x0008)"),
+                             (b"", "missing access flags for a declared method")):
+            declaration = METHOD_DECLARATION.replace(b"#0", b"#1")
+            secondary = header + METHODS + native + declaration + flags + NO_CODE + VIRTUAL + CLASS_END
+            with self.subTest(flags=flags):
+                path = self.archive("app.apk", ("classes.dex", (primary,)), ("classes2.dex", (secondary,)),
+                                    raw=True)
+                result = self.cli(*args)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{path}!/classes2.dex", result.stderr)
+                self.assertIn(error, result.stderr)
+                self.assertNotIn("PASS", result.stdout)
 
     def test_instruction_shaped_source_file_continuation_is_not_a_control_load(self):
         body = HEADER + METHODS + method(RETURN) + VIRTUAL + CLASS_END + code_rows(load(CONTROL))[1]

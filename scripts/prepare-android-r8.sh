@@ -88,7 +88,13 @@ if [ "${#missing[@]}" -gt 0 ]; then
     fi
     record_stage sdk-install
     printf '%s\n' "${missing[@]}" > "$out/sdk-missing.txt"
-    sdkmanager=$(command -v sdkmanager)
+    sdk_bin="$sdk/cmdline-tools/latest/bin"
+    sdkmanager=$(PATH="${PATH:+$PATH:}$sdk_bin" type -P sdkmanager) || {
+        lookup_rc=$?
+        printf 'sdkmanager not found in PATH or %s; install Android SDK Command-line Tools or add sdkmanager to PATH.\n' \
+            "$sdk_bin" >&2
+        exit "$lookup_rc"
+    }
     printf '%s\n' "$sdkmanager" > "$out/sdkmanager-path.txt"
     run "$sdkmanager" --sdk_root="$sdk" --install "${missing[@]}"
     record_stage sdk-recheck

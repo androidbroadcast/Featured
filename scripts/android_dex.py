@@ -19,6 +19,9 @@ CLASS_END = re.compile(rb"  source_file_idx[ \t]*: -?[0-9]+\r?\n")
 METHOD_SECTIONS = {b"  Direct methods    -": "direct", b"  Virtual methods   -": "virtual"}
 METHOD_COUNT = re.compile(rb"(direct|virtual)_methods_size[ \t]*: ([0-9]+)\r?\n")
 METHOD_DECLARATION = re.compile(rb"    #([0-9]+)[ \t]+: \(in [^\r\n]+\)\r?\n")
+METHOD_ACCESS = re.compile(rb"      access[ \t]+: 0x([0-9a-f]+) \([^\r\n]*\)\r?\n")
+# DEX encoded_method has no code item only for ACC_NATIVE or ACC_ABSTRACT.
+NO_CODE_ACCESS = 0x0100 | 0x0400
 CODE_START = b"      code          -"
 NO_CODE = b"      code          : (none)"
 CODE_SIZE = re.compile(rb"      insns size[ \t]+: ([0-9]+) 16-bit code units\r?\n")
@@ -86,6 +89,7 @@ def scan_dump(stream, select):
     seen_methods = {}
     section = None
     phase = None
+    access = None
     size = pc = code_offset = 0
     lines = []
     error = None
@@ -176,9 +180,20 @@ def scan_dump(stream, select):
                 error = f"Class #{classes - 1} method count mismatch: missing {section} method #{seen_methods[section]}"
             seen_methods[section] += 1
             phase = "declaration"
+            access = None
+        elif phase == "declaration" and (flags := METHOD_ACCESS.fullmatch(line)):
+            if access is not None:
+                error = "repeated access flags for a declared method"
+            access = int(flags[1], 16)
         elif plain in (CODE_START, NO_CODE):
             if phase != "declaration":
                 error = "method code without a preceding method declaration"
+            elif access is None:
+                error = "missing access flags for a declared method"
+            elif plain == NO_CODE and not access & NO_CODE_ACCESS:
+                error = f"concrete method has no code (access=0x{access:04x})"
+            elif plain == CODE_START and access & NO_CODE_ACCESS:
+                error = f"native or abstract method has code (access=0x{access:04x})"
             else:
                 phase = "size" if plain == CODE_START else None
         elif DISASSEMBLY_START.fullmatch(line) or DISASSEMBLY_END.fullmatch(line) or CODE_SIZE.fullmatch(line):
