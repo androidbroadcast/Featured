@@ -1,9 +1,9 @@
 pluginManagement {
     repositories {
         mavenLocal { content { includeGroupAndSubgroups("dev.androidbroadcast.featured") } }
-        google()
-        mavenCentral()
-        gradlePluginPortal()
+        google { content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") } }
+        mavenCentral { content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") } }
+        gradlePluginPortal { content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") } }
     }
     plugins {
         val kotlinVersion = providers.gradleProperty("kotlinVersion").getOrElse("2.4.21")
@@ -13,8 +13,8 @@ pluginManagement {
         id("com.android.application") version "9.2.1"
         id("com.android.library") version "9.2.1"
         id("com.android.kotlin.multiplatform.library") version "9.2.1"
-        id("dev.androidbroadcast.featured") version "2.0.0-alpha01"
-        id("dev.androidbroadcast.featured.application") version "2.0.0-alpha01"
+        id("dev.androidbroadcast.featured") version "2.0.0-alpha02"
+        id("dev.androidbroadcast.featured.application") version "2.0.0-alpha02"
     }
 }
 
@@ -26,8 +26,8 @@ dependencyResolutionManagement {
                 includeGroup("local.featured.qa")
             }
         }
-        google()
-        mavenCentral()
+        google { content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") } }
+        mavenCentral { content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") } }
     }
 }
 rootProject.name = "FeaturedConsumer"

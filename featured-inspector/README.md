@@ -94,7 +94,7 @@ For edits, configure the session with `overrides(installationOverrides)` at crea
 application-scoped `FeaturedOverrides` instance per store, shared by every account. Where the Gradle
 plugin does not add overrides, declare `featured-overrides` at the same version. With no store, the
 screen opens in read-only mode. Forced flags are read-only even with a store attached.
-See the [override installation example](../docs/specs/2.0-alpha01/07-integration.md).
+See the [local alpha02 setup and migration guide](../docs/specs/2.0-alpha02/integration.md).
 
 Use the switch to change a Boolean or the pencil to edit a number or string. In the card,
 **Edit override** lets you explicitly pin either Boolean value, including the current one.

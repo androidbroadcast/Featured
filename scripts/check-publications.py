@@ -7,8 +7,9 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 import zipfile
 
-GROUP = "dev.androidbroadcast.featured"
-VERSION = "2.0.0-alpha01"
+from candidate_version import GROUP, read_version
+
+VERSION = read_version(Path(__file__).resolve().parents[1])
 MULTIPLATFORM = {"featured-core", "featured-compose", "featured-testing", "featured-overrides"}
 TARGETS = {"android": "aar", "jvm": "jar", "iosarm64": "klib", "iossimulatorarm64": "klib"}
 PLUGINS = {"featured-gradle-plugin", "featured-compiler-plugin"}
@@ -63,7 +64,7 @@ def inspect_classes(archive, module):
 
 bom = pom("featured-bom")
 managed = {dep.findtext("artifactId") for dep in bom.findall("dependencyManagement/dependencies/dependency")}
-# Published alpha01 has six libraries. CI requires the inspector for the next alpha.
+# The inspector is mandatory when requested, even if its BOM entry is missing.
 if args.include_inspector or "featured-inspector" in managed:
     MULTIPLATFORM.add("featured-inspector")
 libraries = MULTIPLATFORM | {"featured-firebase-provider", "featured-testing-junit4"}
@@ -100,7 +101,13 @@ with zipfile.ZipFile(artifact("featured-gradle-plugin", "jar")) as plugin:
     check(plugin.read("dev/androidbroadcast/featured/version.txt").decode().strip() == VERSION, "Plugin version")
     for plugin_id in (GROUP, GROUP + ".application"):
         marker = pom(plugin_id + ".gradle.plugin", plugin_id)
-        check(marker.findtext("dependencies/dependency/artifactId") == "featured-gradle-plugin", plugin_id)
+        dependencies = marker.findall("dependencies/dependency")
+        coordinates = [
+            tuple(dependency.findtext(key) for key in ("groupId", "artifactId", "version"))
+            for dependency in dependencies
+        ]
+        check(coordinates == [(GROUP, "featured-gradle-plugin", VERSION)],
+              f"Unexpected implementation coordinates for {plugin_id}: {coordinates}")
         check(f"META-INF/gradle-plugins/{plugin_id}.properties" in plugin.namelist(), plugin_id)
 with zipfile.ZipFile(artifact("featured-compiler-plugin", "jar")) as plugin:
     service = plugin.read("META-INF/services/org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar")

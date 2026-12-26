@@ -11,7 +11,7 @@ android {
     defaultConfig { minSdk = 23 }
     publishing { singleVariant("release") }
 }
-dependencies { api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01") }
+dependencies { api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha02") }
 featured {
     packageName = "qa.binary"
     visibility = FeaturedVisibility.PUBLIC

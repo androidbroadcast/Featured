@@ -2,7 +2,7 @@
 
 ## Contract and scope
 
-Featured 2.0.0-alpha01 provides typed configuration for Android, iOS and JVM/Desktop. Start with [the alpha specification](docs/specs/2.0-alpha01/02-spec.md), [resolver table](docs/specs/2.0-alpha01/01-domain.md), [testing contract](docs/specs/2.0-alpha01/03-testing.md) and [acceptance criteria](docs/specs/2.0-alpha01/04-acceptance.md). The alpha contract supersedes the older scope, alias, warm-up, build-type and default-stripping designs. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) and [API reference](docs/specs/2.0-alpha01/08-api.md) explain the current consumer model.
+Featured 2.0 provides typed configuration for Android, iOS and JVM/Desktop. Start with [the alpha specification](docs/specs/2.0-alpha01/02-spec.md), [resolver table](docs/specs/2.0-alpha01/01-domain.md), [testing contract](docs/specs/2.0-alpha01/03-testing.md) and [acceptance criteria](docs/specs/2.0-alpha01/04-acceptance.md). The alpha contract supersedes the older scope, alias, warm-up, build-type and default-stripping designs. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) and [API reference](docs/specs/2.0-alpha01/08-api.md) describe the published alpha01. For the current branch use the [local alpha02 candidate guide](docs/specs/2.0-alpha02/integration.md).
 
 Read root and relevant module `CLAUDE.md`, [CONTRIBUTING.md](CONTRIBUTING.md) and the actual build scripts. Follow [.claude/rules/ast-index.md](.claude/rules/ast-index.md) for navigation. Use the symbol, usage and outline queries first and update the index after branch or source changes. Keep text searches scoped and omit generated output unless checking it directly.
 
@@ -52,16 +52,9 @@ For an isolated simulator set, use the device manager to run each `linkDebugTest
 
 ## Publication verification
 
-Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build reads that version. Preserve both plugin markers and the existing publishing infrastructure. Use Maven Local for development checks. To verify the published alpha, resolve Featured exclusively from Maven Central in an independent consumer.
+Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build reads that version. Preserve both plugin markers and the existing publishing infrastructure. Use the [isolated publication commands](docs/specs/2.0-alpha02/integration.md) to test the candidate, including the guarded local publication and both verification scripts. To verify the published alpha, use the alpha01 source slice and resolve Featured exclusively from Maven Central in an independent consumer.
 
-```sh
-./gradlew publishToMavenLocal --max-workers=4
-./gradlew :featured-gradle-plugin:publishToMavenLocal
-python3 scripts/check-publications.py --include-inspector
-python3 scripts/check-consumer.py --compatibility
-```
-
-The verification script stages a clean standalone project and log files in a temporary directory. Add `--ios` on a macOS host with an available standard simulator. For an isolated repository use the same `-Dmaven.repo.local=...` for both publications and `--repo ...` for the script. It tests plugin resolution, both styles of DSL, Android variants, AAR and JVM key validation, fallback compilers, IR bytecode, DEX contents, classpaths, build cache and configuration cache. Its intentional negative cases must produce the expected diagnostics. Keep source substitution confined to the in-repository sample.
+The consumer script stages clean standalone projects and logs in a temporary directory. Add `--ios` on a macOS host with an available standard simulator. Pass the same isolated repository as `-Dmaven.repo.local=...` for publication and `--repo ...` for both scripts. The consumer tests plugin resolution, both styles of DSL, Android variants, AAR and JVM key validation, fallback compilers, IR bytecode, DEX contents, classpaths, build cache and configuration cache. Its intentional negative cases must produce the expected diagnostics. Keep source substitution confined to the in-repository sample.
 
 ## Module map
 
