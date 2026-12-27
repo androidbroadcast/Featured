@@ -112,6 +112,191 @@ force false и отсутствие фиксации с динамическим
    отсутствие маркера в контроле или невозможность подтвердить удаление блокируют
    приёмку соответствующей гарантии. Такое измерение нельзя засчитывать как успех.
 
+## Проверяемый рецепт Android R8
+
+Этот рецепт проверяет **конкретную реализацию под локальным флагом**, а не
+исключение всей фичи. В [Android quick-start](../../../integration/android-quick-start)
+один minified `release`. В [build.gradle.kts](../../../integration/android-quick-start/build.gradle.kts)
+задайте базовый и debug-дефолт, а для release — явную фиксацию:
+
+```kotlin
+val restrictedRelease =
+    when (providers.gradleProperty("restricted").orNull) {
+        null, "false" -> false
+        "true" -> true
+        else -> error("restricted must be true or false (-Prestricted=true|false)")
+    }
+
+featured {
+    packageName = "example.checkout"
+    flags("CheckoutFlags") {
+        "restricted"(key = "checkout.restricted", default = false) {
+            defaultFor("debug", true)
+            forceFor("release", restrictedRelease)
+        }
+    }
+    compilerPlugin { enabled = !providers.gradleProperty("withoutIr").isPresent }
+}
+```
+
+Для release включите оптимизацию и сокращение кода. У `defaultConfig`
+должен быть `versionCode`, чтобы собрать AAB.
+
+```kotlin
+android {
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+}
+```
+
+В [MainActivity](../../../integration/android-quick-start/src/main/kotlin/example/checkout/MainActivity.kt)
+поместите уникальный ASCII-маркер только в тело реализации, где он передаётся
+в наблюдаемый вызов UI. Независимый контроль должен вызываться в обеих сборках.
+Следующие строки находятся в `onCreate` (внутри существующего блока чтения
+`values`) и в отдельном методе Activity соответственно:
+
+```kotlin
+Log.i("Checkout", "FEATURED_R8_CONTROL_368")
+if (values.isRestrictedEnabled()) showRestrictedCheckout()
+```
+
+```kotlin
+private fun showRestrictedCheckout() {
+    Toast.makeText(this, "FEATURED_R8_GUARDED_368", Toast.LENGTH_LONG).show()
+}
+```
+
+Дефолт, в том числе `defaultFor`, не делает геттер константным. Featured не
+генерирует для него правила `-assumevalues`. Смотрите обе строки из
+`build/generated/featured/{debug,release}/example/checkout/CheckoutFlags.kt`:
+
+| Сборка | `generatedParam<Boolean>`: base / effective / fixed | Тело `isRestrictedEnabled()` |
+|---|---|---|
+| debug | `false / true / null` | Динамическое чтение; без подмены даёт `true` |
+| release OFF | `false / false / false` | `false` |
+| release ON | `false / false / true` | `true` |
+
+`policy.txt` в Checkout lab описывает профили приложения, а для этого
+локального `forceFor` отдельный `policy.txt` не нужен. В release-графе
+`releaseRuntimeClasspath` должен быть `featured-core` без `featured-overrides`,
+`featured-inspector` и `featured-testing`; сравнивайте графы до R8.
+
+### Воспроизвести матрицу
+
+Из корня репозитория в Bash, с JDK 17 (`JAVA_HOME` и `PATH`), Python 3.11+
+и `ANDROID_HOME` (или `ANDROID_SDK_ROOT`): нужны платформы Android 36 и 37 и
+Build Tools 37.0.0. В `gradle.properties` и окружении не задавайте свойства
+`restricted` и `withoutIr`. Укажите новый каталог для доказательств, например:
+
+```sh
+evidence=$(mktemp -d) &&
+  bash scripts/probe-android-r8-setup.sh "$evidence" &&
+  bash scripts/prepare-android-r8.sh --out "$evidence/normal" &&
+  printf 'Evidence: %s\n' "$evidence"
+```
+
+Ожидаются два `PASS` от первых проб: дочерние процессы завершились с кодами
+`2` (этап `sdk-check`, нет `platforms/android-36/android.jar`) и `73`
+(этап `sdk-install`, заглушка пишет `SDK_INSTALL_PROBE_368`). Пробы ничего
+не устанавливают. Подготовка выполняет Python unit-тесты, публикует текущее
+дерево в отдельный Maven Local и запускает
+[`verify-android-r8.py --repo … --out …`](../../../scripts/verify-android-r8.py).
+Скрипты возвращают `0`, если матрица и оба ожидаемых отказа подтвердились.
+Без `--install-missing` недостающее SDK не устанавливается;
+[Linux CI → Build Android](../../../.github/workflows/ci.yml) вызывает подготовку
+с этим параметром. Maven Local и внешние копии удаляются при выходе, журналы
+остаются в `$evidence`.
+
+Матрица использует `testDebugUnitTest`, затем `assembleRelease bundleRelease`
+из отдельных чистых копий. Сначала проверяется штатный OFF: Gradle должен
+подтвердить отсутствие обоих свойств, в том числе унаследованных. Затем идут
+пары `-Prestricted=false` / `-Prestricted=true` сначала с `-PwithoutIr`,
+затем без этого свойства. Наличие `-PwithoutIr=false` тоже выключает IR.
+`javap -c -p` проверяет фактическое место вызова до R8: динамический
+`isNewCheckoutEnabled()` в обоих режимах, вызов `isRestrictedEnabled()` только
+без IR. В этом режиме обе сборки ещё содержат вызов реализации напрямую или
+через Kotlin access-bridge. Это контроль режима, а не проверка конечного файла.
+
+В каждой копии ожидаются `build/outputs/apk/release/Checkout-release-unsigned.apk`
+и `build/outputs/bundle/release/Checkout-release.aab`. Для **каждого** файла
+ожидается `PASS … expected=OFF` только с контрольной строкой или
+`PASS … expected=ON` с обеими строками. В `normal/matrix/` сохраняются
+сценарии `default-off`, `no-ir-{off,on}`, `ir-{off,on}` с командами, журналами,
+перечнями DEX, совпадениями и SHA-256 файлов. `-Prestricted=invalid` должен
+отказать с сообщением `restricted must be true or false`. В `leak-off` второй,
+безусловный вызов той же функции оставляет guarded в обоих файлах: CLI
+возвращает `1` с `unexpected guarded load` и именем DEX. Затем матрица удаляет
+этот вызов, очищает сборку и пересобирает тот же проект с теми же параметрами.
+В `restored-off` записаны отдельные команды, SHA-256 и OFF PASS для новых
+APK и AAB. `negative-zips` проверяет поздний DEX, повторный путь и неполные
+архивы без новых сборок.
+
+В `build/outputs/mapping/release/{configuration,mapping,usage}.txt` находятся
+объединённые правила, переименования и отчёт об удалённых элементах.
+Матрица отключает Gradle build cache для потребителей, копирует эти файлы и
+сравнивает пары правил одного режима после замены только пути временной
+копии. В `configuration.txt` найдите секцию
+`Android Gradle plugin 9.2.1 (extracted file: …/proguard-android-optimize.txt-9.2.1)`:
+AGP поставляет и распаковывает этот файл, он не берётся из `$ANDROID_HOME`.
+В Actions доказательства, включая частичные журналы при отказе подготовки,
+загружаются отдельно как `r8-evidence-<run_id>-<run_attempt>`.
+
+### Проверить свои APK и AAB
+
+Соберите парные minified release с одинаковыми исходниками, зависимостями и
+правилами R8, меняя только решение флага. Из корня вызовите проверку отдельно
+для каждого файла: `apk_on` и `aab_on` — файлы ON, `apk` и `aab` — файлы OFF,
+`dexdump` — исполняемый файл из Android SDK Build Tools 37.0.0
+(`sdkmanager "build-tools;37.0.0"`).
+Без `--dexdump` скрипт ищет именно эту версию в SDK и не подставляет более старую.
+Укажите одни и те же точные литералы во всех проверках. Они должны быть разными,
+состоять из печатных ASCII-символов и не содержать кавычку `"` или `\`.
+
+```sh
+guarded=FEATURED_R8_GUARDED_368
+control=FEATURED_R8_CONTROL_368
+python3 -B scripts/verify-android-r8.py --artifact "$apk_on" --expect on --dexdump "$dexdump" --guarded "$guarded" --control "$control" &&
+  python3 -B scripts/verify-android-r8.py --artifact "$aab_on" --expect on --dexdump "$dexdump" --guarded "$guarded" --control "$control" &&
+  python3 -B scripts/verify-android-r8.py --artifact "$apk" --expect off --dexdump "$dexdump" --guarded "$guarded" --control "$control" &&
+  python3 -B scripts/verify-android-r8.py --artifact "$aab" --expect off --dexdump "$dexdump" --guarded "$guarded" --control "$control"
+```
+
+Ожидаются два `PASS … expected=ON` с обоими маркерами, затем два
+`PASS … expected=OFF` только с контрольным маркером. Если ON не проходит,
+результат OFF нельзя считать доказательством удаления: например, опечатка в
+`--guarded` дала бы такой же результат OFF.
+
+Для заведомого отказа укажите противоположное ожидание для того же OFF APK:
+
+```sh
+python3 -B scripts/verify-android-r8.py --artifact "$apk" --expect on --dexdump "$dexdump" --guarded "$guarded" --control "$control"
+```
+
+Ожидается код `1`, `missing guarded load` в stderr и отсутствие `PASS`.
+При проверке ON-файла с ожиданием OFF ошибка, наоборот, укажет на DEX с guarded.
+CLI требует `classes.dex` в APK или `base/dex/classes.dex` в AAB и проверяет
+`const-string` и `const-string/jumbo` во **всех** DEX архива, в том числе
+во feature-модулях AAB. `dexdump -d -f -h -n` печатает заголовки с числом
+методов, но не выводит отладочные метаданные. Проверка сверяет число прямых
+и виртуальных методов в каждом классе, непрерывность и размер их кода,
+а для строковых загрузок — опкод и операнды с напечатанными байтами:
+пустой, неполный или неоднозначный дамп отклоняется даже при нулевом коде выхода.
+Корректному DEX не обязательно содержать строковые загрузки.
+Наличие маркера в пуле или в составе другой строки не считается. Если поставка
+содержит отдельные APK/splits, перечислите их
+сами и проверьте DEX каждого; этот запуск не проверяет соседние файлы и выдаёт
+ошибку для APK без основного DEX.
+
+Обфускация и встраивание меняют классы и методы. Отсутствие класса в `mapping.txt`
+не означает, что тело не встроено в другое место. Keep-правила, рефлексия и
+другие пути вызова могут сохранить реализацию. Вывод ограничен проверенными
+DEX и выбранным маркером: он не доказывает удаление ресурсов или всей фичи и
+не устанавливает, на какой именно фазе исчез код.
+
 ## Проверка готовой библиотеки
 
 [Проверка политик](../../../scripts/verify-application-policies.py) создаёт два

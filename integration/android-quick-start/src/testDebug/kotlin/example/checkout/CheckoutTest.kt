@@ -16,4 +16,10 @@ class CheckoutTest {
         assertEquals(20, CheckoutFlags.maxItems.defaultValue)
         assertEquals(values[CheckoutFlags.maxItems], values.getMaxItems())
     }
+
+    @Test
+    fun readsDebugRestrictedDefaultWithoutOverride() {
+        assertTrue(testConfigValues().isRestrictedEnabled())
+        assertFalse(testConfigValues { set(CheckoutFlags.restricted, false) }.isRestrictedEnabled())
+    }
 }

@@ -40,7 +40,7 @@ The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroad
 
 ## Verify the sample
 
-Run these commands at the repository root. The Android UI tests use Robolectric. The Desktop UI tests exercise the local launcher and the distribution policy before shrinking.
+Run these commands at the repository root. The artifact checker needs Android SDK Build Tools 37.0.0 (`sdkmanager "build-tools;37.0.0"`) under `ANDROID_HOME` or `ANDROID_SDK_ROOT`. It does not fall back to older `dexdump` formats. The Android UI tests use Robolectric. The Desktop UI tests exercise the local launcher and the distribution policy before shrinking.
 
 ```sh
 ./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
@@ -51,6 +51,8 @@ python3 scripts/verify-sample-policies.py
 ```
 
 The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
+
+For a single Android flag without application profiles, follow the [R8 recipe](../docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8). It checks a guarded implementation in the final APK and AAB with IR on and off, and shows how to check your own artifacts.
 
 On macOS run `bash .github/scripts/test-sample-ios.sh` with an available iPhone simulator. It runs the [Combine tests](../iosApp/iosAppTests/FeatureFlagsCombineTests.swift) and [Debug and Release UI tests](../iosApp/iosAppUITests/CheckoutPolicyTests.swift), then checks the linked simulator and unsigned device apps, Swift headers and Kotlin/Native branch targets. Set `CHECKOUT_UI_ATTACHMENTS` to a fresh directory to keep the UI screenshots.
 

@@ -2,8 +2,10 @@ package example.checkout
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.widget.TextView
+import android.widget.Toast
 import dev.androidbroadcast.featured.Featured
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -24,8 +26,14 @@ class MainActivity : Activity() {
                         gravity = Gravity.CENTER
                     },
                 )
+                Log.i("Checkout", "FEATURED_R8_CONTROL_368")
+                if (values.isRestrictedEnabled()) showRestrictedCheckout()
             }
         }
+    }
+
+    private fun showRestrictedCheckout() {
+        Toast.makeText(this, "FEATURED_R8_GUARDED_368", Toast.LENGTH_LONG).show()
     }
 
     override fun onDestroy() {

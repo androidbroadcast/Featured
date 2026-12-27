@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An [Android R8 recipe](docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8) and CI check
+  for guarded code in final APKs and AABs, with IR on and off and with a positive control.
+
 ### Earlier development work before the alpha redesign
 
 ### Added
