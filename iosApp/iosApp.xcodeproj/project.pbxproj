@@ -8,10 +8,18 @@
 
 /* Begin PBXBuildFile section */
 		0DC7F3FF8C832734CF715F6B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8286137AFE5B1BB102C31099 /* Foundation.framework */; };
+		9709DD459AD0B24413A77B9A /* CheckoutPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06203EBCE3151DE92CE6D0D7 /* CheckoutPolicyTests.swift */; };
 		A19478BABEE250FC1A6BB872 /* FeatureFlagsCombineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F3E8346931663AD65B0DF1C /* FeatureFlagsCombineTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		1400BDF00D9921F48DB56478 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B9DA97A92DC1472C00A4DA20 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B9DA97B02DC1472C00A4DA20;
+			remoteInfo = iosApp;
+		};
 		C012082CA99A5B8D6C6638A1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B9DA97A92DC1472C00A4DA20 /* Project object */;
@@ -23,6 +31,8 @@
 
 /* Begin PBXFileReference section */
 		02D50A041A7C349A9909C4A9 /* iosAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		06203EBCE3151DE92CE6D0D7 /* CheckoutPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckoutPolicyTests.swift; sourceTree = "<group>"; };
+		5D71B455AB8CFF07DE989A26 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8286137AFE5B1BB102C31099 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		8F3E8346931663AD65B0DF1C /* FeatureFlagsCombineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureFlagsCombineTests.swift; sourceTree = "<group>"; };
 		B9DA97B12DC1472C00A4DA20 /* Featured.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Featured.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -72,6 +82,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F940474087188F50947CC125 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -91,6 +108,7 @@
 				B9DA97B22DC1472C00A4DA20 /* Products */,
 				DC26AF9F1B02F3BFC4B2C498 /* Frameworks */,
 				EBA3D755E0A465A0481688A5 /* iosAppTests */,
+				F9D68E4F776EECCCFCB66EBE /* iosAppUITests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -99,6 +117,7 @@
 			children = (
 				B9DA97B12DC1472C00A4DA20 /* Featured.app */,
 				02D50A041A7C349A9909C4A9 /* iosAppTests.xctest */,
+				5D71B455AB8CFF07DE989A26 /* iosAppUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -118,6 +137,15 @@
 			);
 			name = iosAppTests;
 			path = iosAppTests;
+			sourceTree = "<group>";
+		};
+		F9D68E4F776EECCCFCB66EBE /* iosAppUITests */ = {
+			isa = PBXGroup;
+			children = (
+				06203EBCE3151DE92CE6D0D7 /* CheckoutPolicyTests.swift */,
+			);
+			name = iosAppUITests;
+			path = iosAppUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -162,6 +190,24 @@
 			productReference = B9DA97B12DC1472C00A4DA20 /* Featured.app */;
 			productType = "com.apple.product-type.application";
 		};
+		EC73421EE6363C4CEA6F62D6 /* iosAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5DBE4F3786F4552D7DAB174E /* Build configuration list for PBXNativeTarget "iosAppUITests" */;
+			buildPhases = (
+				3E9521458912FC7EF9B98965 /* Sources */,
+				F940474087188F50947CC125 /* Frameworks */,
+				0CFFDAEB6443E0F3F21D5F28 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0F0774AF27E9445D382B45B4 /* PBXTargetDependency */,
+			);
+			name = iosAppUITests;
+			productName = iosAppUITests;
+			productReference = 5D71B455AB8CFF07DE989A26 /* iosAppUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -193,11 +239,19 @@
 			targets = (
 				B9DA97B02DC1472C00A4DA20 /* iosApp */,
 				0ECE2DBCD08BB65E89001487 /* iosAppTests */,
+				EC73421EE6363C4CEA6F62D6 /* iosAppUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0CFFDAEB6443E0F3F21D5F28 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5C99FEDD37B251B2ABE7A3DF /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -232,7 +286,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\nif [ -z \"$JAVA_HOME\" ] || [ ! -d \"$JAVA_HOME\" ]; then\n  export JAVA_HOME=$(/usr/libexec/java_home -v 21 2>/dev/null || /usr/libexec/java_home 2>/dev/null)\nfi\ncd \"$SRCROOT/..\"\n./gradlew :sample:shared:embedAndSignAppleFrameworkForXcode\n";
+			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\nif [ -z \"$JAVA_HOME\" ] || [ ! -d \"$JAVA_HOME\" ]; then\n  export JAVA_HOME=$(/usr/libexec/java_home -v 21 2>/dev/null || /usr/libexec/java_home 2>/dev/null)\nfi\ncd \"$SRCROOT/..\"\n./gradlew :sample:ios-app:embedAndSignAppleFrameworkForXcode\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -242,6 +296,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				A19478BABEE250FC1A6BB872 /* FeatureFlagsCombineTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3E9521458912FC7EF9B98965 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9709DD459AD0B24413A77B9A /* CheckoutPolicyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -255,6 +317,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		0F0774AF27E9445D382B45B4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = iosApp;
+			target = B9DA97B02DC1472C00A4DA20 /* iosApp */;
+			targetProxy = 1400BDF00D9921F48DB56478 /* PBXContainerItemProxy */;
+		};
 		5C06582CC5223F9ADAC115D5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = iosApp;
@@ -264,6 +332,30 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		79494F16D9919BFD7E90E568 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.androidbroadcast.featured.sample.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = iosApp;
+			};
+			name = Debug;
+		};
+		A831DF984BB389A994777F38 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.androidbroadcast.featured.sample.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = iosApp;
+			};
+			name = Release;
+		};
 		AC89F618BF5B6FAEDE23E30C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -271,7 +363,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../sample/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../sample/ios-app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
@@ -419,7 +511,7 @@
 				ENABLE_PREVIEWS = YES;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../sample/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../sample/ios-app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
@@ -453,7 +545,7 @@
 				ENABLE_PREVIEWS = YES;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../sample/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../sample/ios-app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
@@ -480,7 +572,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../sample/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../sample/ios-app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
@@ -496,6 +588,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		5DBE4F3786F4552D7DAB174E /* Build configuration list for PBXNativeTarget "iosAppUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A831DF984BB389A994777F38 /* Release */,
+				79494F16D9919BFD7E90E568 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		B9DA97AC2DC1472C00A4DA20 /* Build configuration list for PBXProject "iosApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

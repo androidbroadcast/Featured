@@ -13,6 +13,9 @@ plugins {
 
 kotlin {
     explicitApi()
+    compilerOptions {
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
+    }
     jvmToolchain(17)
 
     android {
@@ -21,8 +24,14 @@ kotlin {
             libs.versions.android.compileSdk
                 .get()
                 .toInt()
+        aarMetadata {
+            minCompileSdk =
+                libs.versions.alpha.minCompileSdk
+                    .get()
+                    .toInt()
+        }
         minSdk =
-            libs.versions.android.minSdk
+            libs.versions.alpha.minSdk
                 .get()
                 .toInt()
         compilerOptions {
@@ -44,14 +53,15 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":core"))
-            implementation(compose.runtime)
+            api(libs.alpha.stdlib)
+            api(project(":core"))
+            api(compose.runtime)
         }
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.turbine)
+            implementation(project(":featured-testing"))
         }
     }
 }

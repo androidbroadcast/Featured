@@ -1,0 +1,64 @@
+plain · javap -c -p MainActivity.class (gate instructions)
+  private final void guardedPath();
+       2: ldc           #45                 // String PROBE_GUARDED_4287
+plain · dexdump -d (all PROBE_ const-string instructions)
+classes.dex 018da0: 1a08 2303                              |0048: const-string v8, "PROBE_ALWAYS_8146" // string@0323
+classes.dex 018dc6: 1a08 2403                              |005b: const-string v8, "PROBE_DYNAMIC_3901" // string@0324
+
+no-ir · javap -c -p MainActivity.class (gate instructions)
+  private final void guardedPath();
+       2: ldc           #45                 // String PROBE_GUARDED_4287
+       1: invokestatic  #59                 // Method bench/app/AppFlagsKt.isGuardedEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+       8: invokespecial #61                 // Method guardedPath:()V
+      12: invokestatic  #64                 // Method bench/app/AppFlagsKt.isAlwaysEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+      27: invokestatic  #69                 // Method bench/app/AppFlagsKt.isDynamicEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+      42: invokestatic  #74                 // Method bench/app/AppFlagsKt.isFallbackEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+no-ir · dexdump -d (all PROBE_ const-string instructions)
+classes.dex 0230ec: 1a00 5303                              |0018: const-string v0, "PROBE_GUARDED_4287" // string@0353
+classes.dex 023112: 1a00 5003                              |002b: const-string v0, "PROBE_ALWAYS_8146" // string@0350
+classes.dex 023138: 1a00 5103                              |003e: const-string v0, "PROBE_DYNAMIC_3901" // string@0351
+classes.dex 02315e: 1a00 5203                              |0051: const-string v0, "PROBE_FALLBACK_7734" // string@0352
+
+ir · javap -c -p MainActivity.class (gate instructions)
+  private final void guardedPath();
+       2: ldc           #45                 // String PROBE_GUARDED_4287
+      10: invokestatic  #61                 // Method bench/app/AppFlagsKt.isDynamicEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+      25: invokestatic  #66                 // Method bench/app/AppFlagsKt.isFallbackEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+ir · dexdump -d (all PROBE_ const-string instructions)
+classes.dex 023098: 1a00 5003                              |0000: const-string v0, "PROBE_ALWAYS_8146" // string@0350
+classes.dex 0230d2: 1a00 5103                              |001d: const-string v0, "PROBE_DYNAMIC_3901" // string@0351
+classes.dex 0230f8: 1a00 5203                              |0030: const-string v0, "PROBE_FALLBACK_7734" // string@0352
+
+enabled · javap -c -p MainActivity.class (gate instructions)
+  private final void guardedPath();
+       2: ldc           #45                 // String PROBE_GUARDED_4287
+       1: invokespecial #55                 // Method guardedPath:()V
+      13: invokestatic  #63                 // Method bench/app/AppFlagsKt.isDynamicEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+      28: invokestatic  #68                 // Method bench/app/AppFlagsKt.isFallbackEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+enabled · dexdump -d (all PROBE_ const-string instructions)
+classes.dex 023098: 1a00 5303                              |0000: const-string v0, "PROBE_GUARDED_4287" // string@0353
+classes.dex 0230a6: 1a00 5003                              |0007: const-string v0, "PROBE_ALWAYS_8146" // string@0350
+classes.dex 0230dc: 1a00 5103                              |0022: const-string v0, "PROBE_DYNAMIC_3901" // string@0351
+classes.dex 023102: 1a00 5203                              |0035: const-string v0, "PROBE_FALLBACK_7734" // string@0352
+
+unguarded · javap -c -p MainActivity.class (gate instructions)
+  private final void guardedPath();
+       2: ldc           #45                 // String PROBE_GUARDED_4287
+       2: invokespecial #55                 // Method guardedPath:()V
+      14: invokestatic  #63                 // Method bench/app/AppFlagsKt.isDynamicEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+      29: invokestatic  #68                 // Method bench/app/AppFlagsKt.isFallbackEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+unguarded · dexdump -d (all PROBE_ const-string instructions)
+classes.dex 02309c: 1a00 5303                              |0000: const-string v0, "PROBE_GUARDED_4287" // string@0353
+classes.dex 0230aa: 1a00 5003                              |0007: const-string v0, "PROBE_ALWAYS_8146" // string@0350
+classes.dex 0230e0: 1a00 5103                              |0022: const-string v0, "PROBE_DYNAMIC_3901" // string@0351
+classes.dex 023106: 1a00 5203                              |0035: const-string v0, "PROBE_FALLBACK_7734" // string@0352
+
+restored · javap -c -p MainActivity.class (gate instructions)
+  private final void guardedPath();
+       2: ldc           #45                 // String PROBE_GUARDED_4287
+      10: invokestatic  #61                 // Method bench/app/AppFlagsKt.isDynamicEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+      25: invokestatic  #66                 // Method bench/app/AppFlagsKt.isFallbackEnabled:(Ldev/androidbroadcast/featured/ConfigReader;)Z
+restored · dexdump -d (all PROBE_ const-string instructions)
+classes.dex 023098: 1a00 5003                              |0000: const-string v0, "PROBE_ALWAYS_8146" // string@0350
+classes.dex 0230d2: 1a00 5103                              |001d: const-string v0, "PROBE_DYNAMIC_3901" // string@0351
+classes.dex 0230f8: 1a00 5203                              |0030: const-string v0, "PROBE_FALLBACK_7734" // string@0352

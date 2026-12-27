@@ -1,5 +1,7 @@
 # featured-platform
 
+> Earlier Featured contract. For 2.0.0-alpha01 use the [integration guide](../docs/specs/2.0-alpha01/07-integration.md) and [current API](../docs/specs/2.0-alpha01/08-api.md).
+
 Platform-specific default provider resolution.
 
 ## Usage

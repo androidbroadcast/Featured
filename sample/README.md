@@ -1,0 +1,59 @@
+# Checkout lab
+
+One Compose checkout, three KMP feature modules and one [application policy](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
+
+<img src="checkout-lab.png" width="240" alt="Debug checkout with the Inspect feature flags button"> <img src="inspector.png" width="240" alt="Searchable list of flags grouped by feature"> <img src="flag-details.png" width="240" alt="Checkout limit showing the value, defaults, remote candidate and Kotlin declaration">
+
+The inspector draws behind the system bars on [Android](inspector-android.png) and [iOS](inspector.png).
+See [how the mobile hosts handle insets](../featured-inspector/README.md#edge-to-edge-on-mobile).
+
+## Run
+
+Use the repository Gradle Wrapper with JDK 17 and a configured Android SDK. The iOS app also requires Apple Silicon and Xcode.
+
+| Platform | Debug | Release |
+|---|---|---|
+| Android | Run `:sample:android-app` in Android Studio or build with `./gradlew :sample:android-app:assembleDebug` | `./gradlew :sample:android-app:assembleRelease :sample:android-app:bundleRelease` runs R8. The APK is unsigned. |
+| Desktop | `./gradlew :sample:desktop:run` or `:sample:desktop:runFeaturedDebug` | `./gradlew :sample:desktop:runRelease` runs the ProGuard output. Use `:sample:desktop:packageReleaseUberJarForCurrentOS` for the standalone JAR. |
+| iOS | Open [iosApp.xcodeproj](../iosApp/iosApp.xcodeproj), select the `iosApp` scheme and an iPhone simulator | Select Release for the scheme's Run action. Xcode links the optimized framework from [the iOS launcher](ios-app/build.gradle.kts). |
+
+## What changes between builds
+
+[Checkout](feature-checkout/build.gradle.kts), [promotions](feature-promotions/build.gradle.kts) and [header](feature-ui/build.gradle.kts) declare their own groups. The [shared screen](shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt) depends on all three. Each launcher applies `dev.androidbroadcast.featured.application` and `checkout-lab.policies`. The latter is a sample convention plugin. Edit its two profiles to change the product for every platform. The libraries have no debug or release profile.
+
+| Declaration | Debug | Release |
+|---|---|---|
+| `checkout.enabled`, `checkout.restricted`, `ui.compact` · Experimental | Dynamic, editable | `force(false)`. The new checkout, restricted preview and compact header branches disappear. |
+| `promo.banner` · Rollout | Dynamic, editable | Dynamic. The provider can still turn free shipping on and off. |
+| `checkout.limit`, `checkout.timeout`, `checkout.factor`, `checkout.title` | Editable Int, Long, Double and String | Ordinary runtime settings. Target defaults still apply. |
+
+The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroadcast/featured/sample/checkout/Checkout.kt) and [header decision](feature-ui/src/commonMain/kotlin/dev/androidbroadcast/featured/sample/ui/Header.kt) use direct generated Boolean getters in library code. The [removal guarantee](../docs/specs/2.0/removal.md) applies to unreachable branches in optimized outputs. Key names, metadata and Swift exports may remain.
+
+## Try it
+
+1. Start as Alex with no overrides. The limit is 30 on Android, 40 on Desktop, 35 on the iOS simulator and 25 on iPhone. No request runs at startup. Select **Freeze current limit** and **Fetch**. The first snapshot and live value still agree.
+2. Select **Activate**. Both builds show 42 and **Free shipping**. Debug switches to **New checkout**. Release keeps **Classic checkout** and **Standard access**. The snapshot keeps the original value and source.
+3. Select **Refresh**. The limit returns to its target default and free shipping disappears. Only Debug switches to the compact header.
+4. In Debug, open **Inspect feature flags**. The [shared screen](debug/kotlin/dev/androidbroadcast/featured/DebugSampleApp.kt) collects eight settings from three feature groups. Collapse **CheckoutFlags** and search for `size` or `getMaxItems`. Select **checkout.limit** to compare the target default with the base default of 20 and inspect the remote candidate.
+5. In the card, choose **Edit override** and save 6. Close the card and the inspector. Switch to Sam. Both accounts see 6 even after a refresh or an app restart.
+6. Reopen the inspector, choose **CheckoutFlags** under **All features** and turn on **Overrides only**. Select **checkout.limit** and choose **Reset override**. Sam returns to 70, or 71 after the first refresh. **Reset all** also clears overrides hidden by filters. The accounts keep separate remote state. Release has no inspector, override storage or testing dependency.
+
+## Verify the sample
+
+Run these commands at the repository root. The artifact checker needs Android SDK Build Tools 37.0.0 (`sdkmanager "build-tools;37.0.0"`) under `ANDROID_HOME` or `ANDROID_SDK_ROOT`. It does not fall back to older `dexdump` formats. The Android UI tests use Robolectric. The Desktop UI tests exercise the local launcher and the distribution policy before shrinking.
+
+```sh
+./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+  :sample:shared:jvmTest :sample:android-app:testDebugUnitTest :sample:android-app:testReleaseUnitTest \
+  :sample:android-app:assembleDebug :sample:android-app:assembleRelease :sample:android-app:bundleRelease \
+  :sample:desktop:jvmTest :sample:desktop:testDistribution :sample:desktop:packageReleaseUberJarForCurrentOS
+python3 scripts/verify-sample-policies.py
+```
+
+The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
+
+For a single Android flag without application profiles, follow the [R8 recipe](../docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8). It checks a guarded implementation in the final APK and AAB with IR on and off, and shows how to check your own artifacts.
+
+On macOS run `bash .github/scripts/test-sample-ios.sh` with an available iPhone simulator. It runs the [Combine tests](../iosApp/iosAppTests/FeatureFlagsCombineTests.swift) and [Debug and Release UI tests](../iosApp/iosAppUITests/CheckoutPolicyTests.swift), then checks the linked simulator and unsigned device apps, Swift headers and Kotlin/Native branch targets. Set `CHECKOUT_UI_ATTACHMENTS` to a fresh directory to keep the UI screenshots.
+
+To check the optional IR plugin independently, run `bash scripts/verify-ir.sh`. The [test-only probe](shared/src/jvmTest/kotlin/CompilerProbe.kt) keeps both application-controlled reads intact and checks folding of an explicitly annotated test getter.

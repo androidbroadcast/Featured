@@ -1,0 +1,135 @@
+package dev.androidbroadcast.featured.sample
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
+import dev.androidbroadcast.featured.testing.junit4.FeaturedRule
+import dev.androidbroadcast.featured.testing.junit4.TestEnvironment
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+private val environment =
+    TestEnvironment { session ->
+        DebugGraph.firstFrame.set(null)
+        val previous = DebugGraph.session.getAndSet(session)
+        AutoCloseable { DebugGraph.session.set(previous) }
+    }
+
+class CheckoutUiTest {
+    @get:Rule(order = 0)
+    val flags =
+        FeaturedRule(environment) {
+            set(CheckoutFlags.newCheckout, true)
+            remote { put("size", "20") }
+        }
+
+    @get:Rule(order = 1)
+    val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun firstFrameAndSessionUpdates() {
+        ui.onNodeWithTag("new-checkout").performScrollTo().assertIsDisplayed()
+        assertEquals(true to 20, DebugGraph.firstFrame.get())
+        assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount)
+        runBlocking { flags.set(CheckoutFlags.maxItems, 6) }
+        awaitLimit(6)
+        runBlocking {
+            flags.reset(CheckoutFlags.maxItems)
+            flags.reset(CheckoutFlags.newCheckout)
+        }
+        awaitLimit(20)
+        ui.waitUntil(5000) { ui.onAllNodesWithTag("classic-checkout").fetchSemanticsNodes().isNotEmpty() }
+        flags.remote.respondWith(mapOf("size" to "42", "checkout_enabled" to "true"))
+        ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
+        ui
+            .onNodeWithTag("refresh")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        awaitLimit(42)
+        ui.onNodeWithTag("new-checkout").performScrollTo().assertIsDisplayed()
+        assertEquals(1, flags.remote.refreshCount)
+        ui.activityRule.scenario.recreate()
+        awaitLimit(42)
+        assertEquals(1, flags.remote.refreshCount)
+    }
+
+    @Test
+    fun inspectorUsesTheWholeWindowButKeepsControlsClearOfSystemBars() {
+        ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
+        val window = ui.onNodeWithTag("inspector-window").fetchSemanticsNode().boundsInWindow
+        val close = ui.onNodeWithText("Close inspector").fetchSemanticsNode().boundsInWindow
+        ui.onNodeWithTag("featured-list").performScrollToKey("flag:ui.compact")
+        val last =
+            ui
+                .onNodeWithTag("featured-flag:ui.compact")
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInWindow
+        ui.runOnIdle {
+            val decor = ui.activity.window.decorView
+            val safe =
+                checkNotNull(ViewCompat.getRootWindowInsets(decor))
+                    .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            assertEquals(decor.width, window.width.toInt())
+            assertEquals(decor.height, window.height.toInt())
+            assertTrue(close.top >= safe.top && close.left >= safe.left)
+            assertTrue(last.bottom <= decor.height - safe.bottom && last.right <= decor.width - safe.right)
+        }
+    }
+
+    @Test
+    fun inspectorIncludesAllFeatureModulesAndTracksSourceChanges() {
+        ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
+        val search = ui.onNodeWithText("Search flags")
+        search.performTextInput("promo.banner")
+        ui.onNodeWithTag("featured-flag:promo.banner").performScrollTo().assertIsDisplayed()
+        search.performTextReplacement("ui.compact")
+        ui.onNodeWithTag("featured-flag:ui.compact").performScrollTo().assertIsDisplayed()
+        search.performTextReplacement("size")
+        ui.onNodeWithTag("featured-flag:checkout.limit").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("20 · Remote").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("featured-flag:checkout.limit").performClick()
+        ui.onNodeWithText("Present").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("getMaxItems()").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Edit override").assertDoesNotExist()
+        runBlocking { flags.set(CheckoutFlags.maxItems, 20) }
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Override").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Not evaluated").assertExists()
+        ui.onNodeWithContentDescription("Close details").performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("20 · Override").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Close inspector").performClick()
+        ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
+        awaitSource("OVERRIDE")
+        runBlocking { flags.reset(CheckoutFlags.maxItems) }
+        awaitSource("REMOTE")
+        ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
+        assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount)
+    }
+
+    private fun awaitSource(source: String) {
+        val label = "$source · build default 30"
+        ui.waitUntil(5000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun awaitLimit(limit: Int) {
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Limit: $limit").fetchSemanticsNodes().isNotEmpty() }
+    }
+}

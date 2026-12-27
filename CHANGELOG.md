@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- An [Android R8 recipe](docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8) and CI check
+  for guarded code in final APKs and AABs, with IR on and off and with a positive control.
+
+### Earlier development work before the alpha redesign
+
+### Added
+
 - A session owner can perform one remote fetch and call `ConfigValues.refresh()` on peer containers to update their observers and warmed getters. (#338)
 
 - Android-only `featured-appmetrica-provider` reads remote flags through Varioqub. Maven Central
@@ -102,6 +109,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `iosSimulatorArm64` (Apple Silicon simulator) stay. The next XCFramework release has no
   Intel-simulator slice. The sample Xcode project excludes simulator `x86_64`, because a generic
   simulator build otherwise asks Compose to sync resources for the removed target.
+
+## 2.0.0-alpha02 · Candidate
+
+Local verification candidate; not published. See the [migration and verification guide](docs/specs/2.0-alpha02/integration.md).
+
+### Changed
+
+- [Featured Inspector](featured-inspector/README.md) now groups compact rows by feature.
+  Search includes Kotlin names, types and categories. Select a flag for live diagnostics,
+  typed editing and reset. **Reset all** clears local overrides across connected features
+  in one file write and restores each account's normal resolution on Android, iOS and Desktop.
+  The mobile inspector draws edge-to-edge and keeps controls clear of the system bars and keyboard.
+- [Checkout lab](sample/README.md) shares application profiles across Android, iOS and
+  Desktop. Debug collects eight settings in one editable inspector. Release removes
+  three experimental branches and keeps the promotions rollout dynamic.
+- **Breaking generated API.** Read Boolean flags with the generated `ConfigReader` getter
+  on live values, full snapshots and group snapshots. A flag reference now has type
+  `FeatureFlag` and supports QA writes and test inputs. Subscribe to the group for updates.
+  Regenerate all producer modules and rebuild consumers with matching plugin and runtime
+  versions. Custom `TestValuesBuilder` implementations need a `set(FeatureFlag, Boolean)`
+  overload. Numeric and string parameters keep their existing read APIs.
+- A module-local `forceFor` returns a literal even with the optional IR plugin disabled.
+  Application profiles supply the constant during final assembly and linking.
+  See the [branch removal contract](docs/specs/2.0/removal.md).
+
+### Added
+
+- [Application profiles](docs/specs/2.0/dsl.md) select `dynamic()` or `force(Boolean)`
+  for categorized flags in prebuilt AAR, JAR and KLIB dependencies. Bind profiles to
+  Android variants, iOS frameworks and Desktop launchers. Typed per-flag exceptions,
+  per-output reports and a [cross-platform verification build](scripts/verify-application-policies.py)
+  cover the same binaries across applications.
+- [Featured Inspector](featured-inspector/README.md) restores the debug flag screen for the
+  2.x session API on Android, iOS and Desktop. It shows live resolution diagnostics and
+  edits or resets local overrides. Android applications can opt in with
+  `inspector { enableFor("debug") }` to collect all groups from the selected dependency graph.
+- An opt-in [Android Remote Config check](docs/specs/2.0-alpha02/firebase-live.md) for
+  explicit activation, shared listeners, snapshots and offline restart. A separate
+  rehearsal runs without a Firebase project. (#375)
+- Standalone [JVM and Android benchmarks](benchmarks/README.md) for the published alpha01
+  runtime and a [50-module Android build](benchmarks/builds.md) with cache, IR, DEX and R8 checks. (#377, #378)
+- A [binary regression check](scripts/check-alpha01-regressions.py) that runs the same five
+  tests against the published alpha01 Android libraries and an isolated local build. (#372–374)
+
+### Fixed
+
+- A failed initialization can no longer hide a concurrent publication. Inspector diagnostics
+  also recover after a successful refresh or activation that keeps the current version.
+  The sample updates live sources on equal-value overrides and resets while preserving snapshots.
+- Android and JVM packaging now reject calls to a policy whose declaration was stripped
+  from a dependency, including method-body changes that leave public signatures intact.
+- Compose Desktop launchers use the local profile. Debug-only flag dependencies now supply
+  both the inspector catalog and the corresponding decisions.
+- Generated inspectors in application profiles require `overrides()` and an attached
+  store for editing. On Android without profiles, `inspector { enableFor(...) }` adds
+  the override dependency and allows editing when a store is attached. Native QA code
+  can no longer access internal members of libraries through the inspector's friend paths.
+- Gradle registers separate editor sources for each [typed rules file](docs/specs/2.0/dsl.md#работа-с-правилами-в-ide).
+  Editor preparation does not execute application rules or package them with the application.
+- Android apps and libraries can keep rules for variants disabled through `beforeVariants`.
+  Featured still rejects unknown names and conflicting rules.
+- After a shared provider publishes a fresh active version, every session reports missing keys
+  consistently. The opening error and previously captured snapshots keep their original diagnostics. (#373)
+- Firebase keeps activation and map publication ordered when the caller cancels. Later reloads
+  and activations wait for the SDK task while fetches remain independent. (#372)
+- Firebase merges pending keys for slow listeners and signals a full invalidation when a
+  batch exceeds 256 distinct keys. Activation remains explicit. (#374)
+
+## [2.0.0-alpha01](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha01/featured-bom-2.0.0-alpha01.pom) - 2026-12-22
+
+### Maven Central
+
+- Introduced grouped Gradle declarations for Boolean, Int, Long, Double and String, exact module variants and KMP targets. Application keys now have one owner across the selected binary graph.
+- Added asynchronous Featured sessions, synchronous readers, five built-in Boolean policies, diagnostics, explicit remote commands, coherent snapshots and Compose Runtime adapters.
+- Added the Android Firebase adapter, isolated QA persistence, portable testing helpers and a JUnit 4 installation rule.
+- Added opt-in configuration of automatic Kotlin IR folding for fixed getters. Ordinary defaults remain dynamic. Removed generated default-based R8 and Swift conditions.
+- Added independent Maven Local consumers, a two-account demo and [integration instructions](docs/specs/2.0-alpha01/07-integration.md). The new contract is incompatible with the earlier runtime. Legacy modules remain isolated.
 
 ## [1.2.0] - 2026-06-13
 

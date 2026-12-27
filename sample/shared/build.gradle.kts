@@ -5,9 +5,10 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.skie)
-    id("dev.androidbroadcast.featured.application")
+    id("dev.androidbroadcast.featured")
 }
+
+apply(from = "../local-artifacts.gradle.kts")
 
 kotlin {
     jvmToolchain(17)
@@ -27,18 +28,8 @@ kotlin {
         }
     }
 
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "FeaturedSampleApp"
-            isStatic = true
-            export(project(":sample:feature-checkout"))
-            export(project(":sample:feature-promotions"))
-            export(project(":sample:feature-ui"))
-        }
-    }
+    iosArm64()
+    iosSimulatorArm64()
 
     jvm()
 
@@ -50,27 +41,19 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.components.resources)
             implementation(compose.components.uiToolingPreview)
-            implementation(libs.androidx.lifecycle.viewmodelCompose)
-            implementation(libs.androidx.lifecycle.runtimeCompose)
-
-            // :core is used directly in :sample:shared's iosMain (MainViewController.kt)
-            // for ConfigValues + InMemoryConfigValueProvider construction, and per-feature
-            // VM constructors take ConfigValues. Kept as api so platform shells reuse the
-            // transitive chain without re-declaring :core themselves.
+            implementation(project(":featured-compose"))
             api(project(":core"))
-
-            // Per-feature ViewModel types (CheckoutFlagsViewModel, PromotionsFlagsViewModel,
-            // UiFlagsViewModel) appear in SampleApp's public signature — api so that platform
-            // shells (:sample:android-app, :sample:desktop, iosMain) can reference them.
             api(project(":sample:feature-checkout"))
             api(project(":sample:feature-promotions"))
             api(project(":sample:feature-ui"))
         }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
 }
 
-dependencies {
-    featuredAggregation(project(":sample:feature-checkout"))
-    featuredAggregation(project(":sample:feature-promotions"))
-    featuredAggregation(project(":sample:feature-ui"))
+featured {
+    compilerPlugin { enabled = !providers.gradleProperty("skipFeaturedIr").isPresent }
 }

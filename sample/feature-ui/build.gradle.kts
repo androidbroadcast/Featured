@@ -1,3 +1,5 @@
+import dev.androidbroadcast.featured.gradle.FeaturedVisibility
+import dev.androidbroadcast.featured.gradle.FlagCategory
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -5,6 +7,8 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
     id("dev.androidbroadcast.featured")
 }
+
+apply(from = "../local-artifacts.gradle.kts")
 
 kotlin {
     jvmToolchain(17)
@@ -32,22 +36,17 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
-            api(libs.kotlinx.coroutines.core)
-            // UiFlagsViewModel and MainButtonColor are in this module's public API surface.
-            api(libs.androidx.lifecycle.viewmodel)
         }
     }
 }
 
 featured {
-    localFlags {
-        boolean("main_button_red", default = true) {
-            description = "Tint the main button red (otherwise blue)"
-            category = "ui"
-        }
-        boolean("new_feature_section_enabled", default = true) {
-            description = "Show the new-feature section on the main screen"
-            category = "ui"
+    packageName = "dev.androidbroadcast.featured.sample.ui"
+    visibility = FeaturedVisibility.PUBLIC
+    flags("UiFlags") {
+        "compactHeader"(key = "ui.compact", default = false) {
+            category(FlagCategory.Experimental)
+            remoteKey("compact")
         }
     }
 }

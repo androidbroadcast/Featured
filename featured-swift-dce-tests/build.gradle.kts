@@ -9,7 +9,6 @@ import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
     alias(libs.plugins.kotlinJvm)
-    id("dev.androidbroadcast.featured")
 }
 
 kotlin {
@@ -17,25 +16,15 @@ kotlin {
 }
 
 dependencies {
-    // The plugin auto-wires generated ConfigParam sources into this Kotlin/JVM compilation.
-    // Those sources import the Featured runtime, so the module cannot compile without :core.
-    implementation(project(":core"))
     testImplementation(libs.kotlin.testJunit)
 }
 
-featured {
-    localFlags {
-        boolean("new_checkout", default = false)
-    }
-}
-
 val swiftDceTestArguments = objects.newInstance(SwiftDceTestArguments::class.java)
-swiftDceTestArguments.xcconfig.set(layout.buildDirectory.file("featured/FeatureFlags.generated.xcconfig"))
+swiftDceTestArguments.xcconfig.set(rootProject.layout.projectDirectory.file("iosApp/Configuration/Release.xcconfig"))
 swiftDceTestArguments.fixture.set(layout.projectDirectory.file("src/test/swift/GuardedCheckout.swift"))
 swiftDceTestArguments.requireSwiftDce.set(providers.gradleProperty("requireSwiftDce").orElse("false"))
 
 tasks.named<Test>("test") {
-    dependsOn(tasks.named("generateXcconfig"))
     inputs.file(swiftDceTestArguments.xcconfig)
     inputs.file(swiftDceTestArguments.fixture)
     inputs.property("requireSwiftDce", swiftDceTestArguments.requireSwiftDce)
@@ -43,8 +32,7 @@ tasks.named<Test>("test") {
 }
 
 /**
- * Execution-time `-D` values for [SwiftFlagStrippingTest]. The xcconfig path is the
- * `generateXcconfig` output, resolved when the test worker starts, not a hand-written condition.
+ * Execution-time `-D` values for [SwiftFlagStrippingTest]. The xcconfig path is the sample Release configuration.
  */
 abstract class SwiftDceTestArguments : CommandLineArgumentProvider {
     @get:InputFile

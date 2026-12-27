@@ -3,6 +3,7 @@ swarm-report/
 .kotlin
 .gradle
 **/build/
+scripts/**/__pycache__/
 xcuserdata
 !src/**/build/
 local.properties

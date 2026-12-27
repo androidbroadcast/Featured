@@ -1,0 +1,75 @@
+{
+  "conditions": [],
+  "parameters": {
+    "featured_probe": {
+      "defaultValue": {
+        "value": "ready"
+      },
+      "description": "Проверка подключения и активации шаблона A.",
+      "valueType": "STRING"
+    },
+    "enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Первый прототип. Флаг нового оформления заказа.",
+      "valueType": "BOOLEAN"
+    },
+    "checkout_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Ключ из спецификации. Новый процесс оформления заказа.",
+      "valueType": "BOOLEAN"
+    },
+    "size": {
+      "defaultValue": {
+        "value": "42"
+      },
+      "description": "Int. Лимит элементов. В шаблоне B ключ удалён.",
+      "valueType": "NUMBER"
+    },
+    "mode": {
+      "defaultValue": {
+        "value": "trial-v2"
+      },
+      "description": "Enum. Ожидается Mode.Experiment.",
+      "valueType": "STRING"
+    },
+    "restricted": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "При forceFor release значение в приложении должно остаться false.",
+      "valueType": "BOOLEAN"
+    },
+    "title": {
+      "defaultValue": {
+        "value": "Оплатить сейчас"
+      },
+      "description": "Строка для проверки Unicode.",
+      "valueType": "STRING"
+    },
+    "timeout": {
+      "defaultValue": {
+        "value": "9000000000"
+      },
+      "description": "Long. Выход за диапазон Int. Только тестовое значение.",
+      "valueType": "NUMBER"
+    },
+    "factor": {
+      "defaultValue": {
+        "value": "1.25"
+      },
+      "description": "Double. Проверка дробного значения.",
+      "valueType": "NUMBER"
+    },
+    "search": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Контрольный ключ. Локальный флаг без remote должен игнорировать его.",
+      "valueType": "BOOLEAN"
+    }
+  }
+}

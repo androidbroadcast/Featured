@@ -1,5 +1,7 @@
 # Remote values and defaults
 
+> Earlier Featured contract. For 2.0.0-alpha01 use the [integration guide](specs/2.0-alpha01/07-integration.md) and [current API](specs/2.0-alpha01/08-api.md).
+
 These results apply to `ConfigValues.getValue` with a REMOTE descriptor or an ANY descriptor without a local override. A missing server key can still have an SDK in-app default. Source labels describe the origin reported by each adapter.
 
 | SDK state | Firebase Remote Config | AppMetrica Varioqub | ConfigCat |

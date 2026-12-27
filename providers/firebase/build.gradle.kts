@@ -14,8 +14,15 @@ android {
             .toInt()
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        aarMetadata {
+            minCompileSdk =
+                libs.versions.alpha.minCompileSdk
+                    .get()
+                    .toInt()
+        }
         minSdk =
-            libs.versions.android.minSdk
+            libs.versions.alpha.minSdk
                 .get()
                 .toInt()
     }
@@ -36,6 +43,18 @@ android {
             isIncludeAndroidResources = true
         }
     }
+}
+
+val fixtureDirectory = layout.projectDirectory.dir("../../docs/specs/2.0-alpha01/fixtures")
+androidComponents.onVariants { variant ->
+    variant.androidTest
+        ?.sources
+        ?.assets
+        ?.addStaticSourceDirectory(fixtureDirectory.asFile.absolutePath)
+}
+tasks.withType<Test>().configureEach {
+    inputs.dir(fixtureDirectory)
+    systemProperty("featured.fixtures", fixtureDirectory.asFile.absolutePath)
 }
 
 mavenPublishing {
@@ -73,12 +92,12 @@ mavenPublishing {
 }
 
 dependencies {
-    implementation(project(":core"))
+    api(libs.alpha.stdlib)
+    api(project(":core"))
 
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.config)
-    implementation(libs.firebase.analytics)
-    implementation(libs.guava)
+    api(platform(libs.firebase.bom))
+    api(libs.firebase.config)
+    testImplementation(libs.kotlinx.serialization.json)
 
     implementation(libs.kotlinx.coroutines.playServices)
 
@@ -86,11 +105,15 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
+    androidTestImplementation(libs.androidx.testExt.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlin.testJunit)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     if (!name.contains("Test")) {
         compilerOptions {
+            languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3)
             freeCompilerArgs.add("-Xexplicit-api=strict")
         }
     }

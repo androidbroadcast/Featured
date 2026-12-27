@@ -14,12 +14,17 @@ cd Featured
 
 ## Running Tests
 
+Follow [AGENTS.md](AGENTS.md) for all gates. For the 2.0.0-alpha02 candidate, use the [isolated Maven Local workflow](docs/specs/2.0-alpha02/integration.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build use the [Maven Central alpha01 guide](docs/specs/2.0-alpha01/07-integration.md).
+
+The [2.0 stabilization review](docs/specs/2.0-alpha02/README.md) records the regression tests and remaining integration checks.
+Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiments](benchmarks/builds.md) for performance comparisons. Keep generated consumers outside the checkout.
+
 ```bash
 # JVM/Android, Kotlin Multiplatform JVM, and included Gradle plugin tests
 ./gradlew test jvmTest :featured-gradle-plugin:test
 
 # Targeted JVM and Android examples
-./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.ConfigValuesTest'
+./gradlew :core:jvmTest --tests 'dev.androidbroadcast.featured.RuntimeTest'
 ./gradlew :providers:sharedpreferences:testDebugUnitTest :providers:datastore:jvmTest
 
 # Core line coverage (minimum 90%)

@@ -86,7 +86,7 @@ mavenPublishing {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":legacy-core"))
 
     // Android preferences
     implementation(libs.androidx.preference)

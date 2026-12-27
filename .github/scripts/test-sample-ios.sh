@@ -1,14 +1,7 @@
 #!/usr/bin/env bash
-# Run in a clean CI checkout. The marker control temporarily changes the sample flag.
 set -euo pipefail
-
-settings=sample/feature-checkout/build.gradle.kts
 work=$(mktemp -d)
-cp "$settings" "$work/checkout.gradle.kts"
-trap 'cp "$work/checkout.gradle.kts" "$settings"; rm -rf "$work"' EXIT
-generate=(./gradlew --max-workers=2 :sample:feature-checkout:generateXcconfig)
-"${generate[@]}"
-
+trap 'rm -rf "$work"' EXIT
 args=(-project iosApp/iosApp.xcodeproj -scheme iosApp -derivedDataPath "$work/build" CODE_SIGNING_ALLOWED=NO)
 if [[ -n "${SIMLOCK_IOS_DEVICE_SET:-}" ]]; then
   args+=("-DVTSimulatorSetLocation=$SIMLOCK_IOS_DEVICE_SET")
@@ -26,45 +19,23 @@ for runtime, devices in reversed(list(json.load(sys.stdin)["devices"].items())):
 sys.exit("No available iPhone simulator")
 ')
 fi
-xcodebuild test "${args[@]}" -destination "id=$device" -parallel-testing-enabled NO \
-  -only-testing:iosAppTests/FeatureFlagsCombineTests -resultBundlePath "$work/tests.xcresult"
-xcrun xcresulttool get test-results summary --path "$work/tests.xcresult" | python3 -c '
+run_tests() {
+  local mode="$1" count="$2"
+  shift 2
+  xcodebuild test "${args[@]}" -configuration "$mode" -destination "id=$device" -parallel-testing-enabled NO \
+    -only-testing:iosAppUITests/CheckoutPolicyTests "$@" -resultBundlePath "$work/$mode.xcresult"
+  xcrun xcresulttool get test-results summary --path "$work/$mode.xcresult" | python3 -c '
 import json, sys
 report = json.load(sys.stdin)
-if report["passedTests"] < 5 or report["failedTests"] or report["skippedTests"]:
-    sys.exit(f"Expected all five Combine tests to execute: {report}")
-'
-
-marker='New checkout is enabled'
-inspect_marker() {
-  local executable="$work/build/Build/Products/$1-iphonesimulator/Featured.app/Featured"
-  xcrun strings "$executable" > "$work/strings.txt"
+if report["passedTests"] < int(sys.argv[1]) or report["failedTests"] or report["skippedTests"]:
+    sys.exit(f"Expected at least {sys.argv[1]} passing tests: {report}")
+' "$count"
+  if [[ -n "${CHECKOUT_UI_ATTACHMENTS:-}" ]]; then
+    xcrun xcresulttool export attachments --path "$work/$mode.xcresult" --output-path "$CHECKOUT_UI_ATTACHMENTS/$mode"
+  fi
 }
-inspect_marker Debug
-grep -F "$marker" "$work/strings.txt"
-build_release() {
-  xcodebuild build "${args[@]}" -configuration Release -destination 'generic/platform=iOS Simulator'
-  inspect_marker Release
-}
-build_release
-if grep -F "$marker" "$work/strings.txt"; then exit 1; fi
 
-python3 - "$settings" <<'PY'
-from pathlib import Path
-import sys
-settings = Path(sys.argv[1])
-content = settings.read_text()
-flag = 'boolean("new_checkout", default = false)'
-if content.count(flag) != 1:
-    sys.exit("Expected a disabled checkout flag")
-# An enabled Boolean can no longer promise Android's disabled branch will be discarded.
-discard = '            discard("dev.androidbroadcast.featured.sample.checkout.NewCheckoutDisabledBranch")\n'
-if content.count(discard) != 1:
-    sys.exit("Expected the sample checkout discard rule")
-settings.write_text(content.replace(flag, flag.replace("false", "true")).replace(discard, ""))
-PY
-"${generate[@]}"
-build_release
-grep -F "$marker" "$work/strings.txt"
-cp "$work/checkout.gradle.kts" "$settings"
-"${generate[@]}"
+run_tests Debug 8 -only-testing:iosAppTests/FeatureFlagsCombineTests
+run_tests Release 1
+xcodebuild build "${args[@]}" -configuration Release -destination 'generic/platform=iOS'
+python3 scripts/verify-sample-policies.py --apple-products "$work/build/Build/Products"

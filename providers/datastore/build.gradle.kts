@@ -43,7 +43,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":core"))
+            implementation(project(":legacy-core"))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.datastore.preferences)
         }

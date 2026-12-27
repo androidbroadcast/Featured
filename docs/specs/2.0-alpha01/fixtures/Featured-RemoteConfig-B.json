@@ -1,0 +1,68 @@
+{
+  "conditions": [],
+  "parameters": {
+    "featured_probe": {
+      "defaultValue": {
+        "value": "updated"
+      },
+      "description": "Проверка активации шаблона B.",
+      "valueType": "STRING"
+    },
+    "enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Первый прототип. Флаг нового оформления заказа.",
+      "valueType": "BOOLEAN"
+    },
+    "checkout_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Ключ из спецификации. Новый процесс оформления заказа.",
+      "valueType": "BOOLEAN"
+    },
+    "mode": {
+      "defaultValue": {
+        "value": "unknown"
+      },
+      "description": "Неизвестный enum. Используется дефолт профиля при Standard.",
+      "valueType": "STRING"
+    },
+    "restricted": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "При forceFor release значение в приложении должно остаться false.",
+      "valueType": "BOOLEAN"
+    },
+    "title": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Явная пустая строка.",
+      "valueType": "STRING"
+    },
+    "timeout": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "description": "Ноль как допустимое значение Long.",
+      "valueType": "NUMBER"
+    },
+    "factor": {
+      "defaultValue": {
+        "value": "0.5"
+      },
+      "description": "Double. Проверка дробного значения.",
+      "valueType": "NUMBER"
+    },
+    "search": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Контрольный ключ. Локальный флаг без remote должен игнорировать его.",
+      "valueType": "BOOLEAN"
+    }
+  }
+}
