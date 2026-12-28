@@ -1,6 +1,6 @@
 # Firebase Remote Config for Android
 
-For Maven Central alpha02, add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-alpha02` to an Android app with an existing Firebase configuration. Use the same adapter instance for all sessions that share an SDK instance.
+For Maven Central alpha03, add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-alpha03` to an Android app with an existing Firebase configuration. Use the same adapter instance for all sessions that share an SDK instance.
 
 ```kotlin
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
@@ -17,11 +17,11 @@ fun adapterFor(sdk: FirebaseRemoteConfig) = FirebaseConfigValueProvider(sdk)
 2. `session.fetch()` delegates to the SDK and leaves the published map untouched. `session.activate()` waits for SDK activation and copies a complete active map under the adapter's publication lock. An explicit false from the SDK gives `NoChanges`. `session.refresh()` performs both steps. Network requests are not serialized by Featured.
 3. Collecting `session.updates` registers a real-time SDK listener. It emits pending remote keys. Decide when to call `activate()` in the app. Cancellation removes the listener. Listener errors terminate that collection. SDK initialization, listeners and fetch may involve the SDK's own network traffic.
 4. Route activations through one adapter. After a coordinated external activation, call `adapter.reloadActive()`. The adapter cannot synchronize an arbitrary concurrent external SDK write. Closing Featured leaves the Firebase instance owned by the app. Snapshots read the retained map.
-5. Check `session.initializationError` and `UpdateResult.Failure`. A failed update alone leaves active memory untouched. In the published alpha01, cancellation can leave an SDK activation running past a reload.
+5. Check `session.initializationError` and `UpdateResult.Failure`. A failed update alone leaves active memory untouched.
 
-In alpha02, cancelling the caller stops its wait immediately. Once the SDK has accepted an activation, its completion callback still captures and publishes the full map on success. A concurrent reload or another activation waits for that callback, even if the caller cancelled. Fetches remain independent. A failed SDK task or failed capture leaves the last published map intact. Use `reloadActive()` to reimport SDK state after a capture failure.
+In alpha03, cancelling the caller stops its wait immediately. Once the SDK has accepted an activation, its completion callback still captures and publishes the full map on success. A concurrent reload or another activation waits for that callback, even if the caller cancelled. Fetches remain independent. A failed SDK task or failed capture leaves the last published map intact. Use `reloadActive()` to reimport SDK state after a capture failure.
 
-The alpha02 adapter coalesces pending notifications separately for each collector. A slow collector receives the union of up to 256 distinct remote keys in one batch. Beyond that limit, `PendingUpdate.keys == null` means the whole source may have changed. Treat it as relevant to every key. After delivery, the next batch tracks individual keys again. A notification never requests a fetch or activation from Featured.
+The alpha03 adapter coalesces pending notifications separately for each collector. A slow collector receives the union of up to 256 distinct remote keys in one batch. Beyond that limit, `PendingUpdate.keys == null` means the whole source may have changed. Treat it as relevant to every key. After delivery, the next batch tracks individual keys again. A notification never requests a fetch or activation from Featured.
 
 ## Reproduce the checks
 
@@ -34,7 +34,7 @@ Run [OfflineFirebaseSdkTest](src/androidTest/kotlin/dev/androidbroadcast/feature
 
 ## Opt-in verification with a test project
 
-Follow the [Android Remote Config runbook](../../docs/specs/2.0-alpha02/firebase-live.md) for the four test parameters, manual publishes and expected checkpoints. The [standalone probe](../../integration/firebase-live) runs only on an explicitly selected device. Its online build reads the designated test project. A second build without INTERNET checks the same SDK cache after a process restart. The script never publishes a template.
+Follow the [Android Remote Config runbook](../../docs/specs/2.0-alpha03/firebase-live.md) for the four test parameters, manual publishes and expected checkpoints. The [standalone probe](../../integration/firebase-live) runs only on an explicitly selected device. Its online build reads the designated test project. A second build without INTERNET checks the same SDK cache after a process restart. The script never publishes a template.
 
 ```sh
 python3 scripts/check-firebase-live.py --build-only

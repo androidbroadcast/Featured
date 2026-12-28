@@ -1,6 +1,6 @@
 # featured-platform
 
-> Earlier Featured contract. For 2.0.0-alpha02 use the [integration guide](../docs/specs/2.0-alpha02/integration.md) and [current API](../docs/specs/2.0/dsl.md).
+> Earlier Featured contract. For 2.0.0-alpha03 use the [integration guide](../docs/specs/2.0-alpha03/integration.md) and [current API](../docs/specs/2.0/dsl.md).
 
 Platform-specific default provider resolution.
 

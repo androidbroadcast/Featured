@@ -13,7 +13,7 @@ design:
 
 # Spec: featured-gradle-plugin Configuration Cache Compatibility
 
-> Earlier Featured contract. For 2.0.0-alpha01 use the [integration guide](2.0-alpha01/07-integration.md) and [current API](2.0-alpha01/08-api.md).
+> Earlier Featured contract. For 2.0.0-alpha03 use the [integration guide](2.0-alpha03/integration.md) and [current API](2.0/dsl.md).
 
 Date: 2026-05-16
 Status: approved

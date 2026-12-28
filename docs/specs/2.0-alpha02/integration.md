@@ -1,5 +1,7 @@
 # Featured 2.0.0-alpha02 в многомодульном Android-приложении
 
+> Архив версии 2.0-alpha02. Для новой интеграции используйте [alpha03](../2.0-alpha03/integration.md). При обновлении [пересоберите все модули](../2.0-alpha03/integration.md#миграция-с-alpha02).
+
 Подключите один локальный флаг в модуле фичи. В debug его можно переключать в общей консоли и сохранять выбор между запусками. В release приложение фиксирует флаг в `false`, и R8 может убрать переход на новый экран. Затем добавьте вторую фичу с удалённым флагом.
 
 [Релиз в Maven Central](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-core/2.0.0-alpha02/) · [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha02/featured-bom-2.0.0-alpha02.pom) · [Миграция с alpha01](#миграция-с-alpha01)
@@ -223,7 +225,7 @@ cat app/build/featured/release/policy.txt
 | Зависимости release | Нет `featured-inspector`, `featured-overrides` и тестовых библиотек Featured |
 | Оптимизированные APK и AAB | Удалён переход на Express из проверяемого условия. Оба пути Rollout остаются |
 
-Отчёт показывает выбранную политику. Для подтверждения удаления [проверьте итоговый DEX](https://github.com/androidbroadcast/Featured/blob/main/docs/specs/2.0/removal.md#проверить-свои-apk-и-aab). Другие точки входа, DI и правила keep могут сохранить реализацию. Если фича вообще не должна попасть в поставку, исключите её модуль и ресурсы из варианта.
+Отчёт показывает выбранную политику. Для подтверждения удаления [проверьте итоговый DEX](https://github.com/androidbroadcast/Featured/blob/70d94cdea0f08afd49de1a6fdb58c2e4ac05efe9/docs/specs/2.0/removal.md#проверить-свои-apk-и-aab). Другие точки входа, DI и правила keep могут сохранить реализацию. Если фича вообще не должна попасть в поставку, исключите её модуль и ресурсы из варианта.
 
 ## Миграция с alpha01
 
@@ -271,10 +273,10 @@ cat app/build/featured/release/policy.txt
 4. `forceFor("release", false)` остаётся правилом варианта модуля и даёт константу
    даже без IR. Чтобы разные продукты принимали разные решения для одного готового
    бинарника, вместо локальных `*For` укажите `category(FlagCategory.Experimental)`
-   на флаге и привяжите [профили](../2.0/dsl.md) с `dynamic()` или `force(false)` в
+   на флаге и привяжите [профили](https://github.com/androidbroadcast/Featured/blob/70d94cdea0f08afd49de1a6fdb58c2e4ac05efe9/docs/specs/2.0/dsl.md) с `dynamic()` или `force(false)` в
    конечном Android, iOS или Desktop приложении. Удаление недостижимого кода проверяйте
    после финальной оптимизации, не по значению дефолта.
-5. [Inspector](../../../featured-inspector/README.md) и запись подмен — только в QA.
+5. [Inspector](https://github.com/androidbroadcast/Featured/blob/70d94cdea0f08afd49de1a6fdb58c2e4ac05efe9/featured-inspector/README.md) и запись подмен — только в QA.
    Для Android Inspector нужен compileSdk 37, для Quick Start без него достаточно 36.
    Для редактирования в приложении с профилями добавьте `overrides()` в QA-профиль
    с `inspector()`. В Android без профилей `inspector { enableFor("qaDebug") }`
@@ -313,4 +315,4 @@ Firebase отменяет ожидание, не уже принятый SDK в�
 repro (шаги, ожидание, результат, диагностика без секретов). Замечания об удобстве IDE,
 API и DSL оформите отдельно. Этот чеклист не означает, что раунд уже проведён.
 
-[Воспроизведение CI и проверка локальных публикаций](verification.md) · [Профили и DSL](../2.0/dsl.md) · [Inspector](../../../featured-inspector/README.md)
+[Воспроизведение CI и проверка локальных публикаций](verification.md) · [Профили и DSL](https://github.com/androidbroadcast/Featured/blob/70d94cdea0f08afd49de1a6fdb58c2e4ac05efe9/docs/specs/2.0/dsl.md) · [Inspector](https://github.com/androidbroadcast/Featured/blob/70d94cdea0f08afd49de1a6fdb58c2e4ac05efe9/featured-inspector/README.md)

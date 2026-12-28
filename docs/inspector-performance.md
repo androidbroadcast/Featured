@@ -1,5 +1,7 @@
 # JVM inspector and warm-up baseline
 
+> Legacy tooling outside the [2.0.0-alpha03 release](../docs/specs/2.0-alpha03/README.md).
+
 Run the following command using JDK 17. The XML report under
 `featured-debug-ui/build/test-results/jvmTest` contains CSV records with flag count,
 iteration, phase, nanoseconds, provider reads and allocated bytes on the test thread.

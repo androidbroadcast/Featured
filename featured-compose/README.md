@@ -1,6 +1,6 @@
 # Compose Multiplatform
 
-For Maven Central alpha02, add `dev.androidbroadcast.featured:featured-compose:2.0.0-alpha02` to `commonMain` or the Android application. The adapter depends on Compose Runtime.
+For Maven Central alpha03, add `dev.androidbroadcast.featured:featured-compose:2.0.0-alpha03` to `commonMain` or the Android application. The adapter depends on Compose Runtime.
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -20,7 +20,7 @@ The first committed frame reads the current value synchronously. Changing the se
 
 Use `CompositionLocalProvider(LocalConfigValues provides values)` when passing values through a subtree. The owner creates and closes the session outside the collector. No collector fetches data.
 
-## Boolean flags in alpha02
+## Boolean flags in alpha03
 
 With the matching generator and runtime, subscribe to the group and branch directly on
 the generated getter. If you use a custom provider, the initial and every subsequent

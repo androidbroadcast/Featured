@@ -1,6 +1,8 @@
 # Публичный API · Featured 2.0.0-alpha01
 
-> [DSL Featured 2.0.0-alpha02](../2.0/dsl.md) описан отдельно. Операции `category` и `policies` в API alpha01 отсутствуют.
+> Архив версии 2.0-alpha01. Для новой интеграции используйте [alpha03](../2.0-alpha03/integration.md). При обновлении [пересоберите все модули](../2.0-alpha03/integration.md#миграция-с-alpha02).
+
+> [DSL Featured 2.0.0-alpha02](https://github.com/androidbroadcast/Featured/blob/70d94cdea0f08afd49de1a6fdb58c2e4ac05efe9/docs/specs/2.0/dsl.md) описан отдельно. Операции `category` и `policies` в API alpha01 отсутствуют.
 
 ## Координаты
 
