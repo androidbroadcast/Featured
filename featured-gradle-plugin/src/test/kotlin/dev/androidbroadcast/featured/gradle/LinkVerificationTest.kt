@@ -22,10 +22,11 @@ internal class LinkVerificationTest {
             "key|\n€",
             "Boolean",
             "isExpress",
-            FlagCategory.Experimental,
+            null,
             "false",
             null,
             Resolver.Standard,
+            catalog = true,
         )
     private val prefix = LINK_PACKAGE.replace('.', '/') + "/"
 
@@ -80,7 +81,6 @@ internal class LinkVerificationTest {
         temp.newFile("gradle.properties").writeText("kotlin.stdlib.default.dependency=false\n")
         temp.newFile("build.gradle.kts").writeText(
             """
-            import dev.androidbroadcast.featured.gradle.FlagCategory
             plugins {
                 id("com.android.application")
                 id("dev.androidbroadcast.featured.application")
@@ -89,8 +89,8 @@ internal class LinkVerificationTest {
             dependencies { implementation(files("producer.jar")) }
             featured {
                 compilerPlugin { enabled = false }
-                policies {
-                    val prod = profile("prod") { policy(FlagCategory.Experimental) { dynamic() } }
+                profiles {
+                    val prod = profile("prod") {  }
                     android("debug", prod)
                     android("release", prod)
                 }

@@ -57,9 +57,19 @@ private fun Flag<*>.declaration(
     context: Context?,
     link: String?,
 ): String {
+    if (link != null) {
+        val native = !link.endsWith(".decision()")
+        val owner = link.substringBefore('(').removeSuffix(".decision")
+
+        fun access(name: String): String = if (native) "${owner}_$name()" else "$owner.$name()"
+        val forced = "when ($link) { 0 -> false; 1 -> true; else -> null }"
+        val effective = "when (${access("base")}) { 0 -> false; 1 -> true; else -> $base }"
+        val resolver = "Policy.valueOf(${access("resolver")})"
+        return "FeatureFlag(generatedParam<Boolean>(${key.quoted()}, $base, $effective, ${access("remote")}, $resolver, $forced))"
+    }
     val args = listOf(key, base, defaults[context] ?: base, remote).joinToString { it.literal() }
     val resolver = policies[context] ?: policy ?: Resolver.Standard
-    val value = link?.let { "when ($it) { 0 -> false; 1 -> true; else -> null }" } ?: fixed[context].literal()
+    val value = fixed[context].literal()
     val declaration = "generatedParam<$type>($args, Policy.$resolver, $value)"
     return if (base is Boolean) "FeatureFlag($declaration)" else declaration
 }
@@ -81,7 +91,7 @@ internal fun FeaturedExtension.render(
         val metadata = group.flags.associateWith { it.schema("$pkg.$name") }
         val schema = metadata.values.joinToString { it.row().quoted() }
 
-        fun link(flag: Flag<*>): String? = metadata.getValue(flag).takeIf { it.category != null }?.call(native)
+        fun link(flag: Flag<*>): String? = metadata.getValue(flag).takeIf { it.catalog }?.call(native)
         val snapshot = "${name}Snapshot"
         "${pkg.replace('.','/')}/$name$suffix.kt" to
             buildString {
@@ -127,4 +137,4 @@ internal fun FeaturedExtension.render(
                     }
                 }
             }
-    }
+    } + if (finalProduct || context?.kmp == true) emptyMap() else catalog.sources(owner)

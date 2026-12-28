@@ -11,7 +11,7 @@ class ReleasePolicyTest {
     fun applicationAndLibraryUseTheSelectedReleaseProfile() =
         runBlocking {
             Featured.create().use { session ->
-                // The control profile replaces only the library flag, leaving the local category rule intact.
+                // The control profile changes only the library flag.
                 assertEquals(BuildConfig.FLAVOR == "beta", session.configValues.isEntryEnabled())
             }
             for (remote in listOf(false, true)) {

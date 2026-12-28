@@ -73,7 +73,7 @@ internal class ClasspathIndex {
         declarations: List<FlagSchema>,
         output: String,
     ) {
-        val symbols = declarations.filter { it.category != null }.mapTo(mutableSetOf()) { it.symbol }
+        val symbols = declarations.filter { it.catalog }.mapTo(mutableSetOf()) { it.symbol }
         for ((symbol, origin) in required) {
             require(symbol in symbols) {
                 "Missing Featured schema for $LINK_PACKAGE.$symbol referenced by $origin in $output. " +
@@ -150,7 +150,12 @@ internal fun ClasspathIndex.scan(
                     if (!owner.startsWith(linkRoot)) return
                     require(
                         owner.startsWith(linkPrefix) && opcode == Opcodes.INVOKESTATIC &&
-                            name == "decision" && descriptor == "()I" && !isInterface,
+                            !isInterface &&
+                            when (descriptor) {
+                                "()I" -> name == "decision" || name == "base"
+                                "()Ljava/lang/String;" -> name == "resolver" || name == "remote"
+                                else -> false
+                            },
                     ) { "Unsupported Featured link $owner.$name$descriptor in ${reader.className}" }
                     required.putIfAbsent(owner.removePrefix(linkPrefix), "$artifact (${reader.className})")
                 }

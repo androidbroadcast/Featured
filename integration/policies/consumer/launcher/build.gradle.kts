@@ -1,5 +1,3 @@
-import dev.androidbroadcast.featured.gradle.FlagCategory
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     id("dev.androidbroadcast.featured.application")
@@ -31,11 +29,17 @@ kotlin {
 
 featured {
     compilerPlugin { enabled = useIr }
-    policies {
+    config {
+        "checkout.express" {
+            remote("express")
+            profile(product) {
+                if (product == "control") remote("express") else force(product == "beta")
+            }
+        }
+    }
+    profiles {
         val local =
             profile("local") {
-                policy(FlagCategory.Experimental) { dynamic() }
-                policy(FlagCategory.Rollout) { dynamic() }
                 if (panel) {
                     inspector()
                     if (!readOnly) overrides()
@@ -43,8 +47,6 @@ featured {
             }
         val production =
             profile(product) {
-                policy(FlagCategory.Experimental) { force(product == "beta") }
-                policy(FlagCategory.Rollout) { dynamic() }
             }
         desktop("local", local)
         desktop("distribution", production)

@@ -1,5 +1,3 @@
-import dev.androidbroadcast.featured.gradle.FlagCategory
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary)
@@ -37,6 +35,6 @@ featured {
     packageName = "probe.bridge"
     compilerPlugin { enabled = providers.gradleProperty("ir").isPresent }
     flags("BridgeFlags") {
-        "bridge"(key = "bridge.enabled", default = true) { category(FlagCategory.Rollout) }
+        "bridge"(key = "bridge.enabled", default = true)
     }
 }

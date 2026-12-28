@@ -40,7 +40,8 @@ internal fun verifyKeys(
     val report = project.layout.buildDirectory.file("featured/$name/keys.txt")
     val schema = project.layout.buildDirectory.file("featured/$name/schema.txt")
     val declarations = project.provider { extension?.declarations().orEmpty().map { it.row() } }
-    val bound = project.provider { compiledApplication || extension?.product != null }
+    val android = project.pluginManager.hasPlugin("com.android.application")
+    val bound = project.provider { compiledApplication || extension?.product != null || android }
     val binaryIndex = project.layout.buildDirectory.file("featured/$name/classpath.bin")
     val collect =
         project.tasks.register("indexFeaturedClasspath$suffix", IndexFeaturedClasspath::class.java) {
@@ -89,7 +90,10 @@ public abstract class VerifyFeaturedKeys : DefaultTask() {
         val binaries = ClasspathIndex.read(index.get().asFile)
         val fields = localSchema.get().map(FlagSchema::read).toMutableList()
         val bound = policies.get()
-        for (group in binaries.groups) {
+        val (catalogs, declarations) = binaries.groups.partition { it.name.startsWith(CATALOG_PREFIX) }
+        val records = catalogs.flatMap { it.rows }
+        records.forEach { it.configParts() }
+        for (group in declarations) {
             group.keys.forEach { owners.claimKey(it, group.owner, group.artifact) }
             if (bound || group.rows.isNotEmpty()) {
                 fields += validateSchema(group.rows, group.name, group.keys, group.owner)
@@ -97,13 +101,13 @@ public abstract class VerifyFeaturedKeys : DefaultTask() {
         }
         binaries.verifyLinks(fields, path)
         if (application.get() && !bound) {
-            val missing = fields.firstOrNull { it.category != null }
-            require(missing == null) { "Missing featured.policies in $path for ${missing?.path}" }
+            val missing = fields.firstOrNull { it.catalog }
+            require(missing == null) { "Missing featured.profiles in $path for ${missing?.path}" }
         }
-        schema.get().asFile.writeText(fields.map { it.row() }.sorted().joinToString("\n"))
+        schema.get().asFile.writeText((fields.map { it.row() } + records).sorted().joinToString("\n"))
         report.get().asFile.writeText(owners.toSortedMap().entries.joinToString("\n"))
         if (collectInspectorGroups) {
-            val groups = binaries.groups.mapTo(sortedSetOf()) { it.name }
+            val groups = declarations.mapTo(sortedSetOf()) { it.name }
             inspectorIndex.get().asFile.writeText(groups.joinToString("\n"))
         }
     }

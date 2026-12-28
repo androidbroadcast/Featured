@@ -100,7 +100,12 @@ internal fun inspectorDeclarations(
     visibility: String,
 ): String =
     buildString {
-        val chunks = rows.map(FlagSchema::read).sortedBy { it.key }.chunked(128)
+        val chunks =
+            rows
+                .filterNot { it.isCatalogRow() }
+                .map(FlagSchema::read)
+                .sortedBy { it.key }
+                .chunked(128)
         appendLine()
         appendLine()
         appendLine("@dev.androidbroadcast.featured.FeaturedInternalApi")
@@ -113,9 +118,9 @@ internal fun inspectorDeclarations(
             appendLine("@dev.androidbroadcast.featured.FeaturedInternalApi")
             appendLine("private fun MutableMap<String, InspectorDeclaration>.declarations$index() {")
             for (field in fields) {
-                val category = field.category?.name?.quoted() ?: "null"
+                val description = field.description?.quoted() ?: "null"
                 appendLine(
-                    "    put(${field.key.quoted()}, InspectorDeclaration(${field.path.quoted()}, ${field.getter.quoted()}, $category))",
+                    "    put(${field.key.quoted()}, InspectorDeclaration(${field.path.quoted()}, ${field.getter.quoted()}, $description))",
                 )
             }
             appendLine("}")

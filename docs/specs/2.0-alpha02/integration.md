@@ -1,83 +1,229 @@
-# Подключение кандидата Featured 2.0.0-alpha02
+# Featured 2.0.0-alpha02 в многомодульном Android-приложении
 
-Кандидат собирается локально из ветки 2.0. Он не опубликован. Для Maven Central используйте
-[инструкцию alpha01](../2.0-alpha01/07-integration.md), не смешивая её артефакты с кандидатом.
+Подключите один локальный флаг в модуле фичи. В debug его можно переключать в общей консоли и сохранять выбор между запусками. В release приложение фиксирует флаг в `false`, и R8 может убрать переход на новый экран. Затем добавьте вторую фичу с удалённым флагом.
 
-## V1 · Собрать и проверить публикации
+[Релиз в Maven Central](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-core/2.0.0-alpha02/) · [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha02/featured-bom-2.0.0-alpha02.pom) · [Миграция с alpha01](#миграция-с-alpha01)
 
-Нужны macOS на Apple Silicon с Xcode для полного набора артефактов, JDK 17,
-`ANDROID_HOME` с Android SDK 36 и 37, Python 3 и Gradle Wrapper из checkout кандидата.
-На машине с Resource Broker запускайте команды с Gradle через класс `build` из одного
-корня Featured, включая Python-скрипт V2. Пример команд для окружения сборки:
+**Что понадобится.** Пример рассчитан на существующие модули `:app` и `:checkout` с Compose и вариантами `debug` и `release`. Проверенная связка — JDK 17, Gradle 9.4.1, AGP 9.2.1, Kotlin 2.4.21. Для ядра нужны minSdk 23+ и compileSdk 36+, для Inspector — compileSdk 37+ и AGP 9.1+. Для первого запуска достаточно локального флага. Firebase и исходники Featured не нужны.
 
-```sh
-export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
-export PATH="$JAVA_HOME/bin:$PATH"
-export GRADLE_OPTS=-Dorg.gradle.daemon=false
-umask 077
-work="$(mktemp -d)"
-repo="$work/repo"
-mkdir "$repo" "$work/tmp"
-export TMPDIR="$work/tmp"
+## 1. Подключите Maven Central
 
-./gradlew --no-daemon --init-script .github/scripts/maven-local.init.gradle.kts \
-  -Dmaven.repo.local="$repo" --max-workers=3 \
-  :core:publishToMavenLocal :featured-bom:publishToMavenLocal \
-  :featured-gradle-plugin:publishToMavenLocal :featured-compiler-plugin:publishToMavenLocal \
-  :featured-overrides:publishToMavenLocal :featured-compose:publishToMavenLocal \
-  :featured-testing:publishToMavenLocal :featured-testing-junit4:publishToMavenLocal \
-  :featured-inspector:publishToMavenLocal :providers:firebase:publishToMavenLocal
-python3 scripts/check-publications.py --repo "$repo" --include-inspector
+В `settings.gradle.kts` проверьте оба списка репозиториев. Сохраните имеющиеся настройки проекта. Если плагины подключает отдельная сборка `build-logic`, настройте разрешение зависимостей и там.
+
+```kotlin
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
 ```
 
-Это тот же набор задач, что и в [Build iOS CI](../../../.github/workflows/ci.yml).
-Init-скрипт допускает только `publishToMavenLocal` с явным путём и не требует ключей
-подписи. Не используйте свой `~/.m2` для этого прогона. Ожидаются 32 публикации, включая
-BOM из семи библиотек, оба маркера, их общий Gradle plugin JAR, IR и Android/JVM/Apple
-артефакты. Скрипт читает `VERSION_NAME` из корня; копия репозитория без одного маркера
-должна завершиться с ошибкой, указывающей на этот POM.
+В корневом `build.gradle.kts` добавьте оба плагина или задайте те же версии в каталоге зависимостей. BOM управляет версиями библиотек. Версии Gradle-плагинов задаются отдельно.
 
-## V2 · Собрать независимые приложения
-
-После V1 в том же окружении выполните:
-
-```sh
-python3 scripts/check-consumer.py --repo "$repo" --compatibility --ios
+```kotlin
+plugins {
+    id("dev.androidbroadcast.featured") version "2.0.0-alpha02" apply false
+    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha02" apply false
+}
 ```
 
-Для `--ios` нужен доступный стандартному Gradle запуску симулятор iPhone на Mac;
-без флага Kotlin/Native тест на симуляторе не выполняется. Скрипт копирует
-[Quick Start](../../../integration/android-quick-start), [многомодульный пример](../../../integration/maven-local)
-и [fallback](../../../integration/version-fallback) вместе с wrapper во внешние
-каталоги, без `includeBuild`. Запишите путь `Consumer and logs`. Полный прогон проверяет
-Debug и Release на SDK 36, шесть вариантов на SDK 37, Kotlin/JVM и Apple, IR on/off,
-fallback-компиляторы и минимальные версии Gradle/AGP. Включены ожидаемые ошибки
-компиляции и валидации ключей, DEX и classpath, повтор сборки с кешами. Это тестовые
-потребители, не отчёт о запуске чужого приложения или о проверке Firebase с сервером.
+## 2. Объявите флаг в фиче
 
-Для отдельной проверки отсутствия fallback скопируйте Quick Start и wrapper в чистый
-внешний каталог, а `$repo` — в `$work/broken`. Уберите из **копии** каталог версии
-`2.0.0-alpha02` маркера `dev.androidbroadcast.featured.application.gradle.plugin` в группе
-`dev.androidbroadcast.featured.application`. В копии Quick Start запустите
-`./gradlew --no-daemon -Dmaven.repo.local="$work/broken" --refresh-dependencies --no-configuration-cache --no-build-cache --info help`.
-Разрешение должно завершиться ошибкой именно этого маркера без внешнего запроса его
-координаты. С полным `$repo` та же команда должна пройти. Сохраните логи и настройки:
-проверка POM в V1 сама по себе не доказывает отсутствие fallback.
+В `checkout/build.gradle.kts` оставьте Android Library и Compose. Добавьте импорт в начало файла, а строки плагинов и зависимостей — в существующие блоки.
 
-Для своего приложения перенесите фильтры из `settings.gradle.kts` Quick Start:
-`mavenLocal` включает `dev.androidbroadcast.featured` и подгруппы, а каждый внешний
-репозиторий исключает их. Нужны оба блока, `pluginManagement` и
-`dependencyResolutionManagement`, и те же ограничения в самостоятельном `buildSrc`,
-если он подключает маркеры. Это распространяется и на IR. Остальные зависимости
-доступны в обычных репозиториях. Передавайте `-Dmaven.repo.local="$repo"` всем
-сборкам и при синхронизации IDE. Версия `local.featured.qa:binary` относится только к
-фикстуре: многомодульный пример сначала публикует её в тот же изолированный каталог.
+```kotlin
+import dev.androidbroadcast.featured.gradle.FlagCategory
 
-Для отдельной проверки опубликованной alpha01 используйте [срез `0d192c3`](../2.0-alpha01/07-integration.md)
-с собственным чистым Gradle user home. Удалите `mavenLocal` из Quick Start и исключите
-Featured с подгруппами из Google и Plugin Portal в обоих блоках, где они объявлены.
-`assembleDebug assembleRelease testDebugUnitTest --refresh-dependencies --info` должен
-резолвить marker, implementation и core alpha01 только из Maven Central.
+plugins {
+    id("dev.androidbroadcast.featured")
+}
+
+dependencies {
+    implementation(platform("dev.androidbroadcast.featured:featured-bom:2.0.0-alpha02"))
+    implementation("dev.androidbroadcast.featured:featured-core")
+    implementation("dev.androidbroadcast.featured:featured-compose")
+}
+
+featured {
+    packageName = "pilot.checkout"
+    flags("CheckoutFlags") {
+        "express"(key = "checkout.express", default = false) {
+            category(FlagCategory.Experimental)
+        }
+    }
+}
+```
+
+В `checkout/src/main/kotlin/pilot/checkout/Checkout.kt` используйте сгенерированный геттер прямо в условии. Группа остаётся внутренней. Приложение вызывает только `CheckoutSection`. Пример использует Material 3.
+
+```kotlin
+package pilot.checkout
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import dev.androidbroadcast.featured.ConfigReader
+import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.compose.collectAsState
+
+@Composable
+fun CheckoutSection(values: ConfigValues) {
+    val reader: ConfigReader = values.collectAsState(CheckoutFlags).value ?: values
+    if (reader.isExpressEnabled()) Text("Express checkout") else Text("Classic checkout")
+}
+```
+
+До первого снимка Compose читает текущее значение сессии. Для обычного Kotlin достаточно `values.isExpressEnabled()`. В другом пакете импортируйте `pilot.checkout.isExpressEnabled` и группу отдельно. Если IDE ещё не видит геттер, настройте приложение ниже и соберите debug.
+
+## 3. Выберите политику в приложении
+
+В `app/build.gradle.kts` сохраните Android Application и Compose. Плагин приложения сам подключает генератор. Профиль QA включает Inspector и запись подмен только для debug.
+
+```kotlin
+import dev.androidbroadcast.featured.gradle.FlagCategory
+
+plugins {
+    id("dev.androidbroadcast.featured.application")
+}
+
+dependencies {
+    implementation(project(":checkout"))
+    implementation(platform("dev.androidbroadcast.featured:featured-bom:2.0.0-alpha02"))
+    implementation("dev.androidbroadcast.featured:featured-core")
+}
+
+featured {
+    packageName = "pilot.app"
+    policies {
+        val qa = profile("qa") {
+            policy(FlagCategory.Experimental) { dynamic() }
+            policy(FlagCategory.Rollout) { dynamic() }
+            inspector()
+            overrides()
+        }
+        val production = profile("production") {
+            policy(FlagCategory.Experimental) { force(false) }
+            policy(FlagCategory.Rollout) { dynamic() }
+        }
+        android("debug", qa)
+        android("release", production)
+    }
+}
+```
+
+При наличии flavors укажите полные имена всех используемых вариантов, например `qaDebug` и `prodRelease`. Для флага с категорией задавайте политику в приложении. Не комбинируйте категорию с `defaultFor`, `resolverFor` или `forceFor` у этого флага.
+
+## 4. Откройте одну сессию и подключите Inspector
+
+Создайте сессию из корутины в существующем графе DI. Передайте одни и те же `session.configValues` в `CheckoutSection` и меню разработчика. Владелец сессии вызывает `session.close()` при завершении её жизненного цикла. Не создавайте сессию при каждой рекомпозиции.
+
+**Только в `app/src/debug/kotlin/pilot/app/Session.kt`** добавьте хранилище и экран. Создайте один экземпляр `SessionFactory` на уровне приложения, передав `applicationContext.filesDir`. Один файл должен обслуживать один координатор.
+
+```kotlin
+package pilot.app
+
+import androidx.compose.runtime.Composable
+import dev.androidbroadcast.featured.ConfigValues
+import dev.androidbroadcast.featured.Featured
+import dev.androidbroadcast.featured.inspector.FeatureFlagsDebugScreen
+import dev.androidbroadcast.featured.overrides.FeaturedOverrides
+import dev.androidbroadcast.featured.overrides.FileOverrideStorage
+import dev.androidbroadcast.featured.overrides.overrides
+import java.io.File
+
+class SessionFactory(filesDir: File) {
+    private val store = FeaturedOverrides(FileOverrideStorage(filesDir.resolve("qa.flags").absolutePath))
+
+    suspend fun open(): Featured = Featured.create { overrides(store) }
+}
+
+@Composable
+fun InspectorRoute(values: ConfigValues) {
+    FeatureFlagsDebugScreen(values)
+}
+```
+
+Зарегистрируйте `InspectorRoute` в debug-меню. Экран автоматически собирает группы из графа зависимостей варианта, включая внутренние группы. Без хранилища или без `overrides()` в профиле экран работает только для чтения.
+
+**В `app/src/release/kotlin/pilot/app/Session.kt`** используйте такой же конструктор, чтобы общий код DI мог вызвать `SessionFactory(filesDir).open()`. Вход в Inspector оставьте в debug.
+
+```kotlin
+package pilot.app
+
+import dev.androidbroadcast.featured.Featured
+import java.io.File
+
+class SessionFactory(filesDir: File) {
+    suspend fun open(): Featured = Featured.create()
+}
+```
+
+## 5. Проверьте первый запуск
+
+```sh
+./gradlew :app:assembleDebug
+```
+
+1. Запустите debug на устройстве. Откройте экран с `CheckoutSection(session.configValues)`. Ожидается **Classic checkout**.
+2. В меню разработчика откройте Inspector. Найдите `checkout.express` и включите переключатель. Вернитесь на экран. Ожидается **Express checkout**.
+3. Перезапустите процесс. Подмена должна сохраниться. В карточке выберите **Reset override**. Проверьте возврат **Classic checkout**.
+
+## 6. Добавьте вторую фичу и Remote Config
+
+Подключите `:offers` к `:app` и повторите настройку библиотеки из шага 2 в модуле offers. Замените блок `featured` на следующий.
+
+```kotlin
+featured {
+    packageName = "pilot.offers"
+    flags("OfferFlags") {
+        "gift"(key = "offers.gift", default = false) {
+            category(FlagCategory.Rollout)
+            remoteKey("gift")
+        }
+    }
+}
+```
+
+Читайте `isGiftEnabled()` внутри offers. В Compose подписывайтесь на `OfferFlags`. После пересборки в Inspector появятся обе группы. Ключ `offers.gift` принадлежит только одному модулю. Провайдер получает серверный ключ `gift`.
+
+Если приложение уже использует Firebase Remote Config, добавьте в зависимости app `implementation("dev.androidbroadcast.featured:featured-firebase-provider")` под тем же BOM. Передайте в обе фабрики один `FirebaseConfigValueProvider` на экземпляр SDK через DI. Пример открытия debug-сессии внутри фабрики с хранилищем из шага 4:
+
+```kotlin
+suspend fun open(adapter: dev.androidbroadcast.featured.firebase.FirebaseConfigValueProvider): Featured =
+    Featured.create {
+        provider(adapter)
+        overrides(store)
+    }
+```
+
+В release оставьте только `provider(adapter)`. Если активацией уже управляет приложение, после неё вызывайте `adapter.reloadActive()`. При управлении через Featured вызывайте `session.fetch()` и затем `session.activate()`. Один fetch не меняет активный флаг. Не запускайте второй цикл обновлений.
+
+В QA установите подмену, активируйте противоположное значение на сервере и сбросьте подмену. Должно проявиться последнее активное значение. В release флаг Rollout остаётся динамическим.
+
+## 7. Проверьте release
+
+Включите в release `isMinifyEnabled = true` и оптимизацию R8, например с `getDefaultProguardFile("proguard-android-optimize.txt")`. Для вариантов без flavors выполните:
+
+```sh
+./gradlew :app:assembleRelease :app:bundleRelease
+./gradlew :app:dependencies --configuration releaseRuntimeClasspath
+cat app/build/featured/release/policy.txt
+```
+
+| Проверка | Ожидаемый результат |
+| --- | --- |
+| Отчёт профиля | `checkout.express` — OFF, `offers.gift` — DYNAMIC |
+| Зависимости release | Нет `featured-inspector`, `featured-overrides` и тестовых библиотек Featured |
+| Оптимизированные APK и AAB | Удалён переход на Express из проверяемого условия. Оба пути Rollout остаются |
+
+Отчёт показывает выбранную политику. Для подтверждения удаления [проверьте итоговый DEX](https://github.com/androidbroadcast/Featured/blob/main/docs/specs/2.0/removal.md#проверить-свои-apk-и-aab). Другие точки входа, DI и правила keep могут сохранить реализацию. Если фича вообще не должна попасть в поставку, исключите её модуль и ресурсы из варианта.
 
 ## Миграция с alpha01
 
@@ -145,7 +291,7 @@ Firebase отменяет ожидание, не уже принятый SDK в�
 значит перепроверку всего источника. Уведомление не активирует изменения автоматически.
 См. [разбор регрессий и ограничения](README.md) и [отдельный серверный сценарий](firebase-live.md).
 
-## Чеклист следующего раунда [#376](https://github.com/androidbroadcast/Featured/issues/376)
+## Чеклист интеграции
 
 Для каждого пункта укажите **pass / fail / N/A** (для N/A — почему), окружение и наблюдение:
 
@@ -155,7 +301,7 @@ Firebase отменяет ожидание, не уже принятый SDK в�
   должна оставлять старый геттер или ссылку на удалённый флаг.
 - Холодное чтение: первое значение и его источник. Перейти с карты A на B, где ключ
   удалён; подтвердить fallback и `MISSING`, а не старое значение или старую ошибку.
-- Ошибка открытия/обновления, retry, отмена и смена аккаунта: сверить диагностику,
+- Ошибка открытия/обновления, retry, отмена и при наличии нескольких аккаунтов смена пользователя: сверить диагностику,
   восстановление и отсутствие переноса значений между аккаунтами.
 - Если fetch/activate разделены, проверить значение до и после явной активации.
   Зафиксированный ранее снимок не меняется после публикации или закрытия сессии.
@@ -166,3 +312,5 @@ Firebase отменяет ожидание, не уже принятый SDK в�
 Не используйте production-данные. Для сбоя приложите отдельно минимальный обезличенный
 repro (шаги, ожидание, результат, диагностика без секретов). Замечания об удобстве IDE,
 API и DSL оформите отдельно. Этот чеклист не означает, что раунд уже проведён.
+
+[Воспроизведение CI и проверка локальных публикаций](verification.md) · [Профили и DSL](../2.0/dsl.md) · [Inspector](../../../featured-inspector/README.md)

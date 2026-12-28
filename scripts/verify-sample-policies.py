@@ -28,13 +28,13 @@ def require(condition, message):
 def verify_policy(build, output, debug, schema=None):
     root = build / "featured"
     rows = (root / (schema or output) / "schema.txt").read_text().splitlines()
-    keys = [base64.urlsafe_b64decode(row.split("|")[3] + "===").decode() for row in rows]
+    keys = [base64.urlsafe_b64decode(row.split("|")[3] + "===").decode() for row in rows if not row.startswith("cfg1|")]
     require(sorted(keys) == sorted(KEYS), f"{output}: unexpected or duplicate keys {keys}")
     profile = "debug" if debug else "release"
     header, *decisions = (root / output / "policy.txt").read_text().splitlines()
     require(header.endswith(" / " + profile), f"{output}: incorrect profile {header}")
-    expected = {f"[{key}] {'DYNAMIC' if debug else 'OFF'} (Experimental)" for key in EXPERIMENTS}
-    expected.add("[promo.banner] DYNAMIC (Rollout)")
+    expected = {f"[{key}] {'DYNAMIC' if debug else 'OFF'} " for key in EXPERIMENTS}
+    expected.add("[promo.banner] DYNAMIC remote(promo,")
     require(len(decisions) == len(expected) and all(any(e in line for line in decisions) for e in expected),
             f"{output}: unexpected decisions {decisions}")
 

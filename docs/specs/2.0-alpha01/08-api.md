@@ -1,6 +1,6 @@
 # Публичный API · Featured 2.0.0-alpha01
 
-> [Целевой DSL Featured 2.0](../2.0/dsl.md) описан отдельно. Операции `category` и `policies` в API alpha01 отсутствуют.
+> [DSL Featured 2.0.0-alpha02](../2.0/dsl.md) описан отдельно. Операции `category` и `policies` в API alpha01 отсутствуют.
 
 ## Координаты
 

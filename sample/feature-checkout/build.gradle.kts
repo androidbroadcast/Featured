@@ -1,5 +1,4 @@
 import dev.androidbroadcast.featured.gradle.FeaturedVisibility
-import dev.androidbroadcast.featured.gradle.FlagCategory
 import dev.androidbroadcast.featured.gradle.Resolver
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -46,9 +45,7 @@ featured {
     visibility = FeaturedVisibility.PUBLIC
     flags("CheckoutFlags") {
         "newCheckout"(key = "checkout.enabled", default = false) {
-            category(FlagCategory.Experimental)
-            remoteKey("checkout_enabled")
-            resolver(Resolver.RemoteRequired)
+            requireConfig()
         }
         "maxItems"(key = "checkout.limit", default = 20) {
             remoteKey("size")
@@ -58,14 +55,23 @@ featured {
             defaultFor(target("iosSimulatorArm64"), 35)
         }
         "restricted"(key = "checkout.restricted", default = true) {
-            remoteKey("restricted")
-            category(FlagCategory.Experimental)
+            requireConfig()
         }
         "timeout"(key = "checkout.timeout", default = 5000L) { remoteKey("timeout") }
         "factor"(key = "checkout.factor", default = 1.25) { remoteKey("factor") }
         "title"(key = "checkout.title", default = "Pay") {
             getter = "checkoutTitle"
             remoteKey("title")
+        }
+    }
+    config {
+        "checkout.enabled" {
+            remote("checkout_enabled", Resolver.RemoteRequired)
+            profile("release") { force(false) }
+        }
+        "checkout.restricted" {
+            remote("restricted")
+            profile("release") { force(false) }
         }
     }
 }

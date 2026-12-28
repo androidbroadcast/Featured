@@ -19,12 +19,12 @@ Use the repository Gradle Wrapper with JDK 17 and a configured Android SDK. The 
 
 ## What changes between builds
 
-[Checkout](feature-checkout/build.gradle.kts), [promotions](feature-promotions/build.gradle.kts) and [header](feature-ui/build.gradle.kts) declare their own groups. The [shared screen](shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt) depends on all three. Each launcher applies `dev.androidbroadcast.featured.application` and `checkout-lab.policies`. The latter is a sample convention plugin. Edit its two profiles to change the product for every platform. The libraries have no debug or release profile.
+[Checkout](feature-checkout/build.gradle.kts), [promotions](feature-promotions/build.gradle.kts) and [header](feature-ui/build.gradle.kts) declare their own groups. The [shared screen](shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt) depends on all three. Each launcher applies `dev.androidbroadcast.featured.application` and `checkout-lab.policies`. The latter is a sample convention plugin. It binds outputs and enables QA tools. Each feature defines its own base mode and optional release mode in `config`.
 
 | Declaration | Debug | Release |
 |---|---|---|
-| `checkout.enabled`, `checkout.restricted`, `ui.compact` · Experimental | Dynamic, editable | `force(false)`. The new checkout, restricted preview and compact header branches disappear. |
-| `promo.banner` · Rollout | Dynamic, editable | Dynamic. The provider can still turn free shipping on and off. |
+| `checkout.enabled`, `checkout.restricted`, `ui.compact` | Dynamic, editable | `force(false)`. The new checkout, restricted preview and compact header branches disappear. |
+| `promo.banner` | Dynamic, editable | Dynamic. The provider can still turn free shipping on and off. |
 | `checkout.limit`, `checkout.timeout`, `checkout.factor`, `checkout.title` | Editable Int, Long, Double and String | Ordinary runtime settings. Target defaults still apply. |
 
 The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroadcast/featured/sample/checkout/Checkout.kt) and [header decision](feature-ui/src/commonMain/kotlin/dev/androidbroadcast/featured/sample/ui/Header.kt) use direct generated Boolean getters in library code. The [removal guarantee](../docs/specs/2.0/removal.md) applies to unreachable branches in optimized outputs. Key names, metadata and Swift exports may remain.

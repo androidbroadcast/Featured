@@ -19,7 +19,7 @@ FIXTURE = ROOT / "integration/policies"
 PROBE = ROOT / "integration/removal"
 VERIFY = runpy.run_path(str(ROOT / "scripts/verify-flag-removal.py"))
 PRODUCTS = {"alpha": "false", "beta": "true", "control": "dynamic"}
-EXPECTED = {"false": "OFF (Experimental)", "true": "ON (Experimental)", "dynamic": "DYNAMIC (replace)"}
+EXPECTED = {"false": "OFF force(false)", "true": "ON force(true)", "dynamic": "DYNAMIC remote(express,"}
 
 
 def require(condition, message):
@@ -45,10 +45,6 @@ def stage(work, name, project):
                 directory.mkdir(parents=True)
                 shutil.copy2(FIXTURE / "Panel.kt", directory)
         shutil.copytree(PROBE / "app/src", target / "app/src", dirs_exist_ok=True)
-        for product in ("app", "control"):
-            folder = target / product / "src/featured/control"
-            folder.mkdir(parents=True)
-            shutil.copy2(FIXTURE / "Rules.kt", folder)
     (target / "settings.gradle.kts").write_text(settings)
     return target
 
@@ -96,9 +92,9 @@ def launch_simulator(framework, decision, address, panel=False):
 def check_report(source, destination, origin):
     report = source.read_text()
     expected = f"probe.CheckoutFlags.express [checkout.express] {origin}"
-    require(expected in report and "probe.CheckoutFlags.gift [checkout.gift] DYNAMIC (Rollout)" in report,
+    require(expected in report and "probe.CheckoutFlags.gift [checkout.gift] DYNAMIC remote(gift," in report,
             f"Wrong policy in {source}\n{report}")
-    require("probe.bridge.BridgeFlags.bridge [bridge.enabled] DYNAMIC (Rollout)" in report,
+    require("probe.bridge.BridgeFlags.bridge [bridge.enabled] DYNAMIC local(" in report,
             f"Missing intermediate library in {source}")
     require(report.count("[checkout.express]") == 1, f"Duplicate paths indexed in {source}")
     shutil.copyfile(source, destination)
@@ -109,7 +105,7 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
     output.mkdir(parents=True)
     android = consumer / "app/build"
     launcher = consumer / name
-    origin = "ON (replace)" if relinked else EXPECTED[decision]
+    origin = "ON force(true)" if relinked else EXPECTED[decision]
     check_report(android / f"featured/{name}Release/policy.txt", output / "android.txt", origin)
     check_report(launcher / "build/featured/jvmDistribution/policy.txt", output / "jvm.txt", origin)
     for ext, folder in (("apk", f"apk/{name}/release"), ("aab", f"bundle/{name}Release")):
@@ -135,7 +131,7 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
             framework = shutil.copytree(source, output / target / source.name)
             VERIFY["verify_native"](framework, decision)
             header = (framework / "Headers/Removal.h").read_text()
-            require(not re.search(r"featured\.link|Flag[0-9a-f]{64}|FeatureFlagsDebugScreen", header),
+            require(not re.search(r"featured\.link|FlagCatalog[0-9a-f]{64}|FeatureFlagsDebugScreen", header),
                     f"Policy implementation or inspector exported from {framework}")
             if args.simlock_udid and target == "iosSimulatorArm64":
                 launch_simulator(framework, decision, args.simlock_udid)
@@ -143,7 +139,7 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
         source = launcher / "build/bin/iosSimulatorArm64/debugFramework/Removal.framework"
         debug = shutil.copytree(source, output / "debug" / source.name)
         assembly = subprocess.check_output(["otool", "-tvV", debug / "Removal"], text=True)
-        calls = set(re.findall(r"\sbl\s+.*_kfun:dev\.androidbroadcast\.featured\.link\.v1#(Flag[0-9a-f]{64})", assembly))
+        calls = set(re.findall(r"\sbl\s+.*_kfun:dev\.androidbroadcast\.featured\.link\.v1#(FlagCatalog[0-9a-f]{64})", assembly))
         require(len(calls) == 3, f"Missing linked debug functions for {name}, got {calls}")
         if args.simlock_udid:
             launch_simulator(debug, "dynamic", args.simlock_udid)
@@ -167,32 +163,25 @@ def check_edge_cases(consumer, build, args):
             require((f"dev.androidbroadcast.featured:featured-{library}" in graph) == expected,
                     f"Wrong {library} dependency in {variant}")
 
-    path = consumer / "control/src/featured/control/Rules.kt"
-    android_rules = consumer / "app/src/featured/control/Rules.kt"
+    path = consumer / "control/build.gradle.kts"
+    android_rules = consumer / "app/build.gradle.kts"
     original = path.read_text()
-    require(original == android_rules.read_text(), "Expected the same rules in both product modules")
-    editor = build("editor", [":control:prepareFeaturedRulesControl", ":app:prepareFeaturedRulesControl"])
-    require(":generateFeaturedPolicy" not in editor, "Import executed product rules")
-    for module in ("control", "app"):
-        source = consumer / module / "build/featured/rules/control/rules-api/RulesApi.kt"
-        api = source.read_text()
-        require("object express : FlagRef" in api and "object limit " not in api, f"Bad editor types for {module}")
-        require("rules.configure()" not in api, f"Executable rules in the editor model for {module}")
+    original_android = android_rules.read_text()
     for jar in (consumer / "control/build/desktop").glob("*.jar"):
         with ZipFile(jar) as archive:
             require(not any(name.startswith("featured/rules/") for name in archive.namelist()),
                     f"Rule classes entered {jar.name}")
     tasks = [":control:desktopInputs", ":alpha:desktopInputs"]
     relink = [*tasks, ":app:assembleControlRelease", ":app:bundleControlRelease", ":app:assembleAlphaRelease"]
-    unaffected = [":bridge:compileKotlinJvm", ":alpha:jvmJar", ":control:compileKotlinJvm",
-                  ":bridge:compileAndroidMain", ":app:compileControlReleaseKotlin", ":app:minifyAlphaReleaseWithR8"]
+    unaffected = [":bridge:compileKotlinJvm", ":alpha:jvmJar",
+                  ":bridge:compileAndroidMain", ":app:minifyAlphaReleaseWithR8"]
     if ios:
         relink += ["linkReleaseFrameworkIosSimulatorArm64", ":control:linkReleaseFrameworkIosArm64"]
         unaffected += [":bridge:compileKotlinIosSimulatorArm64", ":bridge:compileKotlinIosArm64",
-                       ":control:compileKotlinIosSimulatorArm64", ":alpha:linkReleaseFrameworkIosSimulatorArm64"]
+                       ":alpha:linkReleaseFrameworkIosSimulatorArm64"]
     try:
-        for rules in (path, android_rules):
-            rules.write_text(original.replace("dynamic()", "force(true)"))
+        path.write_text(original.replace('if (product == "control") remote("express")', 'if (product == "control") force(true)'))
+        android_rules.write_text(original_android.replace('profile("control") { remote("express") }', 'profile("control") { force(true) }'))
         changed = build("changed", relink)
         for task in unaffected:
             require(f"{task} UP-TO-DATE" in changed, f"Unnecessary rebuild after changing a single policy: {task}")
@@ -200,20 +189,17 @@ def check_edge_cases(consumer, build, args):
         run_jar("control", VERIFY["EXPRESS"])
         run_jar("alpha", VERIFY["STANDARD"])
         check = (consumer / "control/build/featured/jvmDistribution/policy.txt").read_text()
-        require("ON (replace)" in check, "Stale per-flag rule")
-        require("OFF (Experimental)" in (consumer / "alpha/build/featured/jvmDistribution/policy.txt").read_text(),
+        require("ON force(true)" in check, "Stale per-flag rule")
+        require("OFF force(false)" in (consumer / "alpha/build/featured/jvmDistribution/policy.txt").read_text(),
                 "Changed a sibling profile")
-        # A stale exception, scalar and string must all fail in the external Kotlin compiler.
-        for label, expr in [("stale", "Flags.probe.CheckoutFlags.removed"),
-                            ("scalar", "Flags.probe.CheckoutFlags.limit"), ("string", '"checkout.express"')]:
-            path.write_text(original.replace("Flags.probe.CheckoutFlags.express", expr))
-            build(label, tasks, expected="Rules.kt:")
-        line = next(s for s in original.splitlines() if s.strip().startswith("replace("))
-        path.write_text(original.replace(line, line + "\n" + line))
-        build("duplicate", tasks, expected="Duplicate replacement")
+        for label, key in [("stale", "checkout.removed"), ("scalar", "checkout.limit")]:
+            path.write_text(original.replace('"checkout.express"', f'"{key}"'))
+            build(label, tasks, expected="Unknown or non-catalog Boolean key")
+        path.write_text(original.replace('"checkout.express"', '"checkout.gift"'))
+        build("duplicate", tasks, expected="Conflicting configs for checkout.gift")
     finally:
         path.write_text(original)
-        android_rules.write_text(original)
+        android_rules.write_text(original_android)
     restored = build("restored", relink)
     require(":control:generateFeaturedPolicyJvmDistribution FROM-CACHE" in restored, "Missing policy build cache hit")
     run_jar("control", VERIFY["STANDARD"])
@@ -222,32 +208,34 @@ def check_edge_cases(consumer, build, args):
     if ios:
         for target in VERIFY["TARGETS"]:
             VERIFY["verify_native"](consumer / f"control/build/bin/{target}/releaseFramework/Removal.framework", "dynamic")
-    require("DYNAMIC (replace)" in (consumer / "control/build/featured/jvmDistribution/policy.txt").read_text(),
+    require("DYNAMIC remote(express," in (consumer / "control/build/featured/jvmDistribution/policy.txt").read_text(),
             "Failed to restore dynamic exception")
     log = build("debug-only", ["-PdebugOnly", ":app:testAlphaDebugUnitTest"])
     require("generateFeaturedPolicyAlphaRelease" not in log, "Disabled release was configured")
     launcher = consumer / "alpha/build.gradle.kts"
     original = launcher.read_text()
     try:
-        start = original.index("    policies {")
+        start = original.index("    profiles {")
         end = original.index("\n}", start)
         launcher.write_text(original[:start] + original[end:])
-        build("unbound-jvm", [":alpha:jvmJar"], expected="Missing featured.policies")
+        build("unbound-jvm", [":alpha:jvmJar"], expected="Missing featured.profiles")
         if ios:
-            build("unbound-ios", [":alpha:linkReleaseFrameworkIosArm64"], expected="Missing featured.policies")
+            build("unbound-ios", [":alpha:linkReleaseFrameworkIosArm64"], expected="Missing featured.profiles")
     finally:
         launcher.write_text(original)
     android = consumer / "app/build.gradle.kts"
     original = android.read_text()
     try:
-        start = original.index("    policies {")
+        start = original.index("    profiles {")
         end = original.index("\n}", start)
         android.write_text(original[:start] + original[end:])
-        build("unbound-android", [":app:assembleAlphaRelease"], expected="Missing featured.policies")
-        android.write_text(original.replace("category(FlagCategory.Experimental)", "remoteKey(\"entry\")"))
-        build("uncategorized", [":app:assembleAlphaRelease"], expected="Missing category for probe.app.LocalFlags.entry")
-        android.write_text(original.replace("policy(FlagCategory.Rollout) { dynamic() }", ""))
-        build("missing-rule", [":app:assembleAlphaRelease"], expected="Missing Rollout policy")
+        build("unbound-android", [":app:assembleAlphaRelease"], expected="Unknown profile")
+        android.write_text(original.replace('profile("control")', 'profile("contorl")'))
+        build("unknown-profile", [":app:assembleAlphaRelease"], expected="Unknown profile contorl")
+        start = original.index('        "app.entry" {')
+        end = original.index('    profiles {', start)
+        android.write_text(original[:start] + "    }\n" + original[end:])
+        build("missing-rule", [":app:assembleAlphaRelease"], expected="Missing required config for app.entry")
     finally:
         android.write_text(original)
     bridge = consumer / "bridge/build.gradle.kts"
