@@ -10,5 +10,9 @@ dependencies {
 }
 featured {
     packageName = "fallback"
+    profiles {
+        desktop("local", "dev")
+        desktop("distribution", "prod")
+    }
     flags("FallbackFlags") { "ready"(key = "compat.ready", default = true) }
 }
