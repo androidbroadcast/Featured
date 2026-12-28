@@ -12,30 +12,31 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal class ProductPoliciesTest {
-    private val category = FlagCategory.Experimental
     private val field =
-        FlagSchema("sample.Checkout", "express", "key|\n€", "Boolean", "isExpress", category, "false", "a|b", Resolver.AllOf)
-    private val other = field.copy(name = "gift", key = "gift", category = FlagCategory.Rollout)
-    private val number = field.copy(name = "limit", key = "limit", type = "Int", category = null, default = "12")
-    private val categories = mapOf(category to Decision.OFF, FlagCategory.Rollout to Decision.DYNAMIC)
+        FlagSchema(
+            "sample.Checkout",
+            "express",
+            "key|\n€",
+            "Boolean",
+            "isExpress",
+            "sample",
+            "false",
+            null,
+            Resolver.Standard,
+            catalog = true,
+        )
 
     @Test
     fun typedProfilesAreScopedAndBoundExactlyOnce() {
         val product = ProductPolicies()
         val qa =
             product.profile("qa") {
-                policy(category) { dynamic() }
                 overrides()
                 inspector()
             }
         val release =
             product.profile("release") {
-                policy(category) { force(false) }
-                policy(FlagCategory.Rollout) { force(true) }
             }
-        assertEquals(Decision.DYNAMIC, qa.decisions[category])
-        assertEquals(Decision.OFF, release.decisions[category])
-        assertEquals(Decision.ON, release.decisions[FlagCategory.Rollout])
         assertTrue(qa.enableInspector && qa.enableOverrides)
         assertFalse(release.enableInspector || release.enableOverrides)
         product.android("demoDebug", qa)
@@ -57,99 +58,13 @@ internal class ProductPoliciesTest {
     }
 
     @Test
-    fun incompleteOrAmbiguousPoliciesNeverFallBackToDynamic() {
-        val rules = ProductPolicies()
-        assertFailsWith<IllegalArgumentException> { rules.profile("none") { policy(category) {} } }
-        assertFailsWith<IllegalArgumentException> {
-            rules.profile("two") {
-                policy(category) {
-                    dynamic()
-                    force(true)
-                }
-            }
-        }
-        assertFailsWith<IllegalArgumentException> {
-            rules.profile("repeat") {
-                policy(category) { dynamic() }
-                policy(category) { force(false) }
-            }
-        }
-        val replacements = mapOf(field.path to Decision.ON)
-
-        fun resolve(fields: List<FlagSchema>) = resolveProduct(fields, categories, replacements, "test")
-        val resolved = resolve(listOf(other, field, number))
-        assertEquals(Decision.ON, resolved[field])
-        assertEquals(Decision.DYNAMIC, resolved[other])
-        assertNull(resolved[number])
-        assertEquals(resolved, resolve(listOf(field, number, other)))
-        assertFailsWith<IllegalArgumentException> { resolve(listOf(other)) }
-        assertFailsWith<IllegalArgumentException> { resolve(listOf(field.copy(category = null))) }
-        assertFailsWith<IllegalArgumentException> { resolve(listOf(field, field.copy(key = "different"))) }
-        assertFailsWith<IllegalArgumentException> { resolveProduct(listOf(field), emptyMap(), replacements, "test") }
-    }
-
-    @Test
-    fun profileIsTheOnlySourceOfQaDependenciesInEitherDeclarationOrder() {
-        val desktop = FeaturedExtension().apply { inspector { desktopDebug("test.Main") } }
-        val android = FeaturedExtension().apply { overrides { enableFor("debug") } }
-        val ios = FeaturedExtension().apply { inspector { iosDebug() } }
-        for (setup in listOf(desktop, android, ios)) {
-            assertFailsWith<IllegalArgumentException> { setup.policies {} }
-        }
-        val product = FeaturedExtension().apply { policies {} }
-        assertFailsWith<IllegalArgumentException> { product.inspector { iosDebug() } }
-        assertFailsWith<IllegalArgumentException> { product.overrides { enableFor("release") } }
-    }
-
-    @Test
-    fun onlyBooleanCanOptInAndApplicationOwnsEveryVariant() {
-        fun define(block: FlagGroup.() -> Unit) =
-            FeaturedExtension().apply { flags("Group", block) }.validate(":owner", setOf(Context("release", false)), false)
-        assertFailsWith<IllegalArgumentException> { define { "a"("a", 1) { category(FlagCategory.Rollout) } } }
-        assertFailsWith<IllegalArgumentException> {
-            define {
-                "a"("a", false) {
-                    category(FlagCategory.Rollout)
-                    category(FlagCategory.Experimental)
-                }
-            }
-        }
-        assertFailsWith<IllegalArgumentException> {
-            define {
-                "a"("a", false) {
-                    category(FlagCategory.Rollout)
-                    forceFor("release", false)
-                }
-            }
-        }
-        assertFailsWith<IllegalArgumentException> {
-            define {
-                "a"("a", false) {
-                    defaultFor("release", false)
-                    category(FlagCategory.Rollout)
-                }
-            }
-        }
-        assertFailsWith<IllegalArgumentException> {
-            define {
-                "a"("a", false) {
-                    category(FlagCategory.Rollout)
-                    resolverFor("release", Resolver.Standard)
-                }
-            }
-        }
-    }
-
-    @Test
     fun oneSymbolBindsBothFactoryAndGetterForEveryBackend() {
         val ext =
             FeaturedExtension().apply {
                 packageName = "sample"
                 flags("Checkout") {
                     "express"(field.key, false) {
-                        remoteKey("a|b")
-                        category(FlagCategory.Experimental)
-                        resolver(Resolver.AllOf)
+                        description("sample")
                         getter = "isExpress"
                     }
                 }
@@ -157,7 +72,7 @@ internal class ProductPoliciesTest {
         assertEquals(field, ext.declarations().single())
         assertEquals(field, FlagSchema.read(field.row()))
         assertNotEquals(field.symbol, field.copy(key = "other").symbol)
-        assertNotEquals(field.symbol, field.copy(category = FlagCategory.Rollout).symbol)
+        assertNotEquals(field.symbol, field.copy(required = true).symbol)
         val common = ext.render(":feature", null, true).values.single()
         assertContains(common, field.row())
         assertFalse(common.contains(field.symbol))
@@ -166,10 +81,6 @@ internal class ProductPoliciesTest {
             assertEquals(2, source.windowed(field.call(native).length).count { it == field.call(native) })
             assertFalse(source.contains("@FeaturedConstant"))
         }
-        val api = productRulesApi(listOf(field.path, other.path))
-        assertContains(api, "object express : FlagRef")
-        assertContains(api, "fun replace(flag: FlagRef")
-        assertFalse(api.contains("replace(flag: String"))
     }
 
     @Test
@@ -210,6 +121,6 @@ internal class ProductPoliciesTest {
         assertFailsWith<IllegalArgumentException> { validateSchema(emptyList(), field.group, listOf(field.key), "lib") }
         assertFailsWith<IllegalArgumentException> { validateSchema(listOf(field.row()), "rewritten", listOf(field.key), "lib") }
         assertFailsWith<IllegalArgumentException> { validateSchema(listOf(field.row()), field.group, listOf("old"), "lib") }
-        assertFailsWith<IllegalArgumentException> { FlagSchema.read("2" + field.row().drop(1)) }
+        assertFailsWith<IllegalArgumentException> { FlagSchema.read("1" + field.row().drop(1)) }
     }
 }

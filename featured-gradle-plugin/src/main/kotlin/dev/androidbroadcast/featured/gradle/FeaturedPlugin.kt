@@ -15,6 +15,7 @@ internal val featuredVersion: String by lazy {
 public class FeaturedApplicationPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.pluginManager.apply(FeaturedPlugin::class.java)
+        target.extensions.getByType(FeaturedExtension::class.java).finalProduct = true
         target.afterEvaluate {
             val extension = target.extensions.getByType(FeaturedExtension::class.java)
             // A KMP library may leave symbols open. A final application must close its entire graph.
@@ -80,6 +81,7 @@ public class FeaturedPlugin : Plugin<Project> {
             wireAndroid(target, extension, contexts, false) { generate(it) }
         }
         target.pluginManager.withPlugin("com.android.application") {
+            extension.finalProduct = true
             wireAndroid(target, extension, contexts, true) { generate(it) }
         }
         target.afterEvaluate {

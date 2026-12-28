@@ -104,6 +104,12 @@ internal abstract class ReadFeaturedKlibs : WorkAction<KlibInputs> {
                     val arguments = declaration.argumentList.associate { names.getString(it.nameId) to it.value }
                     val group = names.getQualifiedClassName(type.fqName)
                     val owner = names.getString(arguments.getValue("owner").stringValue)
+                    if (group.startsWith(CATALOG_PREFIX)) {
+                        val records = arguments.getValue("schema").arrayElementList.map { names.getString(it.stringValue) }
+                        records.forEach { it.configParts() }
+                        metadata.addAll(records)
+                        continue
+                    }
                     val keys = arguments.getValue("keys").arrayElementList.map { names.getString(it.stringValue) }
                     for (key in keys) {
                         owners.claimKey(key, owner, library.name)
@@ -111,8 +117,8 @@ internal abstract class ReadFeaturedKlibs : WorkAction<KlibInputs> {
                     val rows = arguments["schema"]?.arrayElementList.orEmpty().map { names.getString(it.stringValue) }
                     if (mode == NativePolicyMode.APPLICATION || rows.isNotEmpty()) {
                         val fields = validateSchema(rows, group, keys, owner)
-                        require(mode != NativePolicyMode.UNBOUND || fields.none { it.category != null }) {
-                            "Missing featured.policies for $owner in ${library.name}"
+                        require(mode != NativePolicyMode.UNBOUND || fields.none { it.catalog }) {
+                            "Missing featured.profiles for $owner in ${library.name}"
                         }
                         metadata.addAll(rows)
                     }

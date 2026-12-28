@@ -1,5 +1,3 @@
-import dev.androidbroadcast.featured.gradle.FlagCategory
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
@@ -26,19 +24,22 @@ featured {
     compilerPlugin { enabled = providers.gradleProperty("ir").isPresent }
     packageName = "probe.desktop"
     flags("LocalFlags") {
-        "fast"(key = "local.fast", default = false) { category(FlagCategory.Experimental) }
+        "fast"(key = "local.fast", default = false)
     }
-    policies {
+    config {
+        "local.fast" {
+            force(false)
+            profile("local") { force(true) }
+        }
+    }
+    profiles {
         val qa =
             profile("local") {
-                policy(FlagCategory.Experimental) { force(true) }
-                policy(FlagCategory.Rollout) { dynamic() }
                 inspector()
                 overrides()
             }
         val prod =
             profile("distribution") {
-                policy(FlagCategory.Experimental) { force(false) }
             }
         desktop("local", qa)
         desktop("distribution", prod)

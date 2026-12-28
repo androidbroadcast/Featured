@@ -14,9 +14,9 @@ cd Featured
 
 ## Running Tests
 
-Follow [AGENTS.md](AGENTS.md) for all gates. For a local 2.0 build, use the [isolated Maven Local workflow](docs/specs/2.0-alpha02/verification.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build use the [Maven Central alpha02 guide](docs/specs/2.0-alpha02/integration.md).
+Follow [AGENTS.md](AGENTS.md) for all gates. For a local 2.0 build, use the [isolated Maven Local workflow](docs/specs/2.0-alpha03/verification.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build use the [Maven Central alpha03 guide](docs/specs/2.0-alpha03/integration.md).
 
-The [2.0 stabilization review](docs/specs/2.0-alpha02/README.md) records the regression tests and remaining integration checks.
+The [2.0 stabilization review](docs/specs/2.0-alpha03/README.md) records the regression tests and remaining integration checks.
 Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiments](benchmarks/builds.md) for performance comparisons. Keep generated consumers outside the checkout.
 
 ```bash

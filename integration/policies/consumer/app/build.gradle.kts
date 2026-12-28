@@ -1,5 +1,3 @@
-import dev.androidbroadcast.featured.gradle.FlagCategory
-
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
@@ -56,29 +54,36 @@ val readOnly = providers.gradleProperty("readOnlyPanel").isPresent
 featured {
     packageName = "probe.app"
     flags("LocalFlags") {
-        "entry"(key = "app.entry", default = false) { category(FlagCategory.Experimental) }
+        "entry"(key = "app.entry", default = false) { requireConfig() }
     }
     compilerPlugin { enabled = providers.gradleProperty("ir").isPresent }
-    policies {
+    config {
+        "checkout.express" {
+            force(false)
+            profile("beta", "locked") { force(true) }
+            profile("qa") { remote("express") }
+            profile("control") { remote("express") }
+        }
+        "app.entry" {
+            force(false)
+            profile("qa") { local() }
+            profile("beta", "locked") { force(true) }
+        }
+    }
+    profiles {
         val qa =
             profile("qa") {
-                policy(FlagCategory.Experimental) { dynamic() }
-                policy(FlagCategory.Rollout) { dynamic() }
                 if (!readOnly) overrides()
                 inspector()
             }
         val locked =
             profile("locked") {
-                policy(FlagCategory.Experimental) { force(true) }
-                policy(FlagCategory.Rollout) { dynamic() }
                 overrides()
                 inspector()
             }
         for (product in listOf("alpha", "beta", "control")) {
             val production =
                 profile(product) {
-                    policy(FlagCategory.Experimental) { force(product == "beta") }
-                    policy(FlagCategory.Rollout) { dynamic() }
                 }
             android("${product}Debug", if (product == "beta") locked else qa)
             android("${product}Release", production)

@@ -1,5 +1,3 @@
-import dev.androidbroadcast.featured.gradle.FlagCategory
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary)
@@ -39,14 +37,11 @@ featured {
     packageName = "probe"
     compilerPlugin { enabled = providers.gradleProperty("ir").isPresent }
     flags("CheckoutFlags") {
-        "express"(key = "checkout.express", default = false) {
-            category(FlagCategory.Experimental)
-            remoteKey("express")
-        }
-        "gift"(key = "checkout.gift", default = false) {
-            category(FlagCategory.Rollout)
-            remoteKey("gift")
-        }
+        "express"(key = "checkout.express", default = false)
+        "gift"(key = "checkout.gift", default = false) { requireConfig() }
         "limit"(key = "checkout.limit", default = 12)
+    }
+    config {
+        "checkout.gift" { remote("gift") }
     }
 }

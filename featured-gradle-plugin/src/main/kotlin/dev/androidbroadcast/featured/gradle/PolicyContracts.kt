@@ -34,7 +34,7 @@ internal fun wirePolicyContracts(
         project.provider {
             extension
                 .declarations()
-                .filter { it.category != null }
+                .filter { it.catalog }
                 .map { it.symbol }
                 .sorted()
         }
@@ -100,13 +100,17 @@ private fun jvmContracts(
         }.flatMap { it.jar }
 }
 
-private fun testSymbols(schema: RegularFile): List<String> =
-    schema.asFile
-        .readLines()
-        .map(FlagSchema::read)
-        .filter { it.category != null }
-        .map { it.symbol }
-        .sorted()
+// Isolated tests have no product. Use the producer's base mode when available.
+// A missing external catalog uses the declaration default, including for requireConfig().
+internal fun testModes(lines: List<String>): Map<String, Mode> {
+    val (configs, rows) = lines.partition { it.isCatalogRow() }
+    val modes = configs.map { it.configParts() }.filter { it.profile.isEmpty() }.groupBy { it.key }
+    return rows.map(FlagSchema::read).filter { it.catalog }.associate { field ->
+        val entries = modes[field.key].orEmpty()
+        require(entries.size <= 1) { "Conflicting configs for ${field.key} in tests" }
+        field.symbol to (entries.singleOrNull()?.mode ?: Mode())
+    }
+}
 
 // A library test is its own final program. Bind the complete graph, including prebuilt implementation
 // dependencies, without exporting a test policy, introducing it into main or changing an application profile.
@@ -120,7 +124,7 @@ internal fun wireTestPolicies(
                 val runtime = project.objects.fileCollection()
                 val output = name + "Policy"
                 val check = verifyKeys(project, output, runtime)
-                val symbols = check.flatMap { it.schema }.map(::testSymbols)
+                val symbols = check.flatMap { it.schema }.map { it.asFile.readLines() }
                 val bindings = jvmContracts(project, output.replaceFirstChar { it.uppercase() }, symbols, test = true)
                 project.tasks.named(name, Test::class.java).configure {
                     runtime.from(it.classpath)
@@ -138,7 +142,7 @@ internal fun wireTestPolicies(
                 val output = target.name + suffix + "Policy"
                 val check = nativePolicySchema(project, main, output, NativePolicyMode.TEST)
                 check.configure { it.klibs.from(binary.compilation.compileDependencyFiles) }
-                val symbols = check.flatMap { it.schema }.map(::testSymbols)
+                val symbols = check.flatMap { it.schema }.map { it.asFile.readLines() }
                 val folder = project.layout.buildDirectory.dir("featured/$output/bindings")
                 val generate =
                     project.tasks.register(
@@ -148,10 +152,11 @@ internal fun wireTestPolicies(
                         it.outputDir.set(folder)
                         it.sources.set(
                             symbols.map { names ->
-                                if (names.isEmpty()) {
+                                val modes = testModes(names)
+                                if (modes.isEmpty()) {
                                     emptyMap()
                                 } else {
-                                    mapOf("TestPolicy.kt" to nativeBindings(names.associateWith { Decision.DYNAMIC }))
+                                    mapOf("TestPolicy.kt" to nativeBindings(modes))
                                 }
                             },
                         )
@@ -198,26 +203,37 @@ public abstract class GenerateJvmContracts : DefaultTask() {
 
     @TaskAction
     public fun generate() {
-        val decision = if (testPolicy.get()) Decision.DYNAMIC else null
-        writeBindings(jar.get().asFile, symbols.get().associateWith { decision })
+        val input = symbols.get()
+        writeBindings(jar.get().asFile, if (testPolicy.get()) testModes(input) else input.associateWith { null })
     }
 }
 
-internal fun nativeBindings(bindings: Map<String, Decision?>): String =
+private val Mode.baseCode: Int get() =
+    when (default) {
+        null -> -1
+        true -> 1
+        false -> 0
+    }
+
+internal fun nativeBindings(bindings: Map<String, Mode?>): String =
     buildString {
         appendLine("package $LINK_PACKAGE")
-        for ((symbol, decision) in bindings.toSortedMap()) {
-            val body = decision?.code?.toString() ?: "error(\"Missing Featured application policy\")"
+        for ((symbol, mode) in bindings.toSortedMap()) {
+            val body = mode?.decision?.code?.toString() ?: "error(\"Missing Featured application profile\")"
             appendLine("public fun $symbol(): Int = $body")
+            appendLine("public fun ${symbol}_base(): Int = ${mode?.baseCode ?: -1}")
+            appendLine("public fun ${symbol}_remote(): String? = ${mode?.remote?.quoted() ?: "null"}")
+            appendLine("public fun ${symbol}_resolver(): String = ${(mode?.resolver ?: Resolver.Standard).name.quoted()}")
         }
     }
 
 internal fun writeBindings(
     file: File,
-    bindings: Map<String, Decision?>,
+    bindings: Map<String, Mode?>,
 ) {
     JarOutputStream(file.outputStream().buffered()).use { jar ->
-        for ((symbol, decision) in bindings.toSortedMap()) {
+        for ((symbol, mode) in bindings.toSortedMap()) {
+            val decision = mode?.decision
             val name = "${LINK_PACKAGE.replace('.', '/')}/$symbol"
             val writer = ClassWriter(ClassWriter.COMPUTE_MAXS)
             // Only the compile-time signatures are source-callable. The implementation is a binary bridge.
@@ -237,6 +253,22 @@ internal fun writeBindings(
             }
             method.visitMaxs(0, 0)
             method.visitEnd()
+
+            fun constant(
+                id: String,
+                value: Any?,
+                type: String,
+            ) {
+                val m = writer.visitMethod(access or Opcodes.ACC_STATIC, id, "()$type", null, null)
+                m.visitCode()
+                if (value == null) m.visitInsn(Opcodes.ACONST_NULL) else m.visitLdcInsn(value)
+                m.visitInsn(if (type == "I") Opcodes.IRETURN else Opcodes.ARETURN)
+                m.visitMaxs(0, 0)
+                m.visitEnd()
+            }
+            constant("remote", mode?.remote, "Ljava/lang/String;")
+            constant("resolver", (mode?.resolver ?: Resolver.Standard).name, "Ljava/lang/String;")
+            constant("base", mode?.baseCode ?: -1, "I")
             writer.visitEnd()
             jar.putNextEntry(JarEntry("$name.class").apply { time = 0 })
             jar.write(writer.toByteArray())

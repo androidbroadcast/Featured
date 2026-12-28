@@ -55,16 +55,24 @@ public open class FeaturedExtension {
     internal val inspector = InspectorOptions()
     internal val compiler = CompilerOptions()
     internal var product: ProductPolicies? = null
-    private var legacyQaConfigured = false
     internal var configureProduct: (ProductPolicies) -> Unit = {}
     internal var configureContracts: (() -> Unit)? = null
 
-    public fun policies(block: ProductPolicies.() -> Unit) {
-        require(product == null) { "Declare featured.policies once per application" }
-        require(!legacyQaConfigured) { "Configure overrides and inspector in the product profile" }
-        val policies = ProductPolicies().apply(block)
-        product = policies
-        configureProduct(policies)
+    internal val catalog = Catalog()
+    internal var finalProduct = false
+
+    /** Supply complete modes for catalog-enabled declarations in the selected graph. */
+    public fun config(block: Catalog.() -> Unit) {
+        catalog.block()
+    }
+
+    public fun profiles(block: ProductPolicies.() -> Unit) {
+        require(product == null) { "Declare profiles once per application" }
+        finalProduct = true
+        val model = ProductPolicies()
+        model.block()
+        product = model
+        configureProduct(model)
     }
 
     public fun flags(
@@ -73,21 +81,17 @@ public open class FeaturedExtension {
     ) {
         val group = FlagGroup(name).apply(block)
         groups += group
-        if (group.flags.any { it.category != null }) {
+        if (group.flags.any { it.catalogBound }) {
             configureContracts?.invoke()
             configureContracts = null
         }
     }
 
     public fun overrides(block: OverrideOptions.() -> Unit) {
-        require(product == null) { "Configure overrides in the product profile" }
-        legacyQaConfigured = true
         storage.block()
     }
 
     public fun inspector(block: InspectorOptions.() -> Unit) {
-        require(product == null) { "Configure inspector in the product profile" }
-        legacyQaConfigured = true
         inspector.block()
     }
 
@@ -188,16 +192,24 @@ public class Flag<T : Any> internal constructor(
     internal val base: T,
     internal val type: String,
 ) {
-    internal var remote: String? = null
-    internal var policy: Resolver? = null
-    internal var category: FlagCategory? = null
+    internal var required = false
 
-    public fun category(value: FlagCategory) {
-        require(base is Boolean) { "Only Boolean flags can declare a category: $key" }
-        require(category == null) { "Repeated category for $key" }
-        category = value
+    // Inline producer rules are final. Only plain Boolean declarations have a link-time contract.
+    internal val catalogBound: Boolean
+        get() = base is Boolean && remote == null && policy == null && defaults.isEmpty() && fixed.isEmpty() && policies.isEmpty()
+    internal var label: String? = null
+
+    public fun requireConfig() {
+        required = true
     }
 
+    public fun description(text: String) {
+        require(label == null && text.isNotBlank()) { "Invalid or repeated description for $key" }
+        label = text
+    }
+
+    internal var remote: String? = null
+    internal var policy: Resolver? = null
     internal val defaults = mutableMapOf<Context, T>()
     internal val fixed = mutableMapOf<Context, T>()
     internal val policies = mutableMapOf<Context, Resolver>()
@@ -257,9 +269,7 @@ public class Flag<T : Any> internal constructor(
         identifier(getter)
         require(key.isNotEmpty()) { "Empty key for $name" }
         val conditions = defaults.keys + fixed.keys + policies.keys
-        require(category == null || conditions.isEmpty()) {
-            "Categorized flag '$key' is controlled by the application. Remove defaultFor, resolverFor and forceFor"
-        }
+        require(!required || catalogBound) { "requireConfig needs a Boolean without inline configuration: $key" }
         require(contexts.containsAll(conditions)) { "Unknown target or variant for $key: ${conditions - contexts}. Available $contexts" }
         require(fixed.keys.none { it in defaults || it in policies }) { "Conflicting forceFor for $key" }
         require((defaults.values + fixed.values + base).none { it is Double && !it.isFinite() }) { "Non-finite default for $key" }

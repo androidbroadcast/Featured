@@ -22,7 +22,7 @@ Select a row to open its details. On a wide screen the card opens beside the lis
 The card shows the full value, source, type, group, build and base defaults, effective resolver,
 remote key and candidate status. **Not evaluated** means resolution skipped the remote value,
 for example because a local override was active. Generated catalogs also show the Kotlin
-package, property, getter and optional category when the producer supplies a schema.
+package, property, getter and optional description when the producer supplies a schema.
 
 ## Application profiles
 
@@ -94,7 +94,7 @@ For edits, configure the session with `overrides(installationOverrides)` at crea
 application-scoped `FeaturedOverrides` instance per store, shared by every account. Where the Gradle
 plugin does not add overrides, declare `featured-overrides` at the same version. With no store, the
 screen opens in read-only mode. Forced flags are read-only even with a store attached.
-See the [alpha02 setup and migration guide](../docs/specs/2.0-alpha02/integration.md).
+See the [alpha03 setup and migration guide](../docs/specs/2.0-alpha03/integration.md).
 
 Use the switch to change a Boolean or the pencil to edit a number or string. In the card,
 **Edit override** lets you explicitly pin either Boolean value, including the current one.

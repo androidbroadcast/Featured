@@ -1,8 +1,5 @@
 package dev.androidbroadcast.featured.gradle
 
-/** Categories have no implicit behavior. Each product explicitly resolves the ones it uses. */
-public enum class FlagCategory { Experimental, Rollout }
-
 internal enum class Decision(
     val code: Int,
 ) {
@@ -15,38 +12,13 @@ internal enum class Decision(
 public annotation class FeaturedPolicyDsl
 
 @FeaturedPolicyDsl
-public class FlagDecision internal constructor() {
-    internal var result: Decision? = null
-        private set
-
-    public fun dynamic(): Unit = choose(Decision.DYNAMIC)
-
-    public fun force(value: Boolean): Unit = choose(if (value) Decision.ON else Decision.OFF)
-
-    private fun choose(value: Decision) {
-        require(result == null) { "Choose exactly one of dynamic() or force(Boolean)" }
-        result = value
-    }
-}
-
-@FeaturedPolicyDsl
 public class ProductProfile internal constructor(
     internal val name: String,
 ) {
-    internal val decisions = mutableMapOf<FlagCategory, Decision>()
-    internal var rulesModel: FeaturedRulesModel? = null
     internal var enableOverrides = false
         private set
     internal var enableInspector = false
         private set
-
-    public fun policy(
-        category: FlagCategory,
-        action: FlagDecision.() -> Unit,
-    ) {
-        require(category !in decisions) { "Repeated $category policy in profile '$name'" }
-        decisions[category] = requireNotNull(FlagDecision().apply(action).result) { "Missing decision for $name/$category" }
-    }
 
     public fun overrides() {
         require(!enableOverrides) { "Repeated overrides() in profile '$name'" }
@@ -61,6 +33,7 @@ public class ProductProfile internal constructor(
 
 @FeaturedPolicyDsl
 public class ProductPolicies internal constructor() {
+    internal val profileNames get() = profiles.keys.toSet()
     private val profiles = mutableMapOf<String, ProductProfile>()
     internal val android = mutableMapOf<String, ProductProfile>()
     internal val ios = mutableMapOf<Pair<String, String>, ProductProfile>()
@@ -74,6 +47,24 @@ public class ProductPolicies internal constructor() {
         require(name !in profiles) { "Duplicate Featured profile '$name'" }
         return ProductProfile(name).apply(block).also { profiles[name] = it }
     }
+
+    private fun named(name: String): ProductProfile = profiles[name] ?: profile(name) {}
+
+    public fun android(
+        variant: String,
+        name: String,
+    ): Unit = android(variant, named(name))
+
+    public fun ios(
+        target: String,
+        binary: String,
+        name: String,
+    ): Unit = ios(target, binary, named(name))
+
+    public fun desktop(
+        output: String,
+        name: String,
+    ): Unit = desktop(output, named(name))
 
     public fun android(
         variant: String,
@@ -109,7 +100,7 @@ public class ProductPolicies internal constructor() {
         binaries: Set<Pair<String, String>>,
         hasDesktop: Boolean,
     ) {
-        require(android.isNotEmpty() || ios.isNotEmpty() || desktop.isNotEmpty()) { "No output bound in featured.policies" }
+        require(android.isNotEmpty() || ios.isNotEmpty() || desktop.isNotEmpty()) { "No output bound in featured.profiles" }
         require(variants.containsAll(android.keys)) { "Unknown Android variants: ${android.keys - variants}" }
         require(binaries.containsAll(ios.keys)) { "Unknown iOS binaries: ${ios.keys - binaries}" }
         require(desktop.isEmpty() || hasDesktop) { "desktop() requires a JVM target" }

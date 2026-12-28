@@ -1,5 +1,4 @@
 import dev.androidbroadcast.featured.gradle.FeaturedVisibility
-import dev.androidbroadcast.featured.gradle.FlagCategory
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -45,8 +44,13 @@ featured {
     visibility = FeaturedVisibility.PUBLIC
     flags("UiFlags") {
         "compactHeader"(key = "ui.compact", default = false) {
-            category(FlagCategory.Experimental)
-            remoteKey("compact")
+            requireConfig()
+        }
+    }
+    config {
+        "ui.compact" {
+            remote("compact")
+            profile("release") { force(false) }
         }
     }
 }
