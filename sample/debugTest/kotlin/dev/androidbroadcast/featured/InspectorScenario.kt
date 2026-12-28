@@ -123,7 +123,7 @@ internal fun ComposeTestRule.exerciseFlagDetails(limit: Int) {
     onNodeWithTag("featured-feature:PromotionsFlags").performClick()
     group.assertDoesNotExist()
     onNodeWithTag("featured-flag:promo.banner").performClick()
-    displayed("Rollout")
+    displayed("Free shipping banner")
     displayed("Boolean")
     displayed("promo")
     onNodeWithText("Edit override").performClick()

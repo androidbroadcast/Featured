@@ -20,7 +20,7 @@ import kotlin.native.HiddenFromObjC
 public class InspectorDeclaration(
     internal val path: String,
     internal val getter: String,
-    internal val category: String?,
+    internal val description: String?,
 )
 
 internal data class InspectorFlag(
@@ -47,7 +47,7 @@ internal data class InspectorFlag(
             param.resolverPolicy().name,
             declaration?.path,
             declaration?.getter,
-            declaration?.category,
+            declaration?.description,
         )
 
     fun matches(term: String): Boolean = searchable.any { it.contains(term, ignoreCase = true) }

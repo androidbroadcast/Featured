@@ -1,5 +1,4 @@
 import dev.androidbroadcast.featured.gradle.FeaturedVisibility
-import dev.androidbroadcast.featured.gradle.FlagCategory
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -45,8 +44,13 @@ featured {
     visibility = FeaturedVisibility.PUBLIC
     flags("PromotionsFlags") {
         "promoBanner"(key = "promo.banner", default = false) {
-            category(FlagCategory.Rollout)
-            remoteKey("promo")
+            description("Free shipping banner")
+            requireConfig()
+        }
+    }
+    config {
+        "promo.banner" {
+            remote("promo")
         }
     }
 }

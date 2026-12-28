@@ -28,8 +28,10 @@ internal fun wireAndroid(
                 product?.let {
                     requireNotNull(it.android[variant.name]) { "Missing Featured profile for ${target.path}/${variant.name}" }
                 }
-            val inspector = profile?.enableInspector ?: (variant.name in extension.inspector.variants)
-            if (profile?.enableOverrides ?: (inspector || variant.name in extension.storage.variants)) {
+            val separateQa = profile?.enableInspector != true
+            val inspector = profile?.enableInspector == true || (separateQa && variant.name in extension.inspector.variants)
+            val overrides = profile?.enableOverrides == true || (separateQa && (inspector || variant.name in extension.storage.variants))
+            if (overrides) {
                 target.dependencies.add(
                     "${variant.name}Implementation",
                     "dev.androidbroadcast.featured:featured-overrides:$featuredVersion",
@@ -42,14 +44,14 @@ internal fun wireAndroid(
                     }.files
             val check = verifyKeys(target, variant.name, artifacts, extension)
             variant.lifecycleTasks.registerPreBuild(check)
-            if (profile != null) {
-                val policy = applicationPolicy(target, variant.name, profile, check.flatMap { it.schema })
+            run {
+                val policy = applicationPolicy(target, variant.name, profile ?: ProductProfile("default"), check.flatMap { it.schema })
                 variant.artifacts
                     .forScope(ScopedArtifacts.Scope.PROJECT)
                     .use(policy)
                     .toAppend(ScopedArtifact.CLASSES, GenerateApplicationPolicy::jar)
             }
-            if (inspector) wireInspector(target, variant, extension, check, profile?.enableOverrides ?: true)
+            if (inspector) wireInspector(target, variant, extension, check, overrides)
         }
     }
 }

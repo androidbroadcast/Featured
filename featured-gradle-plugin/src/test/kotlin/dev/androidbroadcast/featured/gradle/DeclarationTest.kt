@@ -172,12 +172,12 @@ internal class DeclarationTest {
                 "key\$1",
                 "Boolean",
                 "useExpress",
-                FlagCategory.Experimental,
+                "Experimental",
                 "false",
                 "backend",
                 Resolver.RemoteRequired,
             )
-        val setting = flag.copy(name = "title", key = "quote\"", type = "String", category = null, getter = "titleText")
+        val setting = flag.copy(name = "title", key = "quote\"", type = "String", description = null, getter = "titleText")
         val rows = listOf(setting.row(), flag.row())
         val output = inspectorDeclarations(rows, "private")
         assertEquals(output, inspectorDeclarations(rows.reversed(), "private"))

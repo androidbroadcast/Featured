@@ -1,6 +1,6 @@
 # Подключение Featured 2.0.0-alpha01
 
-Начните с чистого приложения [android-quick-start](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/android-quick-start). Для проверки вариантов, KMP, Firebase, Compose, JUnit 4 и транзитивного AAR используйте [maven-local](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local). Оба проекта собираются за пределами исходников Featured. Скрипты, wrapper и фикстуры в шагах 1–2 берите из опубликованного среза [`0d192c3`](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64), а не из текущей ветки. Для текущей ветки есть [отдельная инструкция кандидата alpha02](../2.0-alpha02/integration.md).
+Начните с чистого приложения [android-quick-start](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/android-quick-start). Для проверки вариантов, KMP, Firebase, Compose, JUnit 4 и транзитивного AAR используйте [maven-local](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64/integration/maven-local). Оба проекта собираются за пределами исходников Featured. Скрипты, wrapper и фикстуры в шагах 1–2 берите из опубликованного среза [`0d192c3`](https://github.com/androidbroadcast/Featured/tree/0d192c3fbfe286d0e6803812a0cc7b76b05a9b64), а не из текущей ветки. Для опубликованной alpha02 используйте [инструкцию по интеграции и миграции](../2.0-alpha02/integration.md).
 
 ## Maven Central
 

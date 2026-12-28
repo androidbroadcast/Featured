@@ -7,5 +7,5 @@ android {
     compileSdk = 37
     defaultConfig { minSdk = 23 }
 }
-dependencies { api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha02") }
+dependencies { api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03") }
 apply(from = "featured.gradle.kts")

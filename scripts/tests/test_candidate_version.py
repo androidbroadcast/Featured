@@ -10,8 +10,8 @@ spec = importlib.util.spec_from_file_location("candidate_version", ROOT / "scrip
 candidate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(candidate)
 
-VERSION = "2.0.0-alpha02"
-OLD = "2.0.0-alpha01"
+VERSION = "2.0.0-alpha03"
+OLD = "2.0.0-alpha02"
 GROUP = candidate.GROUP
 
 

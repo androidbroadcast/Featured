@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-alpha03]
+
+### Changed
+
+- Replace category policies and compiled Rules.kt exceptions with a distributed Gradle catalog. Every configured Boolean has one base mode and optional complete modes per profile. Rebuild all producers and consumers. See [migration](docs/specs/2.0-alpha03/integration.md#миграция-с-alpha02).
+- Bind local, remote and forced modes to Android variants, JVM outputs and iOS frameworks. Check duplicate owners, stale keys, unknown profiles and missing required configuration before packaging.
+- Show a searchable declaration description in Inspector and record selected modes and owners in the build report.
+
+
 ### Added
 
 - An [Android R8 recipe](docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8) and CI check
@@ -110,9 +119,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Intel-simulator slice. The sample Xcode project excludes simulator `x86_64`, because a generic
   simulator build otherwise asks Compose to sync resources for the removed target.
 
-## 2.0.0-alpha02 · Candidate
+## 2.0.0-alpha02 · 2026-12-28
 
-Local verification candidate; not published. See the [migration and verification guide](docs/specs/2.0-alpha02/integration.md).
+[Published to Maven Central](https://github.com/androidbroadcast/Featured/actions/runs/52246171137) with both Gradle plugin markers and Inspector. See the [Android integration and migration guide](docs/specs/2.0-alpha02/integration.md).
 
 ### Changed
 

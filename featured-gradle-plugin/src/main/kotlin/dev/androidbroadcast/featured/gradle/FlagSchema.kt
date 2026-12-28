@@ -16,31 +16,33 @@ internal data class FlagSchema(
     val key: String,
     val type: String,
     val getter: String,
-    val category: FlagCategory?,
+    val description: String?,
     val default: String,
     val remote: String?,
     val resolver: Resolver,
+    val catalog: Boolean = false,
+    val required: Boolean = false,
 ) {
     val path: String get() = "$group.$name"
 
     fun row(): String =
         listOf(
-            "1",
+            "2",
             group,
             name,
             encode(key),
             type,
             getter,
-            category?.name.orEmpty(),
+            encode(description.orEmpty()),
             encode(default),
             encode(remote.orEmpty()),
             resolver.name,
-        ).joinToString("|")
+        ).joinToString("|") + "|$catalog|$required"
 
     // The full declaration participates in the symbol. A stale implementation cannot satisfy a new contract.
     val symbol: String by lazy {
         val hash = MessageDigest.getInstance("SHA-256").digest(row().toByteArray())
-        "Flag" +
+        (if (catalog) "FlagCatalog" else "Flag") +
             java.util.HexFormat
                 .of()
                 .formatHex(hash)
@@ -51,7 +53,7 @@ internal data class FlagSchema(
     companion object {
         fun read(row: String): FlagSchema {
             val parts = row.split('|')
-            require(parts.size == 10 && parts[0] == "1") { "Unsupported Featured schema version: ${parts.first()}" }
+            require(parts.size == 12 && parts[0] == "2") { "Unsupported Featured schema version: ${parts.first()}" }
             val field =
                 FlagSchema(
                     parts[1],
@@ -59,13 +61,16 @@ internal data class FlagSchema(
                     decode(parts[3]),
                     parts[4],
                     parts[5],
-                    parts[6].takeIf(String::isNotEmpty)?.let(FlagCategory::valueOf),
+                    decode(parts[6]).ifEmpty { null },
                     decode(parts[7]),
                     decode(parts[8]).ifEmpty { null },
                     Resolver.valueOf(parts[9]),
+                    parts[10].toBooleanStrict(),
+                    parts[11].toBooleanStrict(),
                 )
             require(field.type in setOf("Boolean", "Int", "Long", "String", "Double")) { "Unknown type for ${field.path}" }
-            require(field.type == "Boolean" || field.category == null) { "Invalid category for ${field.path}" }
+            require(!field.catalog || (field.type == "Boolean" && field.remote == null)) { "Invalid catalog declaration for ${field.path}" }
+            require(!field.required || field.catalog)
             field.group.split('.').forEach(::identifier)
             identifier(field.name)
             identifier(field.getter)
@@ -75,7 +80,7 @@ internal data class FlagSchema(
 }
 
 internal fun Flag<*>.schema(group: String): FlagSchema =
-    FlagSchema(group, name, key, type, getter, category, base.toString(), remote, policy ?: Resolver.Standard)
+    FlagSchema(group, name, key, type, getter, label, base.toString(), remote, policy ?: Resolver.Standard, catalogBound, required)
 
 internal fun FeaturedExtension.declarations(): List<FlagSchema> =
     groups.flatMap { group -> group.flags.map { it.schema("${group.packageName ?: packageName}.${group.name}") } }

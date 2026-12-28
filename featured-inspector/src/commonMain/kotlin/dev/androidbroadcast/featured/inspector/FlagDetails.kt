@@ -101,7 +101,7 @@ internal fun FlagDetails(
                             }
                             Detail("Feature", flag.group)
                             Detail("Type", flag.type)
-                            flag.declaration?.category?.let { Detail("Category", it) }
+                            flag.declaration?.description?.let { Detail("Description", it) }
                             Section("Resolution")
                             Detail("Resolver", param.resolverPolicy().name)
                             Detail("Build default", state.values.defaultValue(param).displayValue())
