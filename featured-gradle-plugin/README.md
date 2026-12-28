@@ -5,11 +5,11 @@ and `dev.androidbroadcast.featured.application` to the application. The applicat
 marker applies the same generator and enables application wiring even when the app
 has zero groups. Use `api` for a library exposing parameters.
 
-## Published alpha01 · Maven Central
+## Maven Central · 2.0.0-alpha02
 
-Use `2.0.0-alpha01` for both plugin IDs and `dev.androidbroadcast.featured:featured-core:2.0.0-alpha01`.
-See the [published quick start and integration guide](../docs/specs/2.0-alpha01/07-integration.md).
-This declaration works with alpha01 and the local candidate:
+Use `2.0.0-alpha02` for both plugin IDs, the BOM and all Featured libraries.
+See the [Android integration and migration guide](../docs/specs/2.0-alpha02/integration.md).
+The following module uses local variant rules.
 
 ```kotlin
 import dev.androidbroadcast.featured.gradle.FeaturedVisibility
@@ -34,11 +34,7 @@ featured {
 
 Here `debug` and `release` are complete variant names of an unflavored Android module. Use the actual variant names in a flavored module. KMP selects `target("jvm")` or another declared Kotlin target. Plain Kotlin/JVM uses base values. Build once to populate `build/generated/featured`. Import generated extensions alongside the group.
 
-## Local alpha02 candidate · Maven Local
-
-Use `2.0.0-alpha02` for both plugin IDs, `dev.androidbroadcast.featured:featured-core:2.0.0-alpha02`
-and all other Featured artifacts. This candidate is not on Maven Central. Follow the
-[local publication, repository filters and migration steps](../docs/specs/2.0-alpha02/integration.md).
+## Variant rules
 
 Rules can reference exact variant names even when a build disables those variants in `beforeVariants`. Featured still checks names and conflicting rules. Only enabled variants receive generated sources, dependencies and verification tasks.
 
@@ -115,7 +111,7 @@ dependencies. The existing key verification pass records group classes only for 
 `generateFeaturedInspectorQaDebug` links them and the app's own groups into the screen. Libraries
 keep their existing visibility and dependencies. See [Featured Inspector](../featured-inspector/README.md).
 
-### Local candidate examples
+### Local verification examples
 
 - [Small Android example](../integration/android-quick-start)
 - [Applied script and buildSrc classpath](../integration/maven-local/library/featured.gradle.kts)

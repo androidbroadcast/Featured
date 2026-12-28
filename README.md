@@ -4,12 +4,12 @@ Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flag
 
 [Documentation](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
-**Maven Central:** the setup below uses [2.0.0-alpha01](docs/specs/2.0-alpha01/07-integration.md).
-**Local candidate:** [2.0.0-alpha02](docs/specs/2.0-alpha02/integration.md) is not published.
-It adds [application profiles](docs/specs/2.0/README.md), so two applications can keep
-different branches of the same compiled KMP feature, and changes how Boolean flags
-are read. Use the candidate guide to reproduce the standalone Android, iOS and Desktop
-checks and migrate from alpha01.
+**[2.0.0-alpha02 on Maven Central](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-core/2.0.0-alpha02/)** · [Android integration guide (RU)](docs/specs/2.0-alpha02/integration.md) · [Migrating from alpha01](docs/specs/2.0-alpha02/integration.md#миграция-с-alpha01)
+
+Use the same version for both Gradle plugins and all Featured dependencies. When upgrading,
+regenerate declarations and rebuild every producer and consumer. Boolean decisions now use
+generated getters on live values and snapshots. [Application profiles](docs/specs/2.0/dsl.md)
+let each app fix or dynamically resolve flags in shared libraries.
 
 ## 1. Add Featured
 
@@ -19,11 +19,11 @@ In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-
 
 ```kotlin
 plugins {
-    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha01"
+    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha02"
 }
 
 dependencies {
-    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha02")
 }
 ```
 
@@ -31,11 +31,11 @@ dependencies {
 
 ```kotlin
 plugins {
-    id("dev.androidbroadcast.featured") version "2.0.0-alpha01"
+    id("dev.androidbroadcast.featured") version "2.0.0-alpha02"
 }
 
 dependencies {
-    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha02")
 }
 ```
 
@@ -75,18 +75,26 @@ suspend fun tryCheckout() {
 
 Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, open one session per user and close it on sign-out.
 
-## Switch screens in Compose · local alpha02 candidate
+## Switch screens in Compose
 
 With the current generator and the matching `featured-compose` module, subscribe to the group.
 Read its flags through the same generated getter as in plain Kotlin. The live reader supplies
 the first frame until the first group snapshot arrives. This requires an immutable provider
 version. See the [sample](sample/shared/src/commonMain/kotlin/dev/androidbroadcast/featured/SampleApp.kt)
-and the [published alpha01 example](https://github.com/androidbroadcast/Featured/wiki/V2-Compose#switch-checkout-screens).
+and the [Compose guide](https://github.com/androidbroadcast/Featured/wiki/V2-Compose#switch-checkout-screens).
 
 ```kotlin
 val reader: ConfigReader = values.collectAsState(CheckoutFlags).value ?: values
 if (reader.isNewCheckoutEnabled()) NewCheckoutScreen() else ClassicCheckoutScreen()
 ```
+
+## Debug multiple modules
+
+In a Compose Android application without profiles, add `inspector { enableFor("debug") }`
+inside `featured`. Use the full variant name for flavors. Open `FeatureFlagsDebugScreen(session.configValues)`
+from a debug-only route. Attach a [shared override store](featured-overrides/README.md) to enable edits.
+The [Inspector](featured-inspector/README.md) requires compileSdk 37+ and AGP 9.1+.
+With profiles, select `inspector()` and `overrides()` in the QA profile instead.
 
 ## Configure the rollout
 
@@ -94,7 +102,7 @@ Only an explicit force can make a flag constant. For branch removal, keep the ge
 getter directly in the condition and optimize the final application. See the
 [platform requirements](docs/specs/2.0/removal.md).
 
-Add a snippet after `remoteKey(...)` inside `"newCheckout"`. Use your [Android variant](https://github.com/androidbroadcast/Featured/wiki/V2-Builds) or [Kotlin Multiplatform target](https://github.com/androidbroadcast/Featured/wiki/V2-Multiplatform) names.
+For an uncategorized flag, add a snippet after `remoteKey(...)` inside `"newCheckout"`. Use your [Android variant](https://github.com/androidbroadcast/Featured/wiki/V2-Builds) or [Kotlin Multiplatform target](https://github.com/androidbroadcast/Featured/wiki/V2-Multiplatform) names.
 
 ```kotlin
 // Android
