@@ -34,6 +34,30 @@ Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiment
 ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
 ```
 
+### Pull request checks
+
+The [selector](.github/scripts/pr_checks.py) compares the tested merge tree with its first parent.
+A documentation-only PR runs the selector and skips Gradle and Xcode. Keep the required
+`Build Android` and `Build iOS` job names in CI even when their jobs are skipped.
+A PR that changes several areas runs the union of their checks.
+
+| Example change | CI jobs |
+| --- | --- |
+| README, guides, sample screenshots | Selector only |
+| Android API baseline | Android API compatibility |
+| Swift UI in iosApp | Build iOS |
+| Sample Android app Kotlin source | Tests & Coverage, Build Android, Lint |
+| Standalone integration fixture | Build Android and Build iOS, plus Lint for Kotlin |
+| Shared production code, Gradle infrastructure or unknown path | All jobs |
+
+Build iOS also verifies the published Android and JVM consumers. Check those inputs before
+narrowing a rule. The Firebase JSON files under docs are Android test inputs.
+A missing diff falls back to all jobs. Direct pushes to CI branches still run the full suite.
+CodeQL and Dependency Review have separate PR filters.
+
+Run `python3 -B -m unittest discover -s .github/scripts -p 'test_pr_checks.py'` and
+`actionlint .github/workflows/{ci,codeql,dependency-review}.yml` when editing the filters.
+
 ## Code Style
 
 The project uses Spotless for formatting. Before pushing, verify:

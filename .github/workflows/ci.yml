@@ -14,8 +14,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Select PR checks
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      test: ${{ steps.select.outputs.test }}
+      android: ${{ steps.select.outputs.android }}
+      ios: ${{ steps.select.outputs.ios }}
+      lint: ${{ steps.select.outputs.lint }}
+      api: ${{ steps.select.outputs.api }}
 
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s .github/scripts -p 'test_pr_checks.py'
+      - id: select
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -B .github/scripts/pr_checks.py
+
+  # Keep required check names on every PR. Only an explicit false skips work.
+  # Push events and missing selector outputs run all jobs.
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     name: Tests & Coverage
     runs-on: ubuntu-latest
     steps:
@@ -45,6 +70,8 @@ jobs:
             **/build/reports/kover/
 
   build-android:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     name: Build Android
     runs-on: ubuntu-latest
     steps:
@@ -84,6 +111,8 @@ jobs:
           if-no-files-found: error
 
   lint:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.lint != 'false' }}
     name: Lint
     runs-on: ubuntu-latest
     steps:
@@ -92,6 +121,8 @@ jobs:
       - run: ./gradlew spotlessCheck
 
   android-api-compat:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     name: Android API compatibility
     runs-on: ubuntu-latest
     steps:
@@ -101,6 +132,8 @@ jobs:
         run: ./gradlew checkAndroidApi :android-api-compat:test
 
   build-ios:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
     name: Build iOS
     runs-on: macos-latest
     steps:
