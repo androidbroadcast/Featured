@@ -1,7 +1,9 @@
 package dev.androidbroadcast.featured
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -10,6 +12,92 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+
+private fun ComposeTestRule.click(label: String) {
+    val button = onNodeWithText(label)
+    if (!button.isDisplayed()) button.performScrollTo()
+    button.performClick()
+}
+
+internal fun ComposeTestRule.exerciseProviderLab() {
+    fun expect(label: String) {
+        waitUntil(5000) { onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    click("Inspect feature flags")
+    click("Offline lab")
+    expect("Tools")
+    onNodeWithText("Search flags").performTextReplacement("checkout.limit")
+    expect("42 · Remote")
+    click("Tools")
+    click("Provider")
+    expect("None observed")
+    val refresh = onNodeWithTag("featured-command-Refresh")
+    refresh.performScrollTo().performClick()
+    waitUntil(5000) { onAllNodesWithText("Refresh · Failure", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    click("Done")
+    expect("42 · Remote")
+    click("Tools")
+    click("Provider")
+    refresh.performScrollTo().performClick()
+    waitUntil(5000) { onAllNodesWithText("Refresh · Success", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    click("Done")
+    expect("70 · Remote")
+    click("Reset simulation")
+    expect("42 · Remote")
+    click("Exit simulation")
+    click("Close inspector")
+}
+
+internal fun ComposeTestRule.exerciseInspectorTools() {
+    fun expect(label: String) {
+        waitUntil(5000) { onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    click("Inspect feature flags")
+    val search = onNodeWithText("Search flags")
+    search.performTextReplacement("promo.banner")
+    onNodeWithTag("featured-flag:promo.banner").performClick()
+    click("Pin favorite")
+    click("Preview report")
+    onNodeWithTag("featured-copy-preview").assertExists()
+    click("Cancel")
+    click("Edit override")
+    onNodeWithText("Auto").assertIsSelected()
+    click("Off")
+    click("Save")
+    expect("Override")
+    click("Edit override")
+    onNodeWithText("Off").assertIsSelected()
+    click("Auto")
+    click("Save")
+    expect("Default")
+    click("Show all with this remote key")
+    expect("Remote = promo")
+    click("Clear filters")
+    search.performTextReplacement("promo.banner")
+    onNodeWithContentDescription("Override promo.banner").performClick()
+    expect("true · Override")
+    click("Tools")
+    click("Presets")
+    onNodeWithText("New preset name").performTextReplacement("Saved")
+    click("Save current · 1")
+    click("Review export")
+    onNodeWithTag("featured-copy-preview").assertTextEquals("""[1,[["promo.banner","Boolean","true"]]]""")
+    click("Cancel")
+    click("Done")
+    click("Reset all")
+    click("Reset")
+    expect("false · Default")
+    click("Tools")
+    click("Presets")
+    click("Review changes")
+    click("Apply")
+    expect("true · Override")
+    click("Undo")
+    expect("false · Default")
+    click("Close inspector")
+}
 
 /** Look up each key in the same open inspector, including rows initially outside the viewport. */
 internal fun ComposeTestRule.exerciseInspector() {
@@ -126,7 +214,12 @@ internal fun ComposeTestRule.exerciseFlagDetails(limit: Int) {
     displayed("Free shipping banner")
     displayed("Boolean")
     displayed("promo")
+    onNodeWithText("Preview report").performScrollTo().performClick()
+    onNodeWithText("Key · promo.banner", substring = true).assertExists()
+    onNodeWithText("Candidate · MISSING", substring = true).assertExists()
+    onNodeWithText("Cancel").performClick()
     onNodeWithText("Edit override").performClick()
+    onNodeWithText("Off").performClick()
     onNodeWithText("Save").performClick()
     waitUntil(5000) { onAllNodesWithText("Override").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithTag("featured-current").assertTextEquals("false")

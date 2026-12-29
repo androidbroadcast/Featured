@@ -122,6 +122,26 @@ public class ConfigSnapshot internal constructor(
     override fun <T : Any> inspect(param: ConfigParam<T>): ConfigValue<T> = frame.resolve(param)
 }
 
+/** Diagnostic projection of one resolution, including the result without the mutable layer. */
+@FeaturedInternalApi
+@HiddenFromObjC
+public data class Resolution(
+    public val reading: ConfigValue<*>,
+    public val automatic: ConfigValue<*>,
+    public val candidate: Any?,
+)
+
+/** The layer identity lets an editor reject a confirmation based on an outdated preview. */
+@FeaturedInternalApi
+@HiddenFromObjC
+public data class DiagnosticFrame(
+    public val rows: List<Resolution>,
+    public val layer: Layer?,
+    public val stable: Boolean,
+    public val connected: Boolean,
+    public val initializationFailed: Boolean,
+)
+
 public class ConfigValues internal constructor(
     private val provider: RemoteConfig?,
     @property:FeaturedInternalApi public val binding: LayerBinding?,
@@ -144,7 +164,7 @@ public class ConfigValues internal constructor(
             val remote = if (readRemote) provider?.active?.value else null
             if (before === state?.value && failed === failedVersion.value) {
                 if (remote != null && failed != null && remote !== failed) recovered()
-                return Frame(remote, before?.entries.orEmpty(), failed != null && failed === remote)
+                return Frame(remote, before, failed != null && failed === remote)
             }
         }
     }
@@ -166,9 +186,9 @@ public class ConfigValues internal constructor(
         val active = if (remote) provider?.active ?: flowOf(null) else flowOf(null)
         val layer = binding?.state ?: flowOf(null)
         // A successful command can clear a startup failure without changing either
-        // input. Only diagnostic subscribers need that one additional transition.
+        // input. Keep diagnostic collectors alive until close even for local-only catalogs.
         val events =
-            if (diagnostics && remote && failedVersion.value != null) {
+            if (diagnostics) {
                 combine(active, layer, failedVersion) { _, _, _ -> Unit }
             } else {
                 combine(active, layer) { _, _ -> Unit }
@@ -198,6 +218,36 @@ public class ConfigValues internal constructor(
         changes(params.any { it.usesRemote() }, diagnostics = true)
             .map { inspectAll(params) }
             .distinctUntilChanged()
+
+    @FeaturedInternalApi
+    @JvmSynthetic
+    @HiddenFromObjC
+    public fun diagnosticFrame(params: List<ConfigParam<*>>): DiagnosticFrame {
+        val remote = params.any { it.usesRemote() }
+        val frame = capture(readRemote = remote)
+        return DiagnosticFrame(
+            params.map { frame.explain(it) },
+            frame.layer,
+            frame.remote == null || frame.remote is StableValues,
+            provider != null,
+            if (remote) frame.failed else failedVersion.value != null,
+        )
+    }
+
+    @FeaturedInternalApi
+    @JvmSynthetic
+    @HiddenFromObjC
+    public fun observeDiagnostics(params: List<ConfigParam<*>>): Flow<DiagnosticFrame> =
+        changes(remote = params.any { it.usesRemote() }, diagnostics = true)
+            .map { diagnosticFrame(params) }
+            .distinctUntilChanged()
+
+    @FeaturedInternalApi
+    @JvmSynthetic
+    @HiddenFromObjC
+    public fun requireOpen() {
+        check(!closed.value) { "Featured is closed" }
+    }
 
     public fun <S : Any> snapshots(group: ConfigGroup<S>): Flow<S> =
         changes(true)

@@ -10,11 +10,75 @@ public final class dev/androidbroadcast/featured/overrides/FileOverrideStorage :
 	public fun set (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/androidbroadcast/featured/overrides/OverrideAccess : java/lang/Enum {
+	public static final field Custom Ldev/androidbroadcast/featured/overrides/OverrideAccess;
+	public static final field Disabled Ldev/androidbroadcast/featured/overrides/OverrideAccess;
+	public static final field File Ldev/androidbroadcast/featured/overrides/OverrideAccess;
+	public static final field NoStore Ldev/androidbroadcast/featured/overrides/OverrideAccess;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/overrides/OverrideAccess;
+	public static fun values ()[Ldev/androidbroadcast/featured/overrides/OverrideAccess;
+}
+
+public final class dev/androidbroadcast/featured/overrides/OverrideChoice : java/lang/Enum {
+	public static final field Auto Ldev/androidbroadcast/featured/overrides/OverrideChoice;
+	public static final field Off Ldev/androidbroadcast/featured/overrides/OverrideChoice;
+	public static final field On Ldev/androidbroadcast/featured/overrides/OverrideChoice;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/overrides/OverrideChoice;
+	public static fun values ()[Ldev/androidbroadcast/featured/overrides/OverrideChoice;
+}
+
+public final class dev/androidbroadcast/featured/overrides/OverrideConflict : java/lang/IllegalStateException {
+}
+
+public final class dev/androidbroadcast/featured/overrides/OverrideEditor {
+	public fun <init> (Ldev/androidbroadcast/featured/ConfigValues;Ljava/util/Map;Z)V
+	public synthetic fun <init> (Ldev/androidbroadcast/featured/ConfigValues;Ljava/util/Map;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun apply (Ldev/androidbroadcast/featured/overrides/OverridePlan;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getAccess ()Ldev/androidbroadcast/featured/overrides/OverrideAccess;
+	public final fun getCanUndo ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getWritable ()Z
+	public final fun observeRows ()Lkotlinx/coroutines/flow/Flow;
+	public final fun preview (Ljava/util/Map;)Ldev/androidbroadcast/featured/overrides/OverridePlan;
+	public final fun previewReset (Ljava/lang/String;)Ldev/androidbroadcast/featured/overrides/OverridePlan;
+	public static synthetic fun previewReset$default (Ldev/androidbroadcast/featured/overrides/OverrideEditor;Ljava/lang/String;ILjava/lang/Object;)Ldev/androidbroadcast/featured/overrides/OverridePlan;
+	public final fun rows ()Ljava/util/List;
+	public final fun select (Ljava/lang/String;Ldev/androidbroadcast/featured/overrides/OverrideChoice;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun set (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun undo (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/overrides/OverridePlan {
+	public final fun getEntries ()Ljava/util/Map;
+}
+
+public final class dev/androidbroadcast/featured/overrides/OverrideRow {
+	public final fun getAutomaticSource ()Ldev/androidbroadcast/featured/Source;
+	public final fun getAutomaticText ()Ljava/lang/String;
+	public final fun getCandidate ()Ldev/androidbroadcast/featured/CandidateStatus;
+	public final fun getChoice ()Ldev/androidbroadcast/featured/overrides/OverrideChoice;
+	public final fun getDefaultText ()Ljava/lang/String;
+	public final fun getDiffersFromDefault ()Z
+	public final fun getEditable ()Z
+	public final fun getGroup ()Ljava/lang/String;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getPolicy ()Ljava/lang/String;
+	public final fun getRemoteKey ()Ljava/lang/String;
+	public final fun getSource ()Ldev/androidbroadcast/featured/Source;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+}
+
 public abstract interface class dev/androidbroadcast/featured/overrides/OverrideStorage {
 	public abstract fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun set (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/overrides/OverrideWriteFailure : java/lang/IllegalStateException {
+	public final fun getAppliedKeys ()Ljava/util/Set;
 }
 
 public final class dev/androidbroadcast/featured/overrides/OverridesKt {

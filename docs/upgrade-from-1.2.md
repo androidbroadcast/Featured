@@ -1,6 +1,6 @@
 # Upgrading from Featured 1.2.0 to 2.0
 
-> Earlier Featured contract. For 2.0.0-alpha01 use the [integration guide](specs/2.0-alpha01/07-integration.md) and [current API](specs/2.0-alpha01/08-api.md).
+> Earlier Featured contract. For 2.0.0-alpha03 use the [integration guide](specs/2.0-alpha03/integration.md) and [current API](specs/2.0/dsl.md).
 
 Version 2 changes which stored overrides apply on stable Android. An app can still compile
 and link while a previously effective override stops influencing a flag. This behavioral

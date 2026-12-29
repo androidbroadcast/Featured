@@ -3,6 +3,25 @@ name: Dependency Review
 on:
   pull_request:
     branches: [ main, develop ]
+    paths:
+      - '**/*.gradle'
+      - '**/*.gradle.kts'
+      - '**/*.toml'
+      - '**/*.lockfile'
+      - '**/gradle.properties'
+      - '**/buildSrc/**'
+      - '**/build-logic/**'
+      - '**/gradlew'
+      - '**/gradlew.bat'
+      - '**/gradle/**'
+      - '**/Package.swift'
+      - '**/Package.resolved'
+      - '**/*.pbxproj'
+      - '**/pom.xml'
+      - '**/requirements*.txt'
+      - '**/package*.json'
+      - '.github/workflows/**'
+      - '.github/actions/**'
 
 permissions:
   contents: read

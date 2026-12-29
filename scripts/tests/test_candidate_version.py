@@ -48,9 +48,14 @@ class CandidateVersionTest(unittest.TestCase):
 
     def test_valid_fixture_pins(self):
         version = candidate.read_version(ROOT)
-        for name in ("android-quick-start", "maven-local", "version-fallback"):
+        for name in ("android-quick-start", "maven-local", "version-fallback", "version-catalog"):
             with self.subTest(fixture=name):
                 candidate.check_featured_pins(ROOT / "integration" / name, version)
+
+    def test_rejects_stale_version_catalog(self):
+        self.write("gradle/libs.versions.toml", f'[versions]\nfeatured = "{OLD}"\n')
+        with self.assertRaisesRegex(ValueError, "expected one featured version"):
+            candidate.check_featured_pins(self.root, VERSION)
 
     def test_rejects_stale_plugin_bom_library_and_buildsrc_pins(self):
         examples = (

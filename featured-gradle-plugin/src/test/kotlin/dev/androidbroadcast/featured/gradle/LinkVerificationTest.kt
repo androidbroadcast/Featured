@@ -6,11 +6,16 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
+import java.io.File
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
+import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 internal class LinkVerificationTest {
     @get:Rule val temp = TemporaryFolder()
@@ -73,6 +78,106 @@ internal class LinkVerificationTest {
             jar.write(code.toByteArray())
             jar.closeEntry()
         }
+    }
+
+    private fun projectsWithBindingCheck() {
+        producer()
+        temp.newFile("settings.gradle.kts").writeText("rootProject.name = \"links\"\ninclude(\":sample\", \":reader\")")
+        temp.newFile("gradle.properties").writeText("kotlin.stdlib.default.dependency=false\n")
+        for (module in listOf("sample", "reader")) {
+            val app = module == "sample"
+            val platform = if (app) "com.android.application" else "java-library"
+            val plugin = if (app) "dev.androidbroadcast.featured.application" else "dev.androidbroadcast.featured"
+            temp.newFolder(module).resolve("build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("$platform")
+                    id("$plugin") apply false
+                }
+                apply<dev.androidbroadcast.featured.gradle.FeaturedBindingCheckPlugin>()
+                if (providers.gradleProperty("configured").isPresent) {
+                    pluginManager.apply("$plugin")
+                    providers.gradleProperty("$module.task").orNull?.let { taskName ->
+                        extensions.configure<dev.androidbroadcast.featured.gradle.FeaturedExtension> {
+                            testProfile("dev", task = taskName)
+                        }
+                    }
+                }
+                ${if (app) """android { namespace = "example.sample"; compileSdk = 37 }""" else ""}
+                dependencies { testImplementation(fileTree("libs")) }
+                if (!providers.gradleProperty("noFlags").isPresent) {
+                    dependencies { implementation(files("../producer.jar")) }
+                }
+                if (providers.gradleProperty("prebound").isPresent) {
+                    dependencies { testRuntimeOnly(files("../bindings.jar")) }
+                }
+                """.trimIndent(),
+            )
+        }
+    }
+
+    @Test
+    fun conventionCheckDiagnosesAnUnboundAppAndReaderBeforeExecution() {
+        projectsWithBindingCheck()
+
+        fun runner(vararg args: String) =
+            GradleRunner
+                .create()
+                .withProjectDir(temp.root)
+                .withPluginClasspath()
+                .withArguments("--configuration-cache", "--offline", *args)
+
+        val app = ":sample:preDebugBuild"
+        val reader = ":reader:test"
+        runner("-PnoFlags", app, reader).build()
+        assertEquals(TaskOutcome.NO_SOURCE, runner(reader).build().task(reader)?.outcome)
+
+        // Use the test process's own JUnit jars so the standalone build stays offline.
+        val libs = temp.newFolder("reader", "libs")
+        for (type in listOf(Test::class.java, org.hamcrest.Matcher::class.java)) {
+            val location = type.protectionDomain.codeSource.location
+            val jar = File(location.toURI())
+            jar.copyTo(libs.resolve(jar.name))
+        }
+        temp.newFolder("reader", "src", "test", "java").resolve("ReaderTest.java").writeText(
+            """
+            public class ReaderTest {
+                @org.junit.Test public void flagRead() { sample.ReadKt.read(); }
+            }
+            """.trimIndent(),
+        )
+        val result = runner(app, reader, "--continue").buildAndFail()
+        val missing = result.output
+        assertContains(missing, "Missing Featured policy binding $LINK_PACKAGE.${flag.symbol}")
+        assertContains(missing, ":sample / debug")
+        assertContains(missing, "Apply 'dev.androidbroadcast.featured.application'")
+        assertContains(missing, ":reader / test")
+        assertContains(missing, "Apply 'dev.androidbroadcast.featured'")
+        assertNull(result.task(reader))
+
+        val supplied = temp.newFile("bindings.jar")
+        writeBindings(supplied, mapOf(flag.symbol to null))
+        assertContains(runner("-Pprebound", reader).buildAndFail().output, "Missing Featured policy binding")
+        writeBindings(supplied, mapOf(flag.symbol to Mode()))
+        assertContains(runner("-Pprebound", reader).build().output, "Reusing configuration cache")
+
+        val valid = runner("-Pconfigured", "--rerun-tasks", ":sample:generateFeaturedPolicyDebug", reader).build()
+        assertEquals(TaskOutcome.SUCCESS, valid.task(reader)?.outcome)
+        assertFalse("checkFeaturedBindings" in valid.output)
+        assertContains(valid.output, ":reader:generateFeaturedJvmTestPolicy")
+        val classes =
+            temp.root
+                .resolve("sample/build")
+                .walk()
+                .single { it.extension == "jar" && it.parentFile.name == "generateFeaturedPolicyDebug" }
+        for (jar in listOf(classes, temp.root.resolve("reader/build/featured/contracts/TestPolicy.jar"))) {
+            ZipFile(jar).use { assertNotNull(it.getEntry("$prefix${flag.symbol}.class")) }
+        }
+
+        val typo = runner("-Pconfigured", "-Preader.task=typo", reader).buildAndFail().output
+        assertContains(typo, "Unknown Featured test tasks in :reader: [typo]")
+        val product = runner("-Pconfigured", "-Psample.task=testDebugUnitTest", app).buildAndFail().output
+        assertContains(product, "featured.testProfile is only for isolated library tests in :sample")
     }
 
     @Test

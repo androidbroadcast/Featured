@@ -2,11 +2,13 @@
 
 Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flags that work offline. Start with a local default, then roll out a feature remotely without changing the Kotlin code that reads it.
 
-[Documentation](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
+**[Featured 2.0.0-alpha04](docs/specs/2.0-alpha04/README.md)** · [Android integration](integration/version-catalog/README.md) · [Custom QA UI](featured-overrides/README.md#build-your-own-override-ui) · [Inspector](featured-inspector/README.md)
 
-**[2.0.0-alpha03 · Android integration](docs/specs/2.0-alpha03/integration.md)** · [Migration from alpha02](docs/specs/2.0-alpha03/integration.md#миграция-с-alpha02) · [Published alpha02 guide](docs/specs/2.0-alpha02/integration.md)
+[Documentation](docs/specs/2.0-alpha04/README.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
-Use the same version for both Gradle plugins, the BOM and all libraries. Rebuild all producers and consumers when upgrading. The metadata format changed in alpha03.
+A feature declares a flag once. A catalog in the feature or a separate module selects its behavior. Each application maps its outputs to profiles. The same compiled library can use a remote flag in debug and a fixed value in release.
+
+Use `2.0.0-alpha04` for both Gradle plugins, the BOM and all libraries. Rebuild every producer and consumer when upgrading. See [the alpha03 integration guide](docs/specs/2.0-alpha03/integration.md) for the previous release.
 
 ## 1. Add Featured
 
@@ -16,11 +18,11 @@ In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-
 
 ```kotlin
 plugins {
-    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha03"
+    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha04"
 }
 
 dependencies {
-    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03")
+    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
 }
 ```
 
@@ -28,17 +30,19 @@ dependencies {
 
 ```kotlin
 plugins {
-    id("dev.androidbroadcast.featured") version "2.0.0-alpha03"
+    id("dev.androidbroadcast.featured") version "2.0.0-alpha04"
 }
 
 dependencies {
-    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03")
+    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
 }
 ```
 
+Apply `dev.androidbroadcast.featured` to a library whose JVM tests read flags from dependencies, even if it declares no flags. Each standalone sample app needs `dev.androidbroadcast.featured.application`. See [module roles](docs/specs/2.0-alpha03/integration.md#какой-плагин-нужен-модулю) and [isolated tests](docs/specs/2.0-alpha04/README.md#модульные-тесты).
+
 ## 2. Declare a flag
 
-In the same `build.gradle.kts`, keep the classic checkout by default.
+In the same `build.gradle.kts`, keep the classic checkout by default. Also add the [output bindings](#configure-the-rollout) to the application before the first build.
 
 ```kotlin
 featured {
@@ -51,14 +55,16 @@ featured {
     }
     config {
         "checkout.enabled" {
-            remote("checkout_enabled")
-            profile("production") { force(false) }
+            force(false)
+            profile("development") { remote("checkout_enabled") }
         }
     }
 }
 ```
 
-Before building, [map the application outputs](#configure-the-rollout). A library can provide the configuration or leave it to a separate module. Each key has a single configuration owner per application graph.
+The base mode fixes the flag to `false`. Only the development profile enables remote control.
+
+For a local-only first run, omit both `requireConfig()` and the entire `config` block. The flag then uses its declared default and accepts QA overrides. For a shared catalog, move the entire `config` block to one library that the app depends on. Keep the declaration in the feature. [Module ownership and KMP](docs/specs/2.0/dsl.md)
 
 ## 3. Read it in Kotlin
 
@@ -79,7 +85,7 @@ suspend fun tryCheckout() {
 }
 ```
 
-Call `tryCheckout()` from a coroutine. Change `default` to `true` and rebuild to see `checkout/v2`. In an app, open one session per user and close it on sign-out.
+Call `tryCheckout()` from a coroutine. With no provider in debug, change the declaration default to `true` and rebuild to see `checkout/v2`. Release stays fixed at `false`. In an app, open one session per user and close it on sign-out.
 
 ## Switch screens in Compose
 
@@ -100,7 +106,20 @@ In a Compose Android application without profiles, add `inspector { enableFor("d
 inside `featured`. Use the full variant name for flavors. Open `FeatureFlagsDebugScreen(session.configValues)`
 from a debug-only route. Attach a [shared override store](featured-overrides/README.md) to enable edits.
 The [Inspector](featured-inspector/README.md) requires compileSdk 37+ and AGP 9.1+.
-With profiles, select `inspector()` and `overrides()` in the QA profile instead.
+For the profiled example below, replace the debug binding with these lines inside `profiles` and install the [override store](featured-overrides/README.md) on the debug session.
+
+```kotlin
+val development = profile("development") {
+    inspector()
+    overrides()
+}
+android("debug", development)
+```
+
+For a custom debug menu, use [`overrideEditor()`](featured-overrides/README.md#build-your-own-override-ui)
+in the development profile. It supplies the selected groups, live rows, previews and undo
+without requiring Compose. The [standalone Android example](integration/version-catalog/README.md)
+also shows how to share one version between the application and its convention plugins.
 
 ## Configure the rollout
 
@@ -119,11 +138,16 @@ featured {
 }
 ```
 
-Debug uses the base remote mode. Release forces the flag off. For a new experiment use a base `force(false)` and opt specific internal profiles into `local()` or `remote("key")`. See [catalog resolution and iOS/Desktop bindings](docs/specs/2.0/dsl.md). The build report at `app/build/featured/release/policy.txt` identifies the selected source for each flag.
+Debug uses the development profile and reads `checkout_enabled`. Release uses the base `force(false)`. A profile replaces the complete mode, including any remote key and resolver. See [catalog resolution and iOS/Desktop bindings](docs/specs/2.0/dsl.md). The build report at `app/build/featured/release/policy.txt` identifies the selected source for each flag.
+
+Use [`requireConfigByDefault()` and `allowModes`](docs/specs/2.0-alpha04/README.md#проверка-каталога-и-профиля)
+to catch missing entries and disallowed release decisions before packaging. The
+[`compareFeaturedPolicies` task](docs/specs/2.0-alpha04/README.md#сравнение-двух-выходов)
+compares two previously built outputs by application key.
 
 ## How it works
 
-- **Typed values.** Use a [default value](https://github.com/androidbroadcast/Featured/wiki/V2-Flags#add-more-types) of type `Boolean`, `Int`, `Long`, `Double` or `String`. Android and JVM app builds also catch [duplicate keys across modules](https://github.com/androidbroadcast/Featured/wiki/V2-Modules).
+- **Typed values.** Use a [default value](https://github.com/androidbroadcast/Featured/wiki/V2-Flags#add-more-types) of type `Boolean`, `Int`, `Long`, `Double` or `String`. Catalog modes apply to Booleans. Configure other types inside their declarations. App builds catch [duplicate keys across modules](https://github.com/androidbroadcast/Featured/wiki/V2-Modules).
 - **Reads stay in memory.** You decide when to [fetch and activate changes](https://github.com/androidbroadcast/Featured/wiki/V2-Updates) from [Firebase](https://github.com/androidbroadcast/Featured/wiki/V2-Firebase) or [your own provider](https://github.com/androidbroadcast/Featured/wiki/V2-Providers).
 - **Snapshots.** [Take a snapshot](https://github.com/androidbroadcast/Featured/wiki/V2-Sessions#take-one-snapshot-per-order) to keep the same screen and cart limit for an entire order.
 - **Test both paths.** [Set a flag in a test](https://github.com/androidbroadcast/Featured/wiki/V2-Testing) or [enable overrides in a QA build](https://github.com/androidbroadcast/Featured/wiki/V2-Overrides).

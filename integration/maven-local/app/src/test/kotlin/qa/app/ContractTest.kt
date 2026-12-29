@@ -8,6 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import qa.binary.BinaryFlags
+import qa.binary.isExperimentEnabled
 import qa.library.LibraryFlags
 import qa.library.getCount
 import qa.library.getDuration
@@ -28,6 +30,8 @@ class ContractTest {
 
     @Test fun ownVariantAndBinaryPolicy() {
         val values = testConfigValues()
+        assertEquals(false, values.isExperimentEnabled())
+        assertTrue(testConfigValues { set(BinaryFlags.experiment, true) }.isExperimentEnabled())
         val debug = BuildConfig.BUILD_TYPE == "debug"
         val expected =
             when (BuildConfig.FLAVOR + BuildConfig.BUILD_TYPE) {

@@ -11,11 +11,12 @@ android {
     defaultConfig { minSdk = 23 }
     publishing { singleVariant("release") }
 }
-dependencies { api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03") }
+dependencies { api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04") }
 featured {
     packageName = "qa.binary"
     visibility = FeaturedVisibility.PUBLIC
     flags("BinaryFlags") {
+        "experiment"(key = "binary.experiment", default = false)
         "banner"(key = "binary.banner", default = false) { forceFor("release", true) }
         "low"(key = "binary.int", default = 1) { forceFor("release", Int.MIN_VALUE) }
         "delay"(key = "binary.long", default = 1L) { forceFor("release", Long.MIN_VALUE) }

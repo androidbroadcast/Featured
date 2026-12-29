@@ -13,6 +13,7 @@ from candidate_version import check_featured_pins, read_version
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--offline", action="store_true")
+parser.add_argument("--catalog-only", action="store_true", help="run the standalone build-logic and profile checks only")
 parser.add_argument("--compatibility", action="store_true", help="also test Gradle 9.0.0 JVM and AGP 9.0.0 Android")
 parser.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
 parser.add_argument("--ios", action="store_true", help="also run the Kotlin/Native simulator suite")
@@ -39,7 +40,10 @@ def prepare(name, destination=None, gradle=None):
                                  for line in lines))
     for script in target.rglob("*.kts"):
         text = script.read_text()
-        assert "includeBuild" not in text and str(ROOT) not in text
+        if name == "version-catalog" and script == target / "settings.gradle.kts":
+            assert text.count('includeBuild("build-logic")') == 1
+            text = text.replace('includeBuild("build-logic")', "")
+        assert "includeBuild" not in text and "dependencySubstitution" not in text and str(ROOT) not in text
     check_featured_pins(target, VERSION)
     return target
 
@@ -47,6 +51,7 @@ def prepare(name, destination=None, gradle=None):
 project = prepare("maven-local")
 quick = prepare("android-quick-start")
 fallback = prepare("version-fallback")
+catalog = prepare("version-catalog")
 
 
 def run(label, *tasks, failure=False, cwd=project):
@@ -82,6 +87,46 @@ def bytecode(mode):
         assert "iconst_0" in text and "iconst_1" in text
 
 
+def verify_catalog():
+    def build(label, *tasks, failure=False):
+        local = [] if args.repo else [f"-Dmaven.repo.local={Path.home() / '.m2/repository'}"]
+        return run("catalog-" + label, *tasks, *local, cwd=catalog, failure=failure)
+
+    reader = build("reader", ":reader:testDebugUnitTest")
+    assert "> Task :app:" not in reader and ":reader:testDebugUnitTest NO-SOURCE" not in reader
+    build("app", ":app:assembleDebug", ":app:assembleRelease", ":app:testDebugUnitTest")
+    graph = build("debug-graph", ":app:dependencies", "--configuration", "debugRuntimeClasspath")
+    assert ":featured-overrides" in graph and ":featured-inspector" not in graph and "androidx.compose" not in graph
+    production = build("release-graph", ":app:dependencies", "--configuration", "releaseRuntimeClasspath")
+    assert ":featured-overrides" not in production and ":featured-inspector" not in production
+    comparison = [":app:compareFeaturedPolicies", "-Pfeatured.before=build/featured/debug/policy.json",
+                  "-Pfeatured.after=build/featured/release/policy.json"]
+    build("compare", *comparison)
+    report = (catalog / "app/build/featured/comparison.txt").read_text()
+    assert 'CHANGED "demo.banner"' in report and 'UNCHANGED "demo.rollout"' in report
+    assert 'UNCHANGED "demo.badge"' in report and "force(false)" in report
+    repeat = build("repeat", *comparison)
+    assert "Reusing configuration cache" in repeat and ":app:compareFeaturedPolicies UP-TO-DATE" in repeat
+    flags = catalog / "flags/build.gradle.kts"
+    rule = 'profile("production") { force(false) }'
+    original = flags.read_text()
+    for mode, line in (("LOCAL", ""), ("FORCED_ON", rule.replace("false", "true"))):
+        flags.write_text(original.replace(rule, line))
+        out = build(mode, ":app:assembleRelease", failure=True)
+        for token in ("demo.banner", "DemoFlags.banner", mode, "allowModes", "FORCED_OFF"):
+            assert token in out, out[-1500:]
+    flags.write_text(original)
+    rollouts = catalog / "rollouts/build.gradle.kts"
+    replace(rollouts, '"demo.rollout" { remote("demo_rollout") }', '')
+    out = build("required", ":app:assembleRelease", failure=True)
+    assert "Missing required config for demo.rollout" in out and "DemoFlags.rollout" in out
+
+
+verify_catalog()
+if args.catalog_only:
+    sys.exit(0)
+
+
 out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
 assert "generateFeaturedInspector" not in out  # Overrides alone must work without the UI.
 if args.compatibility:
@@ -94,11 +139,17 @@ if args.compatibility:
     assert "Featured IR disabled" in out and "Fallback OK" in out
 
 run("binary", ":binary:publishToMavenLocal")
+reader_tasks = [":reader:testDebugUnitTest", ":reader:testReleaseUnitTest"]
+out = run("isolated-reader", *reader_tasks)
+assert "> Task :app:" not in out
+for task in reader_tasks:
+    assert f"> Task {task}" in out and f"{task} NO-SOURCE" not in out
+assert "Reusing configuration cache" in run("repeat-reader", *reader_tasks)
 app = project / "app"
 out = run("release-only", ":app:assembleProdRelease")
 assert "generateFeaturedInspector" not in out
 assert not list((app / "build").rglob("inspector-groups.txt"))
-matrix = [":app:assemble", ":app:test", ":client:test", ":client:run"]
+matrix = [":app:assemble", ":app:test", ":client:test", ":client:run", ":shared:jvmTest"]
 if sys.platform == "darwin":
     matrix.append(":shared:compileKotlinIosArm64")
 if args.ios:
@@ -107,6 +158,22 @@ if args.ios:
     matrix.append(":shared:iosSimulatorArm64Test")
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
 bytecode("on")
+
+# Switching only the test profile must invalidate the test bindings and leave both
+# the shared producer and the application's linked policy byte-for-byte unchanged.
+shared = project / "shared/build.gradle.kts"
+library_jar = project / "shared/build/libs/shared-jvm.jar"
+application_jar = project / "client/build/featured/jvmLocal/bindings.jar"
+before = (library_jar.read_bytes(), application_jar.read_bytes())
+replace(shared, 'testProfile("development")', '// base mode')
+out = run("isolated-base", ":shared:jvmTest", ":client:run", "--continue", failure=True)
+result = project / "shared/build/test-results/jvmTest/TEST-qa.shared.SharedProfileTest.xml"
+assert "Cannot change forced parameter 'shared.experiment'" in result.read_text()
+assert "JVM consumer: target=2, fixed=true, calls=1" in out
+assert before == (library_jar.read_bytes(), application_jar.read_bytes())
+replace(shared, '// base mode', 'testProfile("development")')
+run("isolated-development", ":shared:jvmTest")
+
 run("disabled", ":app:testProdStagingUnitTest", ":app:testQaDebugUnitTest", ":client:test", ":client:run", "-PwithoutIr")
 bytecode("off")
 out = run("unsupported", "run", "--info", cwd=fallback)
@@ -234,7 +301,6 @@ replace(client, "shared.target", "client.local")
 run("jvm-fixed", ":client:jar")
 
 build = app / "build.gradle.kts"
-shared = project / "shared/build.gradle.kts"
 for label, path, old, new, diagnostic in [
     ("bad-inspector", build, 'enableFor("qaDebug")', 'enableFor("debug")', "Unknown inspector variants"),
     ("bad-variant", build, 'defaultFor("prodDebug", 30)', 'defaultFor("debug", 30)', "Unknown target or variant"),

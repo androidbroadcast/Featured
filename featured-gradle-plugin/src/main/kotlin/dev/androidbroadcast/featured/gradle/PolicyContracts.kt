@@ -3,6 +3,7 @@ package dev.androidbroadcast.featured.gradle
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
@@ -38,7 +39,7 @@ internal fun wirePolicyContracts(
                 .map { it.symbol }
                 .sorted()
         }
-    val jar by lazy { jvmContracts(project, "Contracts", symbols, test = false) }
+    val jar by lazy { jvmContracts(project, "Contracts", symbols) }
     for (plugin in listOf("org.jetbrains.kotlin.jvm", "com.android.application", "com.android.library")) {
         project.pluginManager.withPlugin(plugin) { project.dependencies.add("compileOnly", project.files(jar)) }
     }
@@ -89,26 +90,24 @@ private fun jvmContracts(
     project: Project,
     name: String,
     symbols: Provider<List<String>>,
-    test: Boolean,
+    testProfile: String? = null,
 ): Provider<RegularFile> {
     val output = project.layout.buildDirectory.file("featured/contracts/$name.jar")
     return project.tasks
         .register("generateFeaturedJvm$name", GenerateJvmContracts::class.java) {
             it.symbols.set(symbols)
-            it.testPolicy.set(test)
+            it.testPolicy.set(testProfile != null)
+            it.testProfile.set(testProfile.orEmpty())
             it.jar.set(output)
         }.flatMap { it.jar }
 }
 
-// Isolated tests have no product. Use the producer's base mode when available.
-// A missing external catalog uses the declaration default, including for requireConfig().
-internal fun testModes(lines: List<String>): Map<String, Mode> {
-    val (configs, rows) = lines.partition { it.isCatalogRow() }
-    val modes = configs.map { it.configParts() }.filter { it.profile.isEmpty() }.groupBy { it.key }
-    return rows.map(FlagSchema::read).filter { it.catalog }.associate { field ->
-        val entries = modes[field.key].orEmpty()
-        require(entries.size <= 1) { "Conflicting configs for ${field.key} in tests" }
-        field.symbol to (entries.singleOrNull()?.mode ?: Mode())
+// AGP registers unit tests during project evaluation. Register our callback after AGP's
+// even if a convention applies Featured before the Android library plugin.
+internal fun Project.afterTestRegistration(action: () -> Unit) {
+    pluginManager.withPlugin("com.android.library") { afterEvaluate { action() } }
+    afterEvaluate {
+        if (!pluginManager.hasPlugin("com.android.library")) action()
     }
 }
 
@@ -118,17 +117,31 @@ internal fun wireTestPolicies(
     project: Project,
     extension: FeaturedExtension,
 ) {
-    project.afterEvaluate {
+    val nativeTests = mutableSetOf<String>()
+    val androidTests = mutableMapOf<String, FileCollection>()
+    project.pluginManager.withPlugin("com.android.library") {
+        androidTestClasses(project) { name, classes -> androidTests[name] = classes }
+    }
+    project.afterTestRegistration {
+        val tests = project.tasks.withType(Test::class.java).names
+        if (extension.testProfiles.isNotEmpty()) {
+            require(!extension.finalProduct && !project.pluginManager.hasPlugin("application")) {
+                "featured.testProfile is only for isolated library tests in ${project.path}. Use featured.profiles for applications"
+            }
+            val unknown = extension.testProfiles.keys.filterNotNull() - tests - nativeTests
+            require(unknown.isEmpty()) { "Unknown Featured test tasks in ${project.path}: $unknown" }
+        }
         if (extension.product == null && !project.pluginManager.hasPlugin("com.android.application")) {
-            for (name in project.tasks.withType(Test::class.java).names) {
-                val runtime = project.objects.fileCollection()
+            for (name in tests) {
+                val classes = project.objects.fileCollection()
                 val output = name + "Policy"
-                val check = verifyKeys(project, output, runtime)
+                val check = verifyKeys(project, output, classes)
                 val symbols = check.flatMap { it.schema }.map { it.asFile.readLines() }
-                val bindings = jvmContracts(project, output.replaceFirstChar { it.uppercase() }, symbols, test = true)
+                val bindings = jvmContracts(project, output.replaceFirstChar { it.uppercase() }, symbols, extension.testProfileFor(name))
                 project.tasks.named(name, Test::class.java).configure {
-                    runtime.from(it.classpath)
-                    it.classpath = project.files(bindings, runtime)
+                    val host = androidTests[name]
+                    if (host == null) classes.from(it.classpath) else classes.from(host, it.testClassesDirs)
+                    it.classpath = project.files(bindings, it.classpath)
                 }
             }
         }
@@ -137,6 +150,9 @@ internal fun wireTestPolicies(
         val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
         kotlin.targets.withType(KotlinNativeTarget::class.java).all { target ->
             target.binaries.withType(TestExecutable::class.java).all { binary ->
+                val linkTask = binary.linkTaskProvider.name
+                nativeTests += linkTask
+                val profile = project.provider { extension.testProfileFor(linkTask) }
                 val main = target.compilations.getByName("main")
                 val suffix = binary.name.replaceFirstChar { it.uppercase() }
                 val output = target.name + suffix + "Policy"
@@ -151,8 +167,8 @@ internal fun wireTestPolicies(
                     ) {
                         it.outputDir.set(folder)
                         it.sources.set(
-                            symbols.map { names ->
-                                val modes = testModes(names)
+                            symbols.zip(profile) { names, selected ->
+                                val modes = testModes(names, selected)
                                 if (modes.isEmpty()) {
                                     emptyMap()
                                 } else {
@@ -199,12 +215,14 @@ public abstract class GenerateJvmContracts : DefaultTask() {
 
     @get:Input public abstract val testPolicy: Property<Boolean>
 
+    @get:Input public abstract val testProfile: Property<String>
+
     @get:OutputFile public abstract val jar: RegularFileProperty
 
     @TaskAction
     public fun generate() {
         val input = symbols.get()
-        writeBindings(jar.get().asFile, if (testPolicy.get()) testModes(input) else input.associateWith { null })
+        writeBindings(jar.get().asFile, if (testPolicy.get()) testModes(input, testProfile.get()) else input.associateWith { null })
     }
 }
 

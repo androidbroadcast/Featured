@@ -55,8 +55,18 @@ internal class Coordinator(
         }
     }
 
-    private fun publish(entries: Map<String, String>) {
+    val fileBacked: Boolean get() = storage is FileOverrideStorage
+
+    // A fresh revision per transaction catches even an edit followed by the same value.
+    private val revisions = mutableMapOf<String, Any>()
+
+    private fun publish(
+        entries: Map<String, String>,
+        touched: Set<String> = emptySet(),
+        revision: Any = Any(),
+    ) {
         current = entries
+        touched.forEach { revisions[it] = revision }
         state.value = Layer(entries)
     }
 
@@ -65,52 +75,70 @@ internal class Coordinator(
         value: String?,
     ) {
         lock.withLock {
-            val previous = checkNotNull(current)
-            // Once persistence starts, finish both halves even if the caller goes away.
-            withContext(NonCancellable) {
-                if (value == null) {
-                    storage.remove(key)
-                    publish(previous - key)
-                } else {
-                    storage.set(key, value)
-                    publish(previous + (key to value))
-                }
-            }
+            commit(mapOf(key to value), batch = false, editor = false)
         }
     }
 
     suspend fun reset(keys: Set<String>) {
         lock.withLock {
-            val before = checkNotNull(current)
-            val remaining = before - keys
-            if (remaining.size == before.size) return
-            withContext(NonCancellable) {
-                when {
-                    remaining.isEmpty() -> storage.clear()
-                    storage is FileOverrideStorage -> storage.store(remaining)
-                    else -> removeSubset(before, keys)
-                }
-                publish(remaining)
-            }
+            val present = keys.filter { it in checkNotNull(current) }
+            if (present.isNotEmpty()) commit(present.associateWith { null }, batch = true, editor = false)
         }
     }
 
-    // Custom stores only guarantee atomicity per operation. If one removal fails,
-    // expose exactly what was persisted before surfacing the error to the inspector.
-    private suspend fun removeSubset(
-        before: Map<String, String>,
-        keys: Set<String>,
-    ) {
-        val removed = mutableSetOf<String>()
-        try {
-            for (key in keys) {
-                if (key !in before) continue
-                storage.remove(key)
-                removed.add(key)
+    suspend fun edit(
+        values: ConfigValues,
+        changes: Map<String, String?>,
+        expected: Layer? = null,
+        revision: Any? = null,
+    ): Undo =
+        lock.withLock {
+            values.requireOpen()
+            if (expected != null && state.value !== expected) throw OverrideConflict()
+            if (revision != null && changes.keys.any { revisions[it] !== revision }) throw OverrideConflict()
+            commit(changes, batch = true, editor = true)
+        }
+
+    private suspend fun commit(
+        changes: Map<String, String?>,
+        batch: Boolean,
+        editor: Boolean,
+    ): Undo {
+        val before = checkNotNull(current)
+        val restore = changes.keys.associateWith { before[it] }
+        val after = before.toMutableMap()
+        val revision = Any()
+        val completed = mutableSetOf<String>()
+        // A custom storage operation is atomic per key. A file can replace the whole map at once.
+        return withContext(NonCancellable) {
+            try {
+                for ((key, value) in changes) {
+                    if (value == null) after.remove(key) else after[key] = value
+                }
+                when {
+                    batch && after.isEmpty() -> storage.clear()
+
+                    storage is FileOverrideStorage -> storage.store(after)
+
+                    else -> for ((key, value) in changes) {
+                        if (value == null) storage.remove(key) else storage.set(key, value)
+                        completed.add(key)
+                    }
+                }
+            } catch (failure: Throwable) {
+                if (completed.isNotEmpty()) {
+                    val persisted = before.toMutableMap()
+                    for (key in completed) {
+                        val value = changes[key]
+                        if (value == null) persisted.remove(key) else persisted[key] = value
+                    }
+                    publish(persisted, completed, revision)
+                }
+                if (!editor || failure is kotlinx.coroutines.CancellationException || failure !is Exception) throw failure
+                throw OverrideWriteFailure(completed.toSet(), failure)
             }
-        } catch (error: Throwable) {
-            if (removed.isNotEmpty()) publish(before - removed)
-            throw error
+            publish(after, changes.keys, revision)
+            Undo(restore, revision)
         }
     }
 }

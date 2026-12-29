@@ -1,6 +1,6 @@
 # Featured tests
 
-For Maven Central alpha02, use `dev.androidbroadcast.featured:featured-testing:2.0.0-alpha02` in `commonTest` or the relevant test configuration and `dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-alpha02` for JUnit 4 on Android or JVM. Neither belongs on a production runtime classpath.
+For alpha04, use `dev.androidbroadcast.featured:featured-testing:2.0.0-alpha04` in `commonTest` or the relevant test configuration and `dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-alpha04` for JUnit 4 on Android or JVM. Neither belongs on a production runtime classpath.
 
 ## One decision
 
@@ -15,10 +15,16 @@ check(values.isNewCheckoutEnabled())
 
 This synchronous helper creates isolated in-memory final values. An unset parameter follows its ordinary rules without a remote candidate. A forced parameter rejects any assignment, including an equal value.
 
-In alpha02, `CheckoutFlags.newCheckout` is an opaque `FeatureFlag`.
+Since alpha03, `CheckoutFlags.newCheckout` is an opaque `FeatureFlag`.
 The example above works unchanged. If you implement `TestValuesBuilder` yourself,
 provide `set(flag: FeatureFlag, value: Boolean)` alongside the generic parameter overload.
 To exercise both branches, run the test in a build where the flag is dynamic.
+
+Apply `dev.androidbroadcast.featured` to a library running isolated tests, even when it only reads
+another library's flags. Tests use the base mode of each available catalog entry by default.
+See the [alpha03 example](../docs/specs/2.0-alpha03/integration.md#изолированные-тесты-в-alpha03).
+In alpha04, use [`testProfile("development")`](../featured-gradle-plugin/README.md#isolated-library-tests-alpha04)
+to select a dynamic rule while keeping a forced base for other outputs.
 
 ## A changing provider
 

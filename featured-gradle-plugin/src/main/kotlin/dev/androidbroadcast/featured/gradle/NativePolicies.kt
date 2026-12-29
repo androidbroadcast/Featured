@@ -35,6 +35,7 @@ internal fun wireNativePolicies(
                             profile.enableInspector,
                             profile.enableOverrides,
                             framework,
+                            profile,
                         )
                     framework.export(main.output.classesDirs)
                 }

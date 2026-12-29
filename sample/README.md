@@ -1,6 +1,8 @@
 # Checkout lab
 
-One Compose checkout, three KMP feature modules and one [application policy](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
+> For an existing Android app, see the [alpha04 setup](../docs/specs/2.0-alpha04/README.md) and [standalone Android consumer](../integration/version-catalog/README.md). The sample uses source dependencies. Its [feature modules](feature-checkout/build.gradle.kts) own the flags and their configuration.
+
+One Compose checkout, three KMP feature modules and one set of [output profiles](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
 
 <img src="checkout-lab.png" width="240" alt="Debug checkout with the Inspect feature flags button"> <img src="inspector.png" width="240" alt="Searchable list of flags grouped by feature"> <img src="flag-details.png" width="240" alt="Checkout limit showing the value, defaults, remote candidate and Kotlin declaration">
 
@@ -38,6 +40,30 @@ The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroad
 5. In the card, choose **Edit override** and save 6. Close the card and the inspector. Switch to Sam. Both accounts see 6 even after a refresh or an app restart.
 6. Reopen the inspector, choose **CheckoutFlags** under **All features** and turn on **Overrides only**. Select **checkout.limit** and choose **Reset override**. Sam returns to 70, or 71 after the first refresh. **Reset all** also clears overrides hidden by filters. The accounts keep separate remote state. Release has no inspector, override storage or testing dependency.
 
+## Reproduce provider problems offline
+
+Open **Inspect feature flags** → **Offline lab** in Debug. The SIMULATED banner identifies
+a separate read-only session with a [local provider](debug/kotlin/dev/androidbroadcast/featured/OfflineLab.kt).
+Open **Tools** → **Provider** to issue a command. Inspect `checkout.limit` after each step.
+
+| Scenario | Before a command | Expected outcome |
+|---|---|---|
+| 42 → fail once → 70 | 42 from REMOTE | The first Refresh fails and leaves 42 active. A second explicit Refresh succeeds and shows 70 from REMOTE. |
+| Missing | MISSING, build default | Refresh publishes 70. |
+| Invalid | INVALID, build default | Refresh replaces the invalid candidate with 70. |
+| Startup failure | ERROR, build default | Refresh recovers to 70. The original initialization failure stays visible. |
+| Fetch then activate | Full invalidation, 42 from REMOTE | Fetch leaves 42 active. Activate publishes 70 and clears the notification. |
+
+Use **Changes** to capture the state before and after each command. Reset simulation
+reopens just that scenario. Exit simulation returns to the selected account and its
+original overrides. Switch accounts and repeat to check isolation. Opening the panel
+and reading the values never trigger a request or a retry.
+
+Use `TestRemoteConfig` in unit tests for precise scheduling, cancellations and unsupported
+commands. The sample provider suffices for interactive recovery exercises. It skips SDK
+throttling, process death and real push delivery. Keep simulations in a QA source set
+until an application needs a reusable provider across multiple screens.
+
 ## Verify the sample
 
 Run these commands at the repository root. The artifact checker needs Android SDK Build Tools 37.0.0 (`sdkmanager "build-tools;37.0.0"`) under `ANDROID_HOME` or `ANDROID_SDK_ROOT`. It does not fall back to older `dexdump` formats. The Android UI tests use Robolectric. The Desktop UI tests exercise the local launcher and the distribution policy before shrinking.
@@ -53,6 +79,8 @@ python3 scripts/verify-sample-policies.py
 The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
 
 For a single Android flag without application profiles, follow the [R8 recipe](../docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8). It checks a guarded implementation in the final APK and AAB with IR on and off, and shows how to check your own artifacts.
+
+On Linux or macOS run `python3 scripts/verify-sample-policies.py --apple-klibs` to compile the QA catalog and the debug and release policy KLIBs for both Apple targets. This checks the combined application and Inspector dependencies and compares the simulator reports before linking. The full Apple checks still require Xcode.
 
 On macOS run `bash .github/scripts/test-sample-ios.sh` with an available iPhone simulator. It runs the [Combine tests](../iosApp/iosAppTests/FeatureFlagsCombineTests.swift) and [Debug and Release UI tests](../iosApp/iosAppUITests/CheckoutPolicyTests.swift), then checks the linked simulator and unsigned device apps, Swift headers and Kotlin/Native branch targets. Set `CHECKOUT_UI_ATTACHMENTS` to a fresh directory to keep the UI screenshots.
 

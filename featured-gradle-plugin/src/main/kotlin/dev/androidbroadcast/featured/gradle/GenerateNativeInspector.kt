@@ -4,6 +4,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
@@ -39,6 +40,14 @@ public abstract class GenerateNativeInspector
 
         @get:OutputFile public abstract val friendIndices: RegularFileProperty
 
+        @get:Input public abstract val screen: Property<Boolean>
+
+        @get:Input public abstract val profileName: Property<String>
+
+        @get:Input public abstract val buildOutput: Property<String>
+
+        @get:Input public abstract val localCatalog: ListProperty<String>
+
         @TaskAction
         public fun generate() {
             val queue = workers.classLoaderIsolation { it.classpath.from(readerClasspath) }
@@ -46,11 +55,19 @@ public abstract class GenerateNativeInspector
                 it.klibs.from(klibs)
                 it.sources.set(sources)
                 it.friendIndices.set(friendIndices)
+                it.screen.set(screen)
+                it.profileName.set(profileName)
+                it.buildOutput.set(buildOutput)
+                it.localCatalog.set(localCatalog)
             }
         }
     }
 
 internal interface KlibInputs : WorkParameters {
+    val screen: Property<Boolean>
+    val profileName: Property<String>
+    val buildOutput: Property<String>
+    val localCatalog: ListProperty<String>
     val klibs: ConfigurableFileCollection
     val sources: DirectoryProperty
     val friendIndices: RegularFileProperty
@@ -139,11 +156,23 @@ internal abstract class ReadFeaturedKlibs : WorkAction<KlibInputs> {
             .get()
             .asFile
             .writeText(friends.joinToString("\n"))
+        val screen = parameters.screen.get()
+        val declarations =
+            if (screen) {
+                inspectorDeclarations(
+                    metadata + parameters.localCatalog.get(),
+                    "public",
+                    parameters.buildOutput.get(),
+                    parameters.profileName.get(),
+                )
+            } else {
+                ""
+            }
         parameters.sources
             .get()
             .file("GeneratedFeaturedInspector.kt")
             .asFile
-            .writeText(nativeInspectorSource(groups) + inspectorDeclarations(metadata, "public"))
+            .writeText(nativeInspectorSource(groups, screen) + declarations)
     }
 }
 
@@ -171,11 +200,15 @@ private fun File.forEachFragment(
     }
 }
 
-internal fun nativeInspectorSource(groups: Collection<String>): String =
+internal fun nativeInspectorSource(
+    groups: Collection<String>,
+    screen: Boolean = true,
+): String =
     buildString {
-        appendLine("package dev.androidbroadcast.featured.inspector")
+        val className = groupsClass(screen).replace('/', '.')
+        appendLine("package ${className.substringBeforeLast('.')}")
         appendLine()
-        appendLine("public object GeneratedInspectorGroups {")
+        appendLine("public object ${className.substringAfterLast('.') } {")
         appendLine("    public fun groups(): Map<String, dev.androidbroadcast.featured.ConfigGroup<*>> = linkedMapOf(")
         for ((group, label) in inspectorLabels(groups)) {
             appendLine("        ${label.quoted()} to ${group.replace('/', '.')},")

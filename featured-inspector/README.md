@@ -1,5 +1,7 @@
 # Featured Inspector
 
+> [Upgrade to 2.0.0-alpha04](../docs/specs/2.0-alpha04/README.md). Use the same version for both plugins and all libraries. Rebuild every module after upgrading.
+
 Featured Inspector is a Compose Multiplatform screen for Android, iOS and JVM/Desktop.
 In [Checkout lab](../sample/README.md), open **Inspect feature flags** in a debug build.
 The list and the selected flag follow the same live session. Opening the inspector,
@@ -20,9 +22,18 @@ resolver or available declaration metadata. Try `checkout int`, `size`, `getMaxI
 
 Select a row to open its details. On a wide screen the card opens beside the list.
 The card shows the full value, source, type, group, build and base defaults, effective resolver,
-remote key and candidate status. **Not evaluated** means resolution skipped the remote value,
-for example because a local override was active. Generated catalogs also show the Kotlin
-package, property, getter and optional description when the producer supplies a schema.
+remote key and candidate status. **Not evaluated** means that the resolver skipped this input.
+An override masks the automatic result. Its live preview still evaluates the current typed
+candidate without the override. A forced value skips both the override and remote lookup.
+Generated catalogs also show the Kotlin package, property, getter, output, profile and
+decision origin when available. Explicit groups omit unavailable build information.
+
+Open **Tools** to combine search and group selection with favorites, differences from the
+selected build default and an automatic candidate status. A remote `false`, zero or empty
+string can equal the default while keeping its remote source. **MISSING**, **INVALID**,
+**ERROR** and **DISCONNECTED** each have their own count. **UNUSED** is excluded.
+Pinning stores the application key only. **Show all with this remote key** switches to an
+exact lookup across the catalog. Clearing filters leaves every override intact.
 
 ## Application profiles
 
@@ -97,7 +108,8 @@ screen opens in read-only mode. Forced flags are read-only even with a store att
 See the [alpha03 setup and migration guide](../docs/specs/2.0-alpha03/integration.md).
 
 Use the switch to change a Boolean or the pencil to edit a number or string. In the card,
-**Edit override** lets you explicitly pin either Boolean value, including the current one.
+**Edit override** offers **Auto** (remove the entry), **On** and **Off**. Both explicit
+choices store a value even when it matches the current result.
 The editor validates Int and Long ranges and finite Double values. Strings keep whitespace,
 line breaks and empty values. If a write fails, the editor keeps the input for a retry.
 
@@ -106,7 +118,77 @@ total override count before clearing every connected group, even if a feature is
 or filtered out. Each account resolves the flags again using its own current remote values
 and build defaults. For example, a Standard limit with a build default of 30 returns to
 30 offline or 70 if that account has an active remote value of 70. File storage persists the
-reset in one write.
+reset in one write. For a single group, use **Tools** → **Filters** and review the
+affected keys and count. Undo restores the previous entries. If another account changed
+an affected override, review the new state instead. A custom store may complete just some
+writes. The inspector names completed keys and leaves the shared state consistent with them.
+See the [storage guarantees and headless editor](../featured-overrides/README.md#build-your-own-override-ui).
+
+## Host capabilities
+
+The generated screen accepts an optional `InspectorHost` for the same session. Keep its
+identity stable across recompositions. The minimal integration above still works.
+
+```kotlin
+import androidx.compose.runtime.remember
+import dev.androidbroadcast.featured.inspector.*
+
+val preferences = remember { InspectorPreferences() }
+val host = remember(session) {
+    InspectorHost(
+        session = session,
+        providerName = "Checkout QA",
+        commands = setOf(InspectorCommand.Refresh),
+        historyLimit = 100,
+        reports = ReportPolicy(allowValues = setOf("checkout.limit")),
+        preferences = preferences,
+    )
+}
+FeatureFlagsDebugScreen(configValues = session.configValues, host = host)
+```
+
+Only list commands that this provider supports and that the host authorizes. The inspector
+never probes them or collects an SDK update stream. Optionally supply an already observed
+`StateFlow<PendingUpdate?>` as `pending`. A null state means no notification.
+`PendingUpdate(null)` invalidates the whole catalog. Fetch completion says nothing about
+which values changed or whether they are active. **Provider** keeps the initial failure
+separate from recovery and shows timing and outcome of the last command started here.
+It cancels a running command when the session closes or the screen leaves composition.
+
+**Changes** compares two immutable captures from the open session. A provider with live
+values only cannot supply stable snapshots. History defaults to off. A positive limit
+(up to 10,000 entries) retains the most recent changes while the screen is mounted,
+including source-only, candidate-only and masked changes. Rapid StateFlow updates can
+coalesce. The cause stays unknown for unconfirmed or ambiguous transitions. Clear the
+history, filter by key or action, or switch accounts to start a fresh view.
+
+**Preview report** captures the selected row once. **Copy** writes the reviewed text
+to the clipboard. No report is sent. The default omits values, remote payloads, errors,
+descriptions and account identifiers. Restrict metadata with `ReportPolicy(fields = …)`.
+The explanation needs the source, candidate and policy fields. Only allow safe keys in
+`allowValues`, which also governs preset export. Account changes discard open previews.
+
+## Share overrides
+
+Use **Tools** → **Presets** to save, rename or delete a named set in the host's
+`InspectorPreferences`. Names and values stay in memory for the lifetime of those
+preferences. To retain favorite keys across restarts, load `favoriteKeys` and supply
+`onFavoritesChanged` to persist only those keys.
+
+Version 1 uses JSON `[version, entries]`. Each entry is an application key, Kotlin type
+and text value. Every value is a string to retain empty text and the full Long range.
+
+```json
+[1,[["checkout.enabled","Boolean","false"],["checkout.limit","Int","0"]]]
+```
+
+Export shows the allowlisted subset for review before copying. The payload omits the
+preset name, account and provider state. Import accepts at most 256 KiB UTF-8. Invalid
+versions, duplicate or unknown keys, changed types, invalid numbers and forced flags
+fail before a write. Use **Review import** or supply scanned text as `incomingPreset`
+and choose **Review from host**. Only a separate confirmation applies it to the shared
+store. Unrelated overrides remain unchanged. The library registers no link handler,
+camera permission or automatic import. Keep any host entry point in QA source sets.
 
 ## Explicit groups
 

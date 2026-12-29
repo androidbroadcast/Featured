@@ -7,6 +7,7 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import org.objectweb.asm.AnnotationVisitor
@@ -30,6 +31,10 @@ public abstract class IndexFeaturedClasspath : DefaultTask() {
 
     @get:Input public abstract val application: Property<Boolean>
 
+    @get:Optional
+    @get:Input
+    public abstract val unboundOutput: Property<String>
+
     // A classpath fingerprint ignores archive names. They appear in diagnostics.
     @get:Input public val names: List<String> get() = classpath.files.map { it.name }
 
@@ -39,9 +44,10 @@ public abstract class IndexFeaturedClasspath : DefaultTask() {
     public fun collect() {
         val records = ClasspathIndex()
         val checkApplication = application.get()
+        val provided = mutableSetOf<String>()
         for (file in classpath.files) {
             fun indexClass(bytes: ByteArray) {
-                records.scan(bytes, file.name, checkApplication)
+                records.scan(bytes, file.name, checkApplication, provided)
             }
             if (file.isDirectory) {
                 file.walkTopDown().filter { it.extension == "class" }.forEach { indexClass(it.readBytes()) }
@@ -51,6 +57,15 @@ public abstract class IndexFeaturedClasspath : DefaultTask() {
                         zip.getInputStream(entry).use { indexClass(it.readBytes()) }
                     }
                 }
+            }
+        }
+        if (unboundOutput.isPresent) {
+            records.required.entries.firstOrNull { it.key !in provided }?.let { (symbol, origin) ->
+                val plugin = if (checkApplication) "dev.androidbroadcast.featured.application" else "dev.androidbroadcast.featured"
+                error(
+                    "Missing Featured policy binding $LINK_PACKAGE.$symbol for ${unboundOutput.get()} " +
+                        "referenced by $origin. Apply '$plugin' here.",
+                )
             }
         }
         records.write(index.get().asFile)
@@ -130,12 +145,15 @@ internal fun ClasspathIndex.scan(
     bytes: ByteArray,
     artifact: String,
     application: Boolean,
+    provided: MutableSet<String>? = null,
 ) {
     val reader = ClassReader(bytes)
-    if (application) {
-        require(!reader.className.startsWith(linkPrefix)) {
+    if (reader.className.startsWith(linkPrefix)) {
+        require(!application) {
             "Prelinked Featured policy in $artifact (${reader.className}). Depend on the original library"
         }
+        // Generated implementations are synthetic. Compile-only signatures throw on first use.
+        if (reader.access and Opcodes.ACC_SYNTHETIC != 0) provided?.add(reader.className.removePrefix(linkPrefix))
     }
     val methods =
         if (reader.referencesLinkPackage()) {

@@ -2,6 +2,7 @@
 
 package dev.androidbroadcast.featured.overrides
 
+import dev.androidbroadcast.featured.ConfigGroup
 import dev.androidbroadcast.featured.Featured
 import dev.androidbroadcast.featured.generatedParam
 import kotlinx.coroutines.test.runTest
@@ -11,6 +12,34 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 internal class FileOverrideStorageTest {
+    @Test
+    fun editorUndoSurvivesReopeningTheStore() =
+        runTest {
+            val dir = Files.createTempDirectory("featured-editor").toFile()
+            try {
+                val path = dir.resolve("overrides").path
+                val flag = generatedParam("flag", true)
+                val count = generatedParam("count", 42)
+                val group = object : ConfigGroup<Unit>({}, { listOf(flag, count) }) {}
+
+                suspend fun open() = Featured.create { overrides(FeaturedOverrides(FileOverrideStorage(path))) }
+                open().use { session ->
+                    val editor = OverrideEditor(session.configValues, mapOf("group" to group))
+                    assertEquals(OverrideAccess.File, editor.access)
+                    editor.apply(editor.preview(mapOf("flag" to "false", "count" to "0")))
+                    editor.apply(editor.previewReset("group"))
+                    assertEquals(emptyMap(), FileOverrideStorage(path).load())
+                    editor.undo()
+                }
+                open().use {
+                    assertEquals(0, it.configValues[count])
+                    assertEquals(false, it.configValues[flag])
+                }
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+
     @Test
     fun reopenAndClear() =
         runTest {
