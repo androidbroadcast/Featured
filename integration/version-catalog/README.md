@@ -4,7 +4,7 @@
 
 ```sh
 ./gradlew :reader:testDebugUnitTest
-./gradlew :app:assembleDebug :app:assembleRelease
+./gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest
 ./gradlew :app:compareFeaturedPolicies \
   -Pfeatured.before=build/featured/debug/policy.json \
   -Pfeatured.after=build/featured/release/policy.json
@@ -18,6 +18,8 @@
 | [rollouts](rollouts/build.gradle.kts) | Тем же плагином поставляет удалённый режим для `demo.rollout`. Собственный `demo.badge` сохраняет локальный default. |
 | [reader](reader/build.gradle.kts) | Применяет `demo.featured-reader`. [Конвенция](build-logic/src/main/java/demo/FeaturedReader.java) подключает библиотечный плагин и выбирает тестовый профиль. [Тест](reader/src/test/kotlin/demo/reader/ReaderTest.kt) читает флаги без сборки приложения и без собственных деклараций. См. [#398](https://github.com/androidbroadcast/Featured/issues/398). |
 | [app](app/build.gradle.kts) | Применяет `alias(libs.plugins.featured.application)`, связывает оба выхода и проверяет итоговые режимы production перед упаковкой. |
+
+Профиль development включает `overrideEditor()`. [Пример без Compose](app/src/debug/kotlin/demo/app/Editor.kt) получает все группы выбранного выхода, включая внутреннюю группу из `:rollouts`. [Тест](app/src/testDebug/kotlin/demo/app/EditorTest.kt) меняет флаг и отменяет запись. В release эта зависимость отсутствует.
 
 `includeBuild("build-logic")` подключает только конвенции приложения. [Настройки включённой сборки](build-logic/settings.gradle.kts) импортируют `../gradle/libs.versions.toml` отдельно. Для кода конвенции [нужна зависимость](build-logic/build.gradle.kts) `implementation(libs.featured.gradle.plugin)`. Плагин можно применять по ID из кода конвенции. Повторно применять его alias в том же модуле не требуется.
 

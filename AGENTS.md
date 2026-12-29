@@ -2,7 +2,7 @@
 
 ## Contract and scope
 
-Featured 2.0 provides typed configuration for Android, iOS and JVM/Desktop. Start with [the alpha specification](docs/specs/2.0-alpha01/02-spec.md), [resolver table](docs/specs/2.0-alpha01/01-domain.md), [testing contract](docs/specs/2.0-alpha01/03-testing.md) and [acceptance criteria](docs/specs/2.0-alpha01/04-acceptance.md). The alpha contract supersedes the older scope, alias, warm-up, build-type and default-stripping designs. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) and [API reference](docs/specs/2.0-alpha01/08-api.md) describe the published alpha01. For the current branch use the [alpha03 integration guide](docs/specs/2.0-alpha03/integration.md).
+Featured 2.0 provides typed configuration for Android, iOS and JVM/Desktop. Start with [the alpha specification](docs/specs/2.0-alpha01/02-spec.md), [resolver table](docs/specs/2.0-alpha01/01-domain.md), [testing contract](docs/specs/2.0-alpha01/03-testing.md) and [acceptance criteria](docs/specs/2.0-alpha01/04-acceptance.md). The alpha contract supersedes the older scope, alias, warm-up, build-type and default-stripping designs. The [integration guide](docs/specs/2.0-alpha01/07-integration.md) and [API reference](docs/specs/2.0-alpha01/08-api.md) describe the published alpha01. For this branch use the [alpha04 guide](docs/specs/2.0-alpha04/README.md) and [version catalog example](integration/version-catalog/README.md).
 
 Read root and relevant module `CLAUDE.md`, [CONTRIBUTING.md](CONTRIBUTING.md) and the actual build scripts. Follow [.claude/rules/ast-index.md](.claude/rules/ast-index.md) for navigation. Use the symbol, usage and outline queries first and update the index after branch or source changes. Keep text searches scoped and omit generated output unless checking it directly.
 
@@ -52,14 +52,14 @@ For an isolated simulator set, use the device manager to run each `linkDebugTest
 
 ## Publication verification
 
-Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build reads that version. Preserve both plugin markers and the existing publishing infrastructure. Use the [isolated publication commands](docs/specs/2.0-alpha03/verification.md) to test the candidate, including the guarded local publication and both verification scripts. To verify the published alpha, use the corresponding release sources and resolve Featured exclusively from Maven Central in an independent consumer.
+Keep `VERSION_NAME` in the root `gradle.properties`. The included plugin build reads that version. Preserve both plugin markers and the existing publishing infrastructure. Use the [isolated publication commands](docs/specs/2.0-alpha04/verification.md) to test the candidate, including the guarded local publication and both verification scripts. To verify the published alpha, use the corresponding release sources and resolve Featured exclusively from Maven Central in an independent consumer.
 
 The consumer script stages clean standalone projects and logs in a temporary directory. Add `--ios` on a macOS host with an available standard simulator. Pass the same isolated repository as `-Dmaven.repo.local=...` for publication and `--repo ...` for both scripts. The consumer tests plugin resolution, both styles of DSL, Android variants, AAR and JVM key validation, fallback compilers, IR bytecode, DEX contents, classpaths, build cache and configuration cache. Its intentional negative cases must produce the expected diagnostics. Keep source substitution confined to the in-repository sample.
 
 ## Module map
 
 - `:core` owns immutable declarations, resolution, live readers, snapshots and provider contracts. `:providers:firebase` adapts Android Remote Config.
-- `:featured-overrides` contains the mutable QA API, coordinator and file storage. Attach one application-scoped coordinator to all accounts using a store. Production must work with this artifact absent.
+- `:featured-overrides` contains the mutable QA API, headless editor, coordinator and file storage. Attach one application-scoped coordinator to all accounts using a store. Production must work with this artifact absent.
 - `:featured-compose` provides common Compose Runtime adapters. `:featured-inspector` is the optional Compose Multiplatform debug screen. In Android apps, `inspector { enableFor("debug") }` adds the UI, overrides and generated group bindings only to selected variants. `:featured-testing` owns portable helpers. `:featured-testing-junit4` owns the JUnit installation rule.
 - `featured-gradle-plugin/` is an included build. `:featured-compiler-plugin` is the Kotlin IR extension. `:featured-bom` aligns the consumer libraries.
 - `sample/feature-*/` owns example flags. `:sample:shared` contains a local demo provider and common UI. `:sample:android-app`, `:sample:ios-app` and `:sample:desktop` apply the same profiles from `sample/build-logic/`. `iosApp/` embeds the iOS framework. See [sample checks](sample/README.md#verify-the-sample).

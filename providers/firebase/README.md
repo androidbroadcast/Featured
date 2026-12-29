@@ -1,6 +1,6 @@
 # Firebase Remote Config for Android
 
-For Maven Central alpha03, add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-alpha03` to an Android app with an existing Firebase configuration. Use the same adapter instance for all sessions that share an SDK instance.
+For alpha04, add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-alpha04` to an Android app with an existing Firebase configuration. Use the same adapter instance for all sessions that share an SDK instance.
 
 ```kotlin
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig

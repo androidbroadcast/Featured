@@ -1,6 +1,6 @@
 # Compose Multiplatform
 
-For Maven Central alpha03, add `dev.androidbroadcast.featured:featured-compose:2.0.0-alpha03` to `commonMain` or the Android application. The adapter depends on Compose Runtime.
+For alpha04, add `dev.androidbroadcast.featured:featured-compose:2.0.0-alpha04` to `commonMain` or the Android application. The adapter depends on Compose Runtime.
 
 ```kotlin
 import androidx.compose.runtime.Composable

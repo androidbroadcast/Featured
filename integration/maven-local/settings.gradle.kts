@@ -13,8 +13,8 @@ pluginManagement {
         id("com.android.application") version "9.2.1"
         id("com.android.library") version "9.2.1"
         id("com.android.kotlin.multiplatform.library") version "9.2.1"
-        id("dev.androidbroadcast.featured") version "2.0.0-alpha04-SNAPSHOT"
-        id("dev.androidbroadcast.featured.application") version "2.0.0-alpha04-SNAPSHOT"
+        id("dev.androidbroadcast.featured") version "2.0.0-alpha04"
+        id("dev.androidbroadcast.featured.application") version "2.0.0-alpha04"
     }
 }
 
