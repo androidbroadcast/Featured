@@ -60,6 +60,23 @@ public open class FeaturedExtension {
 
     internal val catalog = Catalog()
     internal var finalProduct = false
+    internal val testProfiles = mutableMapOf<String?, String>()
+
+    /**
+     * Select a catalog profile for isolated library tests. An exact JVM test or Native test link
+     * task name overrides the module-wide selection. Without a selection tests use base modes.
+     */
+    public fun testProfile(
+        name: String,
+        task: String? = null,
+    ) {
+        validateProfileName(name)
+        require(task == null || task.isNotBlank()) { "Expected a test task name" }
+        require(task !in testProfiles) { "Duplicate Featured test profile for ${task ?: "all tests"}" }
+        testProfiles[task] = name
+    }
+
+    internal fun testProfileFor(task: String): String = testProfiles[task] ?: testProfiles[null].orEmpty()
 
     /** Supply complete modes for catalog-enabled declarations in the selected graph. */
     public fun config(block: Catalog.() -> Unit) {

@@ -2,13 +2,46 @@ package dev.androidbroadcast.featured.gradle
 
 import com.android.build.api.artifact.ScopedArtifact
 import com.android.build.api.variant.AndroidComponentsExtension
+import com.android.build.api.variant.Component
+import com.android.build.api.variant.HasHostTests
 import com.android.build.api.variant.ScopedArtifacts
 import com.android.build.api.variant.Variant
 import org.gradle.api.Project
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.TaskProvider
 
 // Keep all AGP types out of the decorated plugin class on JVM-only classpaths.
+private fun Component.runtimeClasses(): FileCollection =
+    runtimeConfiguration.incoming
+        .artifactView { view ->
+            view.attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar")
+        }.files
+
+// AGP also puts the Java resources of each AAR on the Test classpath. That view can
+// contain a second copy of classes.jar. Index the selected classes once per component.
+internal fun androidTestClasses(
+    project: Project,
+    register: (String, FileCollection) -> Unit,
+) {
+    val components = project.extensions.getByType(AndroidComponentsExtension::class.java)
+    components.onVariants { variant ->
+        for (host in (variant as HasHostTests).hostTests.values) {
+            register("test" + host.name.replaceFirstChar { it.uppercase() }, host.runtimeClasses())
+        }
+    }
+}
+
+internal fun checkAndroidBindings(project: Project) {
+    val components = project.extensions.getByType(AndroidComponentsExtension::class.java)
+    components.onVariants { variant ->
+        if (!project.plugins.hasPlugin(FeaturedPlugin::class.java)) {
+            val check = checkMissingBindings(project, variant.name, variant.runtimeClasses(), application = true)
+            variant.lifecycleTasks.registerPreBuild(check)
+        }
+    }
+}
+
 internal fun wireAndroid(
     target: Project,
     extension: FeaturedExtension,
@@ -37,12 +70,7 @@ internal fun wireAndroid(
                     "dev.androidbroadcast.featured:featured-overrides:$featuredVersion",
                 )
             }
-            val artifacts =
-                variant.runtimeConfiguration.incoming
-                    .artifactView { view ->
-                        view.attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar")
-                    }.files
-            val check = verifyKeys(target, variant.name, artifacts, extension)
+            val check = verifyKeys(target, variant.name, variant.runtimeClasses(), extension)
             variant.lifecycleTasks.registerPreBuild(check)
             run {
                 val policy = applicationPolicy(target, variant.name, profile ?: ProductProfile("default"), check.flatMap { it.schema })

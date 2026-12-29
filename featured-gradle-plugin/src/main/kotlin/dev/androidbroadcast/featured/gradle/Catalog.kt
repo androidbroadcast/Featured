@@ -111,6 +111,33 @@ internal data class Selection(
     val source: String,
 )
 
+private fun List<CatalogEntry>.owners(): List<String> = map { it.owner }.distinct().sorted()
+
+private fun List<CatalogEntry>.select(
+    profile: String,
+    context: String,
+): CatalogEntry {
+    val key = first().key
+    require(all { it.owner == first().owner } && distinctBy { it.profile }.size == size) {
+        "Conflicting configs for $key from ${owners()} in $context"
+    }
+    val base = requireNotNull(singleOrNull { it.profile.isEmpty() }) { "Missing base for $key in $context" }
+    return firstOrNull { it.profile == profile } ?: base
+}
+
+// A test can see only part of a product catalog. Ignore unrelated keys and allow a missing
+// external catalog even for requireConfig(), while enforcing one owner for every visible flag.
+internal fun testModes(
+    lines: List<String>,
+    profile: String = "",
+): Map<String, Mode> {
+    val (configs, rows) = lines.partition { it.isCatalogRow() }
+    val modes = configs.map { it.configParts() }.groupBy { it.key }
+    return rows.map(FlagSchema::read).filter { it.catalog }.associate { field ->
+        field.symbol to (modes[field.key]?.select(profile, "tests")?.mode ?: Mode())
+    }
+}
+
 internal fun selectCatalog(
     fields: List<FlagSchema>,
     metadata: List<String>,
@@ -122,16 +149,11 @@ internal fun selectCatalog(
 
     val declarations = fields.associateBy { it.key }
     for ((key, rows) in configs) {
-        val owners = rows.map { it.owner }.distinct().sorted()
-        require(declarations[key]?.catalog == true) { "Unknown or non-catalog Boolean key $key configured by $owners in $context" }
-        require(owners.size == 1 && rows.distinctBy { it.profile }.size == rows.size) {
-            "Conflicting configs for $key from $owners in $context"
-        }
-        require(rows.count { it.profile.isEmpty() } == 1) { "Missing base for $key" }
+        require(declarations[key]?.catalog == true) { "Unknown or non-catalog Boolean key $key configured by ${rows.owners()} in $context" }
         rows.forEach {
             require(
                 it.profile.isEmpty() || it.profile in known,
-            ) { "Unknown profile ${it.profile} for $key from $owners in $context" }
+            ) { "Unknown profile ${it.profile} for $key from ${rows.owners()} in $context" }
         }
     }
     return fields.filter { it.catalog }.associate { field ->
@@ -141,7 +163,7 @@ internal fun selectCatalog(
                 require(!field.required) { "Missing required config for ${field.key} in $context" }
                 Selection(Mode(), "declaration")
             } else {
-                val row = rows.singleOrNull { it.profile == profile } ?: rows.single { it.profile.isEmpty() }
+                val row = rows.select(profile, context)
                 val mode = row.mode
                 Selection(mode, row.owner + "/" + row.profile.ifEmpty { "base" })
             }

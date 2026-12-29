@@ -38,6 +38,8 @@ dependencies {
 }
 ```
 
+Apply `dev.androidbroadcast.featured` to a library whose JVM tests read flags from dependencies, even if it declares no flags. Each standalone sample app needs `dev.androidbroadcast.featured.application`. See [module roles](docs/specs/2.0-alpha03/integration.md#какой-плагин-нужен-модулю) and [isolated tests](docs/specs/2.0-alpha03/integration.md#изолированные-тесты-в-alpha03).
+
 ## 2. Declare a flag
 
 In the same `build.gradle.kts`, keep the classic checkout by default. Also add the [output bindings](#configure-the-rollout) to the application before the first build.

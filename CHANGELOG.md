@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Select a catalog profile for isolated library tests with `featured { testProfile("development") }`. An optional `task` selects a single test output. The default remains the base mode. [#399](https://github.com/androidbroadcast/Featured/issues/399)
+- Apply `FeaturedBindingCheckPlugin` in shared build logic to catch missing policy bindings before running JVM tests or packaging Android applications. See [module setup](featured-gradle-plugin/README.md#checking-shared-build-logic). [#398](https://github.com/androidbroadcast/Featured/issues/398)
+
+### Fixed
+
+- Android library tests now index a published AAR's classes once, even when AGP also exposes them as Java resources. This avoids a false `Duplicate Featured key` error for transitive flags.
+
 ## [2.0.0-alpha03](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha03/) - 2026-12-28
 
 [Published to Maven Central](https://github.com/androidbroadcast/Featured/actions/runs/52330593380) with both Gradle plugin markers and Inspector. See the [release guide](docs/specs/2.0-alpha03/README.md).

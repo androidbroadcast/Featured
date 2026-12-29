@@ -37,7 +37,7 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":library"))
     implementation(project(":bridge"))
-    implementation(platform("dev.androidbroadcast.featured:featured-bom:2.0.0-alpha03"))
+    implementation(platform("dev.androidbroadcast.featured:featured-bom:2.0.0-alpha04-SNAPSHOT"))
     implementation("dev.androidbroadcast.featured:featured-core")
     implementation("dev.androidbroadcast.featured:featured-compose")
     implementation("dev.androidbroadcast.featured:featured-firebase-provider")

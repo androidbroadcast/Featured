@@ -111,7 +111,44 @@ internal class CatalogTest {
         val records = config.rows(":catalog")
         val field = declaration.copy(required = true)
         assertEquals(false, testModes(records + field.row()).getValue(field.symbol).force)
+        assertEquals(Mode(remote = "demo"), testModes(records + field.row(), "dev").getValue(field.symbol))
+        assertEquals(Mode(force = false), testModes(records + field.row(), "prod").getValue(field.symbol))
         assertNull(testModes(listOf(field.row())).getValue(field.symbol).force)
+        assertEquals(Mode(), testModes(listOf(field.row()), "dev").getValue(field.symbol))
         assertEquals(Mode(remote = "demo"), resolve(records, "dev").mode)
+    }
+
+    @Test
+    fun isolatedTestSelectsCompleteModesFromItsOwnPartialGraph() {
+        val catalog =
+            Catalog().apply {
+                "checkout" {
+                    remote("live", Resolver.AllOf, true)
+                    profile("dev") { local() }
+                    profile("prod") { force(false) }
+                }
+                "absent.in.test" { local() }
+            }
+        val rows = catalog.rows(":testCatalog") + declaration.row()
+        assertEquals(Mode(), testModes(rows.reversed(), "dev").getValue(declaration.symbol))
+        assertEquals(Mode(force = false), testModes(rows, "prod").getValue(declaration.symbol))
+        assertEquals(Mode(remote = "live", resolver = Resolver.AllOf, default = true), testModes(rows).getValue(declaration.symbol))
+        val conflict = assertFailsWith<IllegalArgumentException> { testModes(rows + catalog.rows(":other"), "dev") }
+        assertContains(conflict.message.orEmpty(), "Conflicting configs for checkout")
+    }
+
+    @Test
+    fun isolatedTestProfilesAreScopedToTheModuleAndOptionalTask() {
+        val extension = FeaturedExtension()
+        assertEquals("", extension.testProfileFor("testDebugUnitTest"))
+        extension.testProfile("dev")
+        extension.testProfile("prod", task = "testReleaseUnitTest")
+        assertEquals("dev", extension.testProfileFor("testDebugUnitTest"))
+        assertEquals("prod", extension.testProfileFor("testReleaseUnitTest"))
+        assertNull(extension.product)
+        assertFailsWith<IllegalArgumentException> { extension.testProfile("prod") }
+        assertFailsWith<IllegalArgumentException> { extension.testProfile("other", task = "testReleaseUnitTest") }
+        assertFailsWith<IllegalArgumentException> { FeaturedExtension().testProfile("../bad") }
+        assertFailsWith<IllegalArgumentException> { FeaturedExtension().testProfile("dev", task = "") }
     }
 }

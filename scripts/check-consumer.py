@@ -94,11 +94,17 @@ if args.compatibility:
     assert "Featured IR disabled" in out and "Fallback OK" in out
 
 run("binary", ":binary:publishToMavenLocal")
+reader_tasks = [":reader:testDebugUnitTest", ":reader:testReleaseUnitTest"]
+out = run("isolated-reader", *reader_tasks)
+assert "> Task :app:" not in out
+for task in reader_tasks:
+    assert f"> Task {task}" in out and f"{task} NO-SOURCE" not in out
+assert "Reusing configuration cache" in run("repeat-reader", *reader_tasks)
 app = project / "app"
 out = run("release-only", ":app:assembleProdRelease")
 assert "generateFeaturedInspector" not in out
 assert not list((app / "build").rglob("inspector-groups.txt"))
-matrix = [":app:assemble", ":app:test", ":client:test", ":client:run"]
+matrix = [":app:assemble", ":app:test", ":client:test", ":client:run", ":shared:jvmTest"]
 if sys.platform == "darwin":
     matrix.append(":shared:compileKotlinIosArm64")
 if args.ios:
@@ -107,6 +113,22 @@ if args.ios:
     matrix.append(":shared:iosSimulatorArm64Test")
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
 bytecode("on")
+
+# Switching only the test profile must invalidate the test bindings and leave both
+# the shared producer and the application's linked policy byte-for-byte unchanged.
+shared = project / "shared/build.gradle.kts"
+library_jar = project / "shared/build/libs/shared-jvm.jar"
+application_jar = project / "client/build/featured/jvmLocal/bindings.jar"
+before = (library_jar.read_bytes(), application_jar.read_bytes())
+replace(shared, 'testProfile("development")', '// base mode')
+out = run("isolated-base", ":shared:jvmTest", ":client:run", "--continue", failure=True)
+result = project / "shared/build/test-results/jvmTest/TEST-qa.shared.SharedProfileTest.xml"
+assert "Cannot change forced parameter 'shared.experiment'" in result.read_text()
+assert "JVM consumer: target=2, fixed=true, calls=1" in out
+assert before == (library_jar.read_bytes(), application_jar.read_bytes())
+replace(shared, '// base mode', 'testProfile("development")')
+run("isolated-development", ":shared:jvmTest")
+
 run("disabled", ":app:testProdStagingUnitTest", ":app:testQaDebugUnitTest", ":client:test", ":client:run", "-PwithoutIr")
 bytecode("off")
 out = run("unsupported", "run", "--info", cwd=fallback)
@@ -234,7 +256,6 @@ replace(client, "shared.target", "client.local")
 run("jvm-fixed", ":client:jar")
 
 build = app / "build.gradle.kts"
-shared = project / "shared/build.gradle.kts"
 for label, path, old, new, diagnostic in [
     ("bad-inspector", build, 'enableFor("qaDebug")', 'enableFor("debug")', "Unknown inspector variants"),
     ("bad-variant", build, 'defaultFor("prodDebug", 30)', 'defaultFor("debug", 30)', "Unknown target or variant"),

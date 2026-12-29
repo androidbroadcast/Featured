@@ -11,6 +11,10 @@ internal enum class Decision(
 @DslMarker
 public annotation class FeaturedPolicyDsl
 
+internal fun validateProfileName(name: String) {
+    require(name.matches(Regex("[a-z][A-Za-z0-9_]*"))) { "Invalid Featured profile '$name'" }
+}
+
 @FeaturedPolicyDsl
 public class ProductProfile internal constructor(
     internal val name: String,
@@ -43,7 +47,7 @@ public class ProductPolicies internal constructor() {
         name: String,
         block: ProductProfile.() -> Unit,
     ): ProductProfile {
-        require(name.matches(Regex("[a-z][A-Za-z0-9_]*"))) { "Invalid Featured profile '$name'" }
+        validateProfileName(name)
         require(name !in profiles) { "Duplicate Featured profile '$name'" }
         return ProductProfile(name).apply(block).also { profiles[name] = it }
     }

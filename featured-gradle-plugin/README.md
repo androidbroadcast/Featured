@@ -1,7 +1,8 @@
 # Featured Gradle plugin · 2.0
 
-Apply `dev.androidbroadcast.featured` to each Kotlin library that owns declarations
-and `dev.androidbroadcast.featured.application` to the application. The application
+Apply `dev.androidbroadcast.featured` to each library that declares flags, provides a catalog,
+or runs isolated tests that read flags from dependencies. Apply
+`dev.androidbroadcast.featured.application` to every application, including standalone samples. The application
 marker applies the same generator and enables application wiring even when the app
 has zero groups. Use `api` for a library exposing parameters.
 
@@ -58,6 +59,47 @@ Use `overrides { enableFor("qaDebug") }` only inside an Android application's `f
 The [producer](../integration/policies/producer/build.gradle.kts) declares Boolean keys in `flags`. A `config` block in the same or another selected module assigns a base mode and complete profile replacements. The [application](../integration/policies/consumer/app/build.gradle.kts) selects an exact profile for each variant via `profiles`. For iOS and Desktop see the [KMP launcher](../integration/policies/consumer/launcher/build.gradle.kts).
 
 A declaration without configuration uses its local default unless marked `requireConfig()`. Inline producer rules and a catalog entry cannot configure the same key. Check `build/featured/<output>/policy.txt` to see which module and profile decided the result.
+
+### Isolated library tests (alpha04 development)
+
+The test runtime has its own bindings. Use `testImplementation(project(":catalog"))` if a catalog
+is otherwise available only to the application. A [reader](../integration/maven-local/reader/build.gradle.kts)
+can run `./gradlew :reader:testDebugUnitTest` without any groups of its own.
+
+```kotlin
+featured {
+    testProfile("production")
+    testProfile("development", task = "testDebugUnitTest")
+}
+```
+
+Either line can be used alone. An exact Gradle task name overrides the module-wide choice.
+Use a JVM test task (e.g. `test`, `jvmTest`, `testDebugUnitTest`) or the Native test link task
+(e.g. `linkDebugTestIosSimulatorArm64`). This setting belongs to the library running the tests.
+Android application tests use their variant's policy. The selection never travels in a published library.
+
+Without a selection, or when a key has no rule for that profile, the base mode applies.
+An absent catalog falls back to the declaration default in isolated tests, including for `requireConfig()`.
+A profile replaces the entire mode. With `force(false)` as the base and `profile("development") { local() }`,
+development tests can set either value using `testConfigValues`. A forced mode still rejects every write.
+See the [alpha03 workaround](../docs/specs/2.0-alpha03/integration.md#изолированные-тесты-в-alpha03) for the published version.
+
+### Checking shared build logic
+
+The alpha04 development plugin provides an optional check for conventions shared by multiple modules.
+An AAR or JAR alone cannot register Gradle tasks on the consumer. Put the Featured plugin on the convention
+classpath (e.g. `implementation("dev.androidbroadcast.featured:featured-gradle-plugin:2.0.0-alpha04-SNAPSHOT")`
+in your build logic) and apply the check to each project covered by the convention.
+
+```kotlin
+apply<dev.androidbroadcast.featured.gradle.FeaturedBindingCheckPlugin>()
+```
+
+When the normal Featured plugin is missing, the check inspects Android application dependencies before
+the variant build and the runtime classpath of each isolated JVM test before execution. An unresolved
+policy call reports the output, binding class, caller and required plugin. The check skips empty test
+suites. Library assembly still allows unresolved contracts. Projects with Featured already applied
+use the normal binding tasks.
 
 ### Android Inspector (compileSdk 37)
 
