@@ -94,7 +94,11 @@ def verify_catalog():
 
     reader = build("reader", ":reader:testDebugUnitTest")
     assert "> Task :app:" not in reader and ":reader:testDebugUnitTest NO-SOURCE" not in reader
-    build("app", ":app:assembleDebug", ":app:assembleRelease")
+    build("app", ":app:assembleDebug", ":app:assembleRelease", ":app:testDebugUnitTest")
+    graph = build("debug-graph", ":app:dependencies", "--configuration", "debugRuntimeClasspath")
+    assert ":featured-overrides" in graph and ":featured-inspector" not in graph and "androidx.compose" not in graph
+    production = build("release-graph", ":app:dependencies", "--configuration", "releaseRuntimeClasspath")
+    assert ":featured-overrides" not in production and ":featured-inspector" not in production
     comparison = [":app:compareFeaturedPolicies", "-Pfeatured.before=build/featured/debug/policy.json",
                   "-Pfeatured.after=build/featured/release/policy.json"]
     build("compare", *comparison)

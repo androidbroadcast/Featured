@@ -22,9 +22,11 @@ internal fun validateProfileName(name: String) {
 public class ProductProfile internal constructor(
     internal val name: String,
 ) {
-    internal var enableOverrides = false
-        private set
+    private var explicitOverrides = false
+    internal val enableOverrides: Boolean get() = explicitOverrides || enableEditor
     internal var enableInspector = false
+        private set
+    internal var enableEditor = false
         private set
     internal val allowed = mutableMapOf<String, List<FlagMode>>()
 
@@ -52,8 +54,14 @@ public class ProductProfile internal constructor(
     }
 
     public fun overrides() {
-        require(!enableOverrides) { "Repeated overrides() in profile '$name'" }
-        enableOverrides = true
+        require(!explicitOverrides) { "Repeated overrides() in profile '$name'" }
+        explicitOverrides = true
+    }
+
+    /** Generate a QA editor factory and discover the selected groups without requiring Compose. */
+    public fun overrideEditor() {
+        require(!enableEditor) { "Repeated overrideEditor() in profile '$name'" }
+        enableEditor = true
     }
 
     public fun inspector() {

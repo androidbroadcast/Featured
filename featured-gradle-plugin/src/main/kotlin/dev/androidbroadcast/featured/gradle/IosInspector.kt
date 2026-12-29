@@ -40,6 +40,7 @@ internal fun createIosDebug(
     inspector: Boolean = true,
     overrides: Boolean = true,
     framework: Framework? = null,
+    profile: ProductProfile? = null,
 ): KotlinNativeCompilation {
     val debug = main.target.compilations.create(compilation)
     val sources = debug.defaultSourceSet
@@ -67,7 +68,8 @@ internal fun createIosDebug(
     // Include the resolved main graph both in discovery and in the actual debug compilation and link.
     debug.compileDependencyFiles += main.compileDependencyFiles
     sources.kotlin.srcDir("src/iosDebug/kotlin")
-    if (!inspector) return debug
+    val editor = profile?.enableEditor == true
+    if (!inspector && !editor) return debug
     val libraries = debug.compileDependencyFiles
     val compiler =
         configurations.detachedConfiguration(
@@ -76,6 +78,9 @@ internal fun createIosDebug(
     val suffix = name.replaceFirstChar { it.uppercase() }
     val output = project.layout.buildDirectory.dir("generated/featuredInspector/$name")
     val friends = project.layout.buildDirectory.file("featured/$name/inspector-friends.txt")
+    val extension = project.extensions.getByType(FeaturedExtension::class.java)
+    val owner = project.path
+    val product = main.target.name + framework?.name.orEmpty().replaceFirstChar { it.uppercase() }
     val generate =
         project.tasks.register("generateFeaturedInspector$suffix", GenerateNativeInspector::class.java) {
             it.group = "featured"
@@ -83,6 +88,10 @@ internal fun createIosDebug(
             it.readerClasspath.from(compiler)
             it.sources.set(output)
             it.friendIndices.set(friends)
+            it.screen.set(inspector)
+            it.localCatalog.set(project.provider { extension.catalog.rows(owner) })
+            it.profileName.set(profile?.name.orEmpty())
+            it.buildOutput.set("$owner / $product")
         }
     // Only this generated catalog can reference internal declarations from other
     // modules. Never grant the application's iosDebug sources these friend paths.
@@ -111,7 +120,12 @@ internal fun createIosDebug(
     val screen =
         project.tasks.register("generateFeaturedInspectorScreen$suffix", GenerateConfigParamTask::class.java) {
             it.outputDir.set(project.layout.buildDirectory.dir("generated/featuredInspectorScreen/$name"))
-            it.sources.set(mapOf("FeaturedInspectorScreen.kt" to inspectorScreen(overrides)))
+            it.sources.set(
+                buildMap {
+                    if (inspector) put("FeaturedInspectorScreen.kt", inspectorScreen(overrides))
+                    if (editor) put("GeneratedOverrideEditor.kt", overrideEditorSource(inspector))
+                },
+            )
         }
     sources.kotlin.srcDir(screen.flatMap { it.outputDir })
     return debug

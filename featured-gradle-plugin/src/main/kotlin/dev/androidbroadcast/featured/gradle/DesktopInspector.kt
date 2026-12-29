@@ -59,8 +59,9 @@ internal fun configureDesktop(
     // Both the inspector and local policy must see precisely the QA runtime graph.
     val check = verifyKeys(project, name, project.files(runtime, main.output.classesDirs), compiledApplication = profile != null)
     val bindings = project.files()
-    if (inspector) {
-        val generate = jvmInspector(project, name, check, overrides)
+    val generateCatalog = inspector || profile.enableEditor
+    if (generateCatalog) {
+        val generate = jvmInspector(project, name, check, overrides, inspector, profile, main.target.name.ifEmpty { "jvm" } + "Local")
         generate.configure {
             it.sources.set(output)
             it.groupsJar.set(jar)
@@ -71,8 +72,8 @@ internal fun configureDesktop(
     sourceSet.dependencies {
         if (inspector) {
             implementation("dev.androidbroadcast.featured:featured-inspector:$featuredVersion")
-            compileOnly(bindings)
         }
+        if (generateCatalog) compileOnly(bindings)
         if (overrides) implementation("dev.androidbroadcast.featured:featured-overrides:$featuredVersion")
     }
     val application = project.extensions.findByType(JavaApplication::class.java)

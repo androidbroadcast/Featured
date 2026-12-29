@@ -122,7 +122,7 @@ internal data class Selection(
 
 private fun List<CatalogEntry>.owners(): List<String> = map { it.owner }.distinct().sorted()
 
-private fun List<CatalogEntry>.select(
+internal fun List<CatalogEntry>.select(
     profile: String,
     context: String,
 ): CatalogEntry {

@@ -14,10 +14,11 @@ dependencies {
     implementation(platform(libs.featured.bom))
     implementation(libs.featured.core)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    testImplementation("junit:junit:4.13.2")
 }
 featured {
     profiles {
-        android("debug", "development")
+        android("debug", profile("development") { overrideEditor() })
         val production =
             profile("production") {
                 allowModes("demo.banner", FlagMode.FORCED_OFF)
