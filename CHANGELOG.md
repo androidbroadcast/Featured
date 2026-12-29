@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-alpha04](docs/specs/2.0-alpha04/README.md)
+
+### Added
+
+- Require catalog entries by default per producer and validate effective modes per application profile, including transitive flags and exact-key exceptions. Compare two existing builds with `compareFeaturedPolicies`. [#400](https://github.com/androidbroadcast/Featured/issues/400) · [#401](https://github.com/androidbroadcast/Featured/issues/401) · [#388](https://github.com/androidbroadcast/Featured/issues/388)
+- Use [one Featured version](integration/version-catalog/README.md) for plugin aliases, the BOM and a convention plugin in an included build. [#402](https://github.com/androidbroadcast/Featured/issues/402)
+- Build a custom QA screen with the Compose-free `OverrideEditor`. Opt in to generated group discovery with `overrideEditor()`. Review typed updates, reset groups and undo the last edit across shared sessions. [#385](https://github.com/androidbroadcast/Featured/issues/385)
+- Explain the selected build policy and masked remote candidate. Edit Boolean overrides with Auto, On and Off, filter by candidate problems or build defaults, pin favorites and follow a shared remote key. [#379](https://github.com/androidbroadcast/Featured/issues/379) · [#380](https://github.com/androidbroadcast/Featured/issues/380) · [#382](https://github.com/androidbroadcast/Featured/issues/382) · [#387](https://github.com/androidbroadcast/Featured/issues/387)
+- Opt in to host-authorized provider commands and bounded session history, compare two captures, copy redacted reports and review named JSON overrides. [#381](https://github.com/androidbroadcast/Featured/issues/381) · [#383](https://github.com/androidbroadcast/Featured/issues/383) · [#384](https://github.com/androidbroadcast/Featured/issues/384) · [#386](https://github.com/androidbroadcast/Featured/issues/386)
+- Reproduce offline provider failures in Checkout lab and measure explicit getter call sites in the QA benchmark. [#389](https://github.com/androidbroadcast/Featured/issues/389) · [#390](https://github.com/androidbroadcast/Featured/issues/390)
+- Select a catalog profile for isolated library tests with `featured { testProfile("development") }`. An optional `task` selects a single test output. The default remains the base mode. [#399](https://github.com/androidbroadcast/Featured/issues/399)
+- Apply `FeaturedBindingCheckPlugin` in shared build logic to catch missing policy bindings before running JVM tests or packaging Android applications. See [module setup](featured-gradle-plugin/README.md#checking-shared-build-logic). [#398](https://github.com/androidbroadcast/Featured/issues/398)
+
+### Fixed
+
+- Resolve iOS QA dependencies together with the application. This prevents duplicate Kotlin/Native libraries when the host and Inspector depend on different versions of the same module.
+- Android library tests now index a published AAR's classes once, even when AGP also exposes them as Java resources. This avoids a false `Duplicate Featured key` error for transitive flags.
+
 ## [2.0.0-alpha03](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha03/) - 2026-12-28
 
 [Published to Maven Central](https://github.com/androidbroadcast/Featured/actions/runs/52330593380) with both Gradle plugin markers and Inspector. See the [release guide](docs/specs/2.0-alpha03/README.md).

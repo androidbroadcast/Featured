@@ -99,19 +99,51 @@ internal fun FlagDetails(
                             } else if (state.readOnlyReason != null) {
                                 Text(state.readOnlyReason, style = typography.bodyMedium)
                             }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton({
+                                    try {
+                                        state.host.preferences.pin(row.key)
+                                    } catch (_: Exception) {
+                                        state.failure = "Couldn't save the favorite. Check preferences and retry."
+                                    }
+                                }) { Text(if (row.favorite) "Unpin favorite" else "Pin favorite") }
+                                if (state.host.reports.fields
+                                        .isNotEmpty()
+                                ) {
+                                    TextButton({ state.preview = row.report(state.host.reports) }) { Text("Preview report") }
+                                }
+                            }
                             Detail("Feature", flag.group)
                             Detail("Type", flag.type)
                             flag.declaration?.description?.let { Detail("Description", it) }
                             Section("Resolution")
+                            Text(row.explanation(), Modifier.testTag("featured-explanation"))
+                            if (row.overridden) {
+                                Detail("After reset", "${row.automatic.value.displayValue()} · ${row.automatic.source.label}")
+                            }
+                            if (state.editor.writable || row.overridden) Text(state.storageScope, style = typography.bodySmall)
                             Detail("Resolver", param.resolverPolicy().name)
-                            Detail("Build default", state.values.defaultValue(param).displayValue())
+                            Detail("Build default", row.buildDefault.displayValue())
                             Detail("Base default", param.defaultValue.displayValue())
                             Detail("Remote key", param.remoteKey ?: "None")
                             if (param.remoteKey != null) {
                                 Detail("Candidate", row.reading.candidate.label)
+                                if (row.overridden) Detail("Auto candidate", row.status.label)
+                                row.candidateValue?.let { Detail("Typed candidate", it.displayValue()) }
+                                TextButton({
+                                    state.filterBy(InspectorFilter(remoteKey = param.remoteKey))
+                                }) { Text("Show all with this remote key") }
+                            } else {
+                                Text("No remote key in this build.", style = typography.bodySmall)
+                            }
+                            if (state.editor.writable) {
+                                TextButton({ state.reviewReset(flag.group) }, enabled = !state.pending) { Text("Reset group") }
                             }
                             flag.declaration?.let {
                                 Section("Declaration")
+                                it.output?.let { output -> Detail("Output", output) }
+                                it.profile?.let { profile -> Detail("Profile", profile) }
+                                it.origin?.let { origin -> Detail("Rule", origin) }
                                 Detail("Property", it.path.substringAfterLast('.'))
                                 Detail("Getter", "${it.getter}()")
                                 val packageName = it.path.substringBeforeLast('.').substringBeforeLast('.', "")
@@ -162,7 +194,8 @@ internal fun EditOverride(
     val param = row.flag.param
     val current = row.reading.value
     var input by remember(param) { mutableStateOf(current.toString()) }
-    val valid = param.parseOverride(input) != null
+    var auto by remember(param) { mutableStateOf(current is Boolean && !row.overridden) }
+    val valid = auto || param.parseOverride(input) != null
 
     fun dismiss() {
         if (!state.pending) {
@@ -183,16 +216,20 @@ internal fun EditOverride(
             ) {
                 Text("${param.key} · ${row.flag.type}", style = MaterialTheme.typography.titleSmall)
                 if (current is Boolean) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        for (value in listOf("true", "false")) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((label, value) in listOf("Auto" to null, "On" to "true", "Off" to "false")) {
                             FilterChip(
-                                selected = value == input,
-                                onClick = { input = value },
-                                label = { Text(value) },
+                                selected = if (value == null) auto else !auto && value == input,
+                                onClick = {
+                                    auto = value == null
+                                    if (value != null) input = value
+                                },
+                                label = { Text(label) },
                                 enabled = !state.pending,
                             )
                         }
                     }
+                    Text("Auto follows the resolver. On and Off store an explicit value.")
                 } else {
                     OutlinedTextField(
                         value = input,
@@ -212,7 +249,12 @@ internal fun EditOverride(
                 }
             }
         },
-        confirmButton = { TextButton({ state.save(param, input) }, enabled = valid && !state.pending) { Text("Save") } },
+        confirmButton = {
+            TextButton(
+                { state.save(param, input.takeUnless { auto }) },
+                enabled = valid && !state.pending,
+            ) { Text("Save") }
+        },
         dismissButton = { TextButton(::dismiss, enabled = !state.pending) { Text("Cancel") } },
     )
 }
@@ -226,7 +268,7 @@ private val CandidateStatus.label: String
             else -> name.lowercase().replaceFirstChar { it.uppercase() }
         }
 
-private fun Any.displayValue(): String = if (this == "") "(empty string)" else toString()
+internal fun Any.displayValue(): String = if (this == "") "(empty string)" else toString()
 
 internal fun Any.preview(): String {
     val value = displayValue()

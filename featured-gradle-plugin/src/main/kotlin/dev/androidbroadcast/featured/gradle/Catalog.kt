@@ -8,6 +8,14 @@ internal data class Mode(
     val remote: String? = null,
     val resolver: Resolver = Resolver.Standard,
 ) {
+    val kind: FlagMode get() =
+        when {
+            force == true -> FlagMode.FORCED_ON
+            force == false -> FlagMode.FORCED_OFF
+            remote != null && resolver != Resolver.DefaultOnly -> FlagMode.REMOTE
+            else -> FlagMode.LOCAL
+        }
+
     val decision get() =
         when (force) {
             true -> Decision.ON
@@ -109,7 +117,35 @@ internal fun String.configParts(): CatalogEntry {
 internal data class Selection(
     val mode: Mode,
     val source: String,
+    val replacement: Boolean = false,
 )
+
+private fun List<CatalogEntry>.owners(): List<String> = map { it.owner }.distinct().sorted()
+
+internal fun List<CatalogEntry>.select(
+    profile: String,
+    context: String,
+): CatalogEntry {
+    val key = first().key
+    require(all { it.owner == first().owner } && distinctBy { it.profile }.size == size) {
+        "Conflicting configs for $key from ${owners()} in $context"
+    }
+    val base = requireNotNull(singleOrNull { it.profile.isEmpty() }) { "Missing base for $key in $context" }
+    return firstOrNull { it.profile == profile } ?: base
+}
+
+// A test can see only part of a product catalog. Ignore unrelated keys and allow a missing
+// external catalog even for requireConfig(), while enforcing one owner for every visible flag.
+internal fun testModes(
+    lines: List<String>,
+    profile: String = "",
+): Map<String, Mode> {
+    val (configs, rows) = lines.partition { it.isCatalogRow() }
+    val modes = configs.map { it.configParts() }.groupBy { it.key }
+    return rows.map(FlagSchema::read).filter { it.catalog }.associate { field ->
+        field.symbol to (modes[field.key]?.select(profile, "tests")?.mode ?: Mode())
+    }
+}
 
 internal fun selectCatalog(
     fields: List<FlagSchema>,
@@ -117,34 +153,39 @@ internal fun selectCatalog(
     profile: String,
     known: Set<String>,
     context: String,
+    allowed: Map<String, List<FlagMode>> = emptyMap(),
 ): Map<String, Selection> {
     val configs = metadata.map { it.configParts() }.groupBy { it.key }
 
     val declarations = fields.associateBy { it.key }
     for ((key, rows) in configs) {
-        val owners = rows.map { it.owner }.distinct().sorted()
-        require(declarations[key]?.catalog == true) { "Unknown or non-catalog Boolean key $key configured by $owners in $context" }
-        require(owners.size == 1 && rows.distinctBy { it.profile }.size == rows.size) {
-            "Conflicting configs for $key from $owners in $context"
-        }
-        require(rows.count { it.profile.isEmpty() } == 1) { "Missing base for $key" }
+        require(declarations[key]?.catalog == true) { "Unknown or non-catalog Boolean key $key configured by ${rows.owners()} in $context" }
         rows.forEach {
             require(
                 it.profile.isEmpty() || it.profile in known,
-            ) { "Unknown profile ${it.profile} for $key from $owners in $context" }
+            ) { "Unknown profile ${it.profile} for $key from ${rows.owners()} in $context" }
         }
     }
-    return fields.filter { it.catalog }.associate { field ->
+    for (key in allowed.keys.filter { it.isNotEmpty() }.sorted()) {
+        require(declarations[key]?.catalog == true) { "Unknown or non-catalog Boolean key $key in allowModes for $context" }
+    }
+    return fields.filter { it.catalog }.sortedBy { it.key }.associate { field ->
         val rows = configs[field.key]
         val selection =
             if (rows == null) {
-                require(!field.required) { "Missing required config for ${field.key} in $context" }
+                require(!field.required) { "Missing required config for ${field.key} in $context (owner ${field.path})" }
                 Selection(Mode(), "declaration")
             } else {
-                val row = rows.singleOrNull { it.profile == profile } ?: rows.single { it.profile.isEmpty() }
+                val row = rows.select(profile, context)
                 val mode = row.mode
-                Selection(mode, row.owner + "/" + row.profile.ifEmpty { "base" })
+                Selection(mode, row.owner + "/" + row.profile.ifEmpty { "base" }, row.profile.isNotEmpty())
             }
+        val rule = allowed[field.key] ?: allowed[""]
+        require(rule == null || selection.mode.kind in rule) {
+            "Featured ${field.key} (owner ${field.path}) in $context selected ${selection.mode.kind} " +
+                "${selection.mode.display(field.default)} from ${selection.source}, violates " +
+                "allowModes${if (field.key in allowed) " for ${field.key}" else ""} $rule"
+        }
         field.symbol to selection
     }
 }

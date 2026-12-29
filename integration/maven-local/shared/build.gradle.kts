@@ -17,19 +17,22 @@ kotlin {
     iosSimulatorArm64()
     sourceSets {
         commonMain.dependencies {
-            api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03")
+            api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
         }
         commonTest.dependencies {
+            implementation(project(":test-catalog"))
             implementation(kotlin("test"))
-            implementation("dev.androidbroadcast.featured:featured-testing:2.0.0-alpha03")
+            implementation("dev.androidbroadcast.featured:featured-testing:2.0.0-alpha04")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
     }
 }
 featured {
+    testProfile("development")
     packageName = "qa.shared"
     visibility = FeaturedVisibility.PUBLIC
     flags("SharedFlags") {
+        "experiment"(key = "shared.experiment", default = false)
         "targetNumber"(key = "shared.target", default = 0) {
             defaultFor(target("android"), 1)
             defaultFor(target("jvm"), 2)

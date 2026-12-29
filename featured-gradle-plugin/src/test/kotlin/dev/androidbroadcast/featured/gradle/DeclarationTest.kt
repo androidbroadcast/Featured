@@ -192,6 +192,27 @@ internal class DeclarationTest {
     }
 
     @Test
+    fun inspectorEmitsOnlyTheSelectedCatalogOriginAndExplicitBuildInformation() {
+        val field = FlagSchema("demo.Flags", "banner", "demo.banner", "Boolean", "isBanner", null, "false", null, Resolver.Standard, true)
+        val catalog =
+            Catalog().apply {
+                "demo.banner" {
+                    remote("internal_remote")
+                    profile("development") { local() }
+                }
+            }
+        val rows = listOf(field.row()) + catalog.rows(":rules")
+        val source = inspectorDeclarations(rows, "public", ":app / debug", "development")
+        assertContains(source, "profile development from :rules")
+        assertContains(source, ":app / debug")
+        assertFalse("internal_remote" in source)
+        assertContains(inspectorDeclarations(rows, "public", ":app / release", "production"), "base from :rules")
+        assertFalse("development" in inspectorDeclarations(rows, "private"))
+        assertContains(nativeInspectorSource(listOf("demo/Flags"), false), "GeneratedOverrideGroups")
+        assertFalse("compose" in overrideEditorSource(false))
+    }
+
+    @Test
     fun largeInspectorCatalogKeepsEveryDeclarationAcrossGeneratedMethods() {
         val rows =
             (0..256).map { index ->

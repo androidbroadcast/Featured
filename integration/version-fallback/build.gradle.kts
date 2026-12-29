@@ -1,12 +1,12 @@
 plugins {
     id("org.jetbrains.kotlin.jvm")
-    id("dev.androidbroadcast.featured") version "2.0.0-alpha03"
+    id("dev.androidbroadcast.featured") version "2.0.0-alpha04"
     application
 }
 kotlin { jvmToolchain(17) }
 application { mainClass.set("fallback.MainKt") }
 dependencies {
-    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03")
+    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
 }
 featured {
     packageName = "fallback"

@@ -35,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,7 @@ internal fun FlagList(
     val resultCount = visible.values.sumOf { it.size }
     val focus = LocalFocusManager.current
     val canReset = state.readOnlyReason == null && overrideCount > 0
+    val canUndo by state.editor.canUndo.collectAsState()
     var collapsed by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val short = layout != FlagListLayout.Full
     val inlineResults = layout == FlagListLayout.InlineResults
@@ -138,6 +140,7 @@ internal fun FlagList(
                         state.readOnlyReason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         Filters(groups, filter, onFilterChange, overrideCount, Modifier.fillMaxWidth())
                         if (canReset) ResetButton(state)
+                        TextButton({ state.panel = Panel.Filters }) { Text("Tools") }
                     }
                 }
                 // Let rows scroll behind the system bar, with room to bring the last one fully into view.
@@ -172,6 +175,7 @@ internal fun FlagList(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
+                TextButton({ state.panel = Panel.Filters }) { Text("Tools") }
                 if (canReset) ResetButton(state)
             }
             state.readOnlyReason?.let {
@@ -205,11 +209,29 @@ internal fun FlagList(
                 if (layout == FlagListLayout.InlineFilters) {
                     Filters(groups, filter, onFilterChange, overrideCount, Modifier.widthIn(max = 320.dp))
                 }
-                if (short && canReset) ResetButton(state)
+                if (short) {
+                    TextButton({ state.panel = Panel.Filters }) { Text("Tools") }
+                    if (canReset) ResetButton(state)
+                }
             }
         }
         if (!short) {
             Filters(groups, filter, onFilterChange, overrideCount, Modifier.fillMaxWidth())
+            if (canUndo || filter.additional.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        filter.additional,
+                        Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    if (filter.active && visible.isNotEmpty()) {
+                        TextButton({ onFilterChange(InspectorFilter()) }) { Text("Clear filters") }
+                    }
+                    if (canUndo) TextButton(state::undo, enabled = !state.pending) { Text("Undo") }
+                }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (!inlineResults) Results(Modifier.weight(1f).fillMaxWidth())
@@ -218,7 +240,7 @@ internal fun FlagList(
 
 @Composable
 private fun ResetButton(state: InspectorState) {
-    TextButton({ state.confirmReset = true }, enabled = !state.pending) { Text("Reset all") }
+    TextButton({ state.reviewReset() }, enabled = !state.pending) { Text("Reset all") }
 }
 
 @Composable
@@ -339,6 +361,7 @@ private fun FlagRow(
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(param.key, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (row.favorite) Text("★ Favorite", style = MaterialTheme.typography.labelSmall, color = colors.primary)
             val preview = current.preview()
             val source = row.reading.source.label
             // A long value can shrink, but its source should stay visible.

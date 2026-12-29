@@ -34,6 +34,11 @@ def read_version(root: Path) -> str:
 
 
 def check_featured_pins(project: Path, version: str) -> None:
+    catalog = project / "gradle/libs.versions.toml"
+    if catalog.exists():
+        versions = re.findall(r'^featured\s*=\s*"([^"]+)"', catalog.read_text(), re.MULTILINE)
+        if versions != [version]:
+            raise ValueError(f"{catalog}: expected one featured version {version}, found {versions}")
     for script in sorted(project.rglob("*.kts")):
         text = script.read_text()
         for pattern in (_PLUGIN_PIN, _DEPENDENCY_PIN):

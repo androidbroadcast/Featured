@@ -25,16 +25,26 @@ internal fun jvmInspector(
     name: String,
     check: TaskProvider<VerifyFeaturedKeys>,
     allowOverrides: Boolean,
+    screen: Boolean,
+    profile: ProductProfile?,
+    output: String,
 ): TaskProvider<GenerateFeaturedInspector> {
     val index = project.layout.buildDirectory.file("featured/$name/inspector-groups.txt")
     check.configure { it.inspectorIndex.set(index) }
     val suffix = name.replaceFirstChar { it.uppercase() }
+    val extension = project.extensions.getByType(FeaturedExtension::class.java)
+    val owner = project.path
     return project.tasks.register("generateFeaturedInspector$suffix", GenerateFeaturedInspector::class.java) {
         it.group = "featured"
         it.dependencyGroups.set(check.flatMap { task -> task.inspectorIndex })
         it.schema.set(check.flatMap { task -> task.schema })
         it.localGroups.convention(emptyList())
         it.allowOverrides.set(allowOverrides)
+        it.screen.set(screen)
+        it.editor.set(profile?.enableEditor == true)
+        it.profileName.set(profile?.name.orEmpty())
+        it.buildOutput.set("$owner / $output")
+        it.localCatalog.set(project.provider { extension.catalog.rows(owner) })
     }
 }
 
@@ -52,6 +62,16 @@ public abstract class GenerateFeaturedInspector : DefaultTask() {
 
     @get:Input public abstract val allowOverrides: Property<Boolean>
 
+    @get:Input public abstract val screen: Property<Boolean>
+
+    @get:Input public abstract val editor: Property<Boolean>
+
+    @get:Input public abstract val profileName: Property<String>
+
+    @get:Input public abstract val buildOutput: Property<String>
+
+    @get:Input public abstract val localCatalog: ListProperty<String>
+
     @get:OutputFile public abstract val groupsJar: RegularFileProperty
 
     @get:OutputDirectory public abstract val sources: DirectoryProperty
@@ -60,15 +80,23 @@ public abstract class GenerateFeaturedInspector : DefaultTask() {
     public fun generate() {
         val groups = dependencyGroups.get().asFile.readLines() + localGroups.get()
         val output = groupsJar.get().asFile
+        val withScreen = screen.get()
+        val className = groupsClass(withScreen)
         JarOutputStream(output.outputStream().buffered()).use { jar ->
-            jar.putNextEntry(JarEntry("$GROUPS_CLASS.class").apply { time = 0 })
-            jar.write(inspectorGroupsBytecode(groups))
+            jar.putNextEntry(JarEntry("$className.class").apply { time = 0 })
+            jar.write(inspectorGroupsBytecode(groups, className))
         }
-        sources
-            .get()
-            .file("GeneratedFeaturedInspector.kt")
-            .asFile
-            .writeText(inspectorScreen(allowOverrides.get()) + inspectorDeclarations(schema.get().asFile.readLines(), "private"))
+        val dir = sources.get().asFile
+        val screenFile = dir.resolve("GeneratedFeaturedInspector.kt")
+        if (withScreen) {
+            val rows = schema.get().asFile.readLines() + localCatalog.get()
+            val declarations = inspectorDeclarations(rows, "private", buildOutput.get(), profileName.get())
+            screenFile.writeText(inspectorScreen(allowOverrides.get()) + declarations)
+        } else {
+            screenFile.delete()
+        }
+        val editorFile = dir.resolve("GeneratedOverrideEditor.kt")
+        if (editor.get()) editorFile.writeText(overrideEditorSource(withScreen)) else editorFile.delete()
     }
 }
 
@@ -86,10 +114,11 @@ internal fun inspectorScreen(allowOverrides: Boolean): String =
     internal fun FeatureFlagsDebugScreen(
         configValues: ConfigValues,
         modifier: Modifier = Modifier,
+        host: InspectorHost? = null,
     ) {
         val groups = remember { GeneratedInspectorGroups.groups() }
         val declarations = remember { generatedInspectorDeclarations() }
-        FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides = $allowOverrides, declarations = declarations)
+        FeatureFlagsDebugScreen(configValues, groups, modifier, allowOverrides = $allowOverrides, declarations = declarations, host = host)
     }
     """.trimIndent()
 
@@ -98,8 +127,11 @@ internal fun inspectorScreen(allowOverrides: Boolean): String =
 internal fun inspectorDeclarations(
     rows: List<String>,
     visibility: String,
+    output: String = "",
+    profile: String = "",
 ): String =
     buildString {
+        val catalogs = rows.filter { it.isCatalogRow() }.map { it.configParts() }.groupBy { it.key }
         val chunks =
             rows
                 .filterNot { it.isCatalogRow() }
@@ -119,8 +151,31 @@ internal fun inspectorDeclarations(
             appendLine("private fun MutableMap<String, InspectorDeclaration>.declarations$index() {")
             for (field in fields) {
                 val description = field.description?.quoted() ?: "null"
+                val origin =
+                    when {
+                        !field.catalog -> {
+                            "producer"
+                        }
+
+                        profile.isEmpty() -> {
+                            null
+                        }
+
+                        else -> {
+                            catalogs[field.key]?.select(profile, output)?.let { row ->
+                                if (row.profile.isEmpty()) "base from ${row.owner}" else "profile ${row.profile} from ${row.owner}"
+                            } ?: "declaration"
+                        }
+                    }
+                val build =
+                    if (output.isEmpty()) {
+                        ""
+                    } else {
+                        ", ${output.quoted()}, ${profile.takeIf { it.isNotEmpty() }?.quoted()}, ${origin?.quoted()}"
+                    }
                 appendLine(
-                    "    put(${field.key.quoted()}, InspectorDeclaration(${field.path.quoted()}, ${field.getter.quoted()}, $description))",
+                    "    put(${field.key.quoted()}, InspectorDeclaration(" +
+                        "${field.path.quoted()}, ${field.getter.quoted()}, $description$build))",
                 )
             }
             appendLine("}")
@@ -135,14 +190,34 @@ internal fun inspectorLabels(groups: Collection<String>): Map<String, String> {
     }
 }
 
-private const val GROUPS_CLASS = "dev/androidbroadcast/featured/inspector/GeneratedInspectorGroups"
+internal fun groupsClass(screen: Boolean): String =
+    if (screen) {
+        "dev/androidbroadcast/featured/inspector/GeneratedInspectorGroups"
+    } else {
+        "dev/androidbroadcast/featured/overrides/GeneratedOverrideGroups"
+    }
+
+internal fun overrideEditorSource(screen: Boolean): String =
+    """
+    package dev.androidbroadcast.featured.overrides
+
+    import dev.androidbroadcast.featured.ConfigValues
+    import ${groupsClass(screen).replace('/', '.')}
+
+    internal fun ConfigValues.overrideEditor(): OverrideEditor =
+        OverrideEditor(this, ${groupsClass(screen).substringAfterLast('/')}.groups())
+    """.trimIndent()
+
 private const val MAP = "java/util/LinkedHashMap"
 
 // Link the actual Kotlin objects selected by Gradle, including internal groups and transitive
 // implementation dependencies that aren't on the application's Kotlin compile classpath.
-private fun inspectorGroupsBytecode(groups: List<String>): ByteArray {
+private fun inspectorGroupsBytecode(
+    groups: List<String>,
+    className: String,
+): ByteArray {
     val writer = ClassWriter(ClassWriter.COMPUTE_MAXS)
-    writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL, GROUPS_CLASS, null, "java/lang/Object", null)
+    writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL, className, null, "java/lang/Object", null)
     val method =
         writer.visitMethod(
             Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC,

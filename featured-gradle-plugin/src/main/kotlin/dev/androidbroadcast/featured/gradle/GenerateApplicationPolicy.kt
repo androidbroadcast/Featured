@@ -6,6 +6,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
@@ -38,10 +39,12 @@ internal fun applicationPolicy(
         it.group = "featured"
         it.context.set("$owner / $output / ${profile.name}")
         it.profileName.set(profile.name)
+        it.allowed.set(profile.allowed)
         it.known.set(known)
         it.localCatalog.set(project.provider { extension.catalog.rows(owner) })
         it.schema.set(schema)
         it.report.set(directory.map { dir -> dir.file("policy.txt") })
+        it.decisions.set(directory.map { dir -> dir.file("policy.json") })
         if (native) {
             it.sources.set(directory.map { dir -> dir.dir("bindings") })
         } else {
@@ -56,6 +59,8 @@ public abstract class GenerateApplicationPolicy : DefaultTask() {
 
     @get:Input public abstract val profileName: Property<String>
 
+    @get:Input public abstract val allowed: MapProperty<String, List<FlagMode>>
+
     @get:Input public abstract val localCatalog: ListProperty<String>
 
     @get:Input public abstract val known: SetProperty<String>
@@ -65,6 +70,8 @@ public abstract class GenerateApplicationPolicy : DefaultTask() {
     public abstract val schema: RegularFileProperty
 
     @get:OutputFile public abstract val report: RegularFileProperty
+
+    @get:OutputFile public abstract val decisions: RegularFileProperty
 
     @get:Optional
     @get:OutputFile
@@ -83,7 +90,8 @@ public abstract class GenerateApplicationPolicy : DefaultTask() {
                 .readLines()
                 .partition { it.isCatalogRow() }
         val fields = rows.map(FlagSchema::read)
-        val selections = selectCatalog(fields, catalog + localCatalog.get(), profileName.get(), known.get(), context.get())
+        val selections = selectCatalog(fields, catalog + localCatalog.get(), profileName.get(), known.get(), context.get(), allowed.get())
+        decisions.get().asFile.writeText(policyReport(context.get(), fields, selections))
         val modes = selections.mapValues { it.value.mode }
         if (jar.isPresent) writeBindings(jar.get().asFile, modes)
         if (sources.isPresent) {

@@ -14,7 +14,11 @@ import androidx.compose.ui.test.performTextReplacement
 import dev.androidbroadcast.featured.exerciseEqualOverride
 import dev.androidbroadcast.featured.exerciseFlagDetails
 import dev.androidbroadcast.featured.exerciseInspector
+import dev.androidbroadcast.featured.exerciseInspectorTools
+import dev.androidbroadcast.featured.exercisePresetExchange
+import dev.androidbroadcast.featured.exerciseProviderLab
 import dev.androidbroadcast.featured.exerciseReadOnlyInspector
+import dev.androidbroadcast.featured.exerciseReportCopy
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -28,6 +32,33 @@ class InspectorEditingTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     @get:Rule val files = TemporaryFolder()
+
+    @Test
+    fun presetRoundTripAndHiddenGroupReset() {
+        ui.exercisePresetExchange(files.root.resolve("preset.flags").absolutePath) { content ->
+            ui.runOnIdle { ui.activity.setContent(content = content) }
+        }
+    }
+
+    @Test
+    fun clipboardReceivesOnlyTheReviewedReport() {
+        ui.exerciseReportCopy { content ->
+            ui.runOnIdle { ui.activity.setContent(content = content) }
+        }
+    }
+
+    @Test
+    fun diagnosticControlsAndPresets() {
+        awaitText("Limit: 30")
+        ui.exerciseInspectorTools()
+    }
+
+    @Test
+    fun offlineRecovery() {
+        awaitText("Limit: 30")
+        ui.exerciseProviderLab()
+        awaitText("Limit: 30")
+    }
 
     @Test
     fun writesRequireBothTheProfileAndAStore() {

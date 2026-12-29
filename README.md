@@ -2,13 +2,13 @@
 
 Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flags that work offline. Start with a local default, then roll out a feature remotely without changing the Kotlin code that reads it.
 
-**[2.0.0-alpha03 on Maven Central](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha03/)** · [Android integration](docs/specs/2.0-alpha03/integration.md) · [Migration from alpha02](docs/specs/2.0-alpha03/integration.md#миграция-с-alpha02)
+**[Featured 2.0.0-alpha04](docs/specs/2.0-alpha04/README.md)** · [Android integration](integration/version-catalog/README.md) · [Custom QA UI](featured-overrides/README.md#build-your-own-override-ui) · [Inspector](featured-inspector/README.md)
 
-[Documentation](docs/specs/2.0-alpha03/README.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
+[Documentation](docs/specs/2.0-alpha04/README.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
 A feature declares a flag once. A catalog in the feature or a separate module selects its behavior. Each application maps its outputs to profiles. The same compiled library can use a remote flag in debug and a fixed value in release.
 
-Use `2.0.0-alpha03` for both Gradle plugins, the BOM and all libraries. Rebuild every producer and consumer when upgrading. The metadata format changed in alpha03.
+Use `2.0.0-alpha04` for both Gradle plugins, the BOM and all libraries. Rebuild every producer and consumer when upgrading. See [the alpha03 integration guide](docs/specs/2.0-alpha03/integration.md) for the previous release.
 
 ## 1. Add Featured
 
@@ -18,11 +18,11 @@ In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-
 
 ```kotlin
 plugins {
-    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha03"
+    id("dev.androidbroadcast.featured.application") version "2.0.0-alpha04"
 }
 
 dependencies {
-    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03")
+    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
 }
 ```
 
@@ -30,13 +30,15 @@ dependencies {
 
 ```kotlin
 plugins {
-    id("dev.androidbroadcast.featured") version "2.0.0-alpha03"
+    id("dev.androidbroadcast.featured") version "2.0.0-alpha04"
 }
 
 dependencies {
-    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha03")
+    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
 }
 ```
+
+Apply `dev.androidbroadcast.featured` to a library whose JVM tests read flags from dependencies, even if it declares no flags. Each standalone sample app needs `dev.androidbroadcast.featured.application`. See [module roles](docs/specs/2.0-alpha03/integration.md#какой-плагин-нужен-модулю) and [isolated tests](docs/specs/2.0-alpha04/README.md#модульные-тесты).
 
 ## 2. Declare a flag
 
@@ -114,6 +116,11 @@ val development = profile("development") {
 android("debug", development)
 ```
 
+For a custom debug menu, use [`overrideEditor()`](featured-overrides/README.md#build-your-own-override-ui)
+in the development profile. It supplies the selected groups, live rows, previews and undo
+without requiring Compose. The [standalone Android example](integration/version-catalog/README.md)
+also shows how to share one version between the application and its convention plugins.
+
 ## Configure the rollout
 
 Only an explicit force can make a flag constant. For branch removal, keep the generated
@@ -132,6 +139,11 @@ featured {
 ```
 
 Debug uses the development profile and reads `checkout_enabled`. Release uses the base `force(false)`. A profile replaces the complete mode, including any remote key and resolver. See [catalog resolution and iOS/Desktop bindings](docs/specs/2.0/dsl.md). The build report at `app/build/featured/release/policy.txt` identifies the selected source for each flag.
+
+Use [`requireConfigByDefault()` and `allowModes`](docs/specs/2.0-alpha04/README.md#проверка-каталога-и-профиля)
+to catch missing entries and disallowed release decisions before packaging. The
+[`compareFeaturedPolicies` task](docs/specs/2.0-alpha04/README.md#сравнение-двух-выходов)
+compares two previously built outputs by application key.
 
 ## How it works
 

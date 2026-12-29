@@ -45,6 +45,7 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.ui.core)
             implementation(projects.featuredOverrides)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
         }

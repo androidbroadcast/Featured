@@ -40,8 +40,13 @@ internal fun createIosDebug(
     inspector: Boolean = true,
     overrides: Boolean = true,
     framework: Framework? = null,
+    profile: ProductProfile? = null,
 ): KotlinNativeCompilation {
     val debug = main.target.compilations.create(compilation)
+    // Let Kotlin inherit main's complete dependency graph (including commonMain and iosMain)
+    // before Gradle selects versions. Appending resolved KLIBs can duplicate a library when
+    // the inspector and the application request different versions.
+    debug.associateWith(main)
     val sources = debug.defaultSourceSet
     val name = sources.name
     // The compilation includes APIs inherited from commonMain and iosMain. Kotlin/Native checks
@@ -50,9 +55,6 @@ internal fun createIosDebug(
     configurations
         .getByName(sources.apiConfigurationName)
         .extendsFrom(configurations.getByName(main.apiConfigurationName))
-    configurations
-        .getByName(sources.implementationConfigurationName)
-        .extendsFrom(configurations.getByName(main.defaultSourceSet.implementationConfigurationName))
     sources.dependencies {
         api(main.output.classesDirs)
         if (inspector) {
@@ -63,11 +65,9 @@ internal fun createIosDebug(
         if (overrides) implementation("dev.androidbroadcast.featured:featured-overrides:$featuredVersion")
     }
 
-    // The target source set alone omits implementation dependencies inherited from commonMain and iosMain.
-    // Include the resolved main graph both in discovery and in the actual debug compilation and link.
-    debug.compileDependencyFiles += main.compileDependencyFiles
     sources.kotlin.srcDir("src/iosDebug/kotlin")
-    if (!inspector) return debug
+    val editor = profile?.enableEditor == true
+    if (!inspector && !editor) return debug
     val libraries = debug.compileDependencyFiles
     val compiler =
         configurations.detachedConfiguration(
@@ -76,6 +76,9 @@ internal fun createIosDebug(
     val suffix = name.replaceFirstChar { it.uppercase() }
     val output = project.layout.buildDirectory.dir("generated/featuredInspector/$name")
     val friends = project.layout.buildDirectory.file("featured/$name/inspector-friends.txt")
+    val extension = project.extensions.getByType(FeaturedExtension::class.java)
+    val owner = project.path
+    val product = main.target.name + framework?.name.orEmpty().replaceFirstChar { it.uppercase() }
     val generate =
         project.tasks.register("generateFeaturedInspector$suffix", GenerateNativeInspector::class.java) {
             it.group = "featured"
@@ -83,6 +86,10 @@ internal fun createIosDebug(
             it.readerClasspath.from(compiler)
             it.sources.set(output)
             it.friendIndices.set(friends)
+            it.screen.set(inspector)
+            it.localCatalog.set(project.provider { extension.catalog.rows(owner) })
+            it.profileName.set(profile?.name.orEmpty())
+            it.buildOutput.set("$owner / $product")
         }
     // Only this generated catalog can reference internal declarations from other
     // modules. Never grant the application's iosDebug sources these friend paths.
@@ -111,7 +118,12 @@ internal fun createIosDebug(
     val screen =
         project.tasks.register("generateFeaturedInspectorScreen$suffix", GenerateConfigParamTask::class.java) {
             it.outputDir.set(project.layout.buildDirectory.dir("generated/featuredInspectorScreen/$name"))
-            it.sources.set(mapOf("FeaturedInspectorScreen.kt" to inspectorScreen(overrides)))
+            it.sources.set(
+                buildMap {
+                    if (inspector) put("FeaturedInspectorScreen.kt", inspectorScreen(overrides))
+                    if (editor) put("GeneratedOverrideEditor.kt", overrideEditorSource(inspector))
+                },
+            )
         }
     sources.kotlin.srcDir(screen.flatMap { it.outputDir })
     return debug

@@ -16,7 +16,8 @@ KEYS = EXPERIMENTS | {"promo.banner", "checkout.limit", "checkout.timeout", "che
 EXPERIMENT_UI = {"New checkout", "Restricted preview", "FEATURED   /   CHECKOUT", "new-checkout"}
 CONTROL_UI = {"Classic checkout", "Standard access", "FEATURED   /   2.0", "classic-checkout", "Free shipping"}
 TOOLS = {"Inspect feature flags", "Close inspector", "Search flags", "Flag details",
-         "Overrides only", "Edit override", "Reset all"}
+         "Overrides only", "Edit override", "Reset all", "Reset simulation", "Review import",
+         "Undo last edit", "Preview report", "Capture A", "Capture B"}
 QA_PACKAGES = {"dev.androidbroadcast.featured." + name for name in ("inspector", "overrides", "testing")}
 
 
@@ -39,6 +40,20 @@ def verify_policy(build, output, debug, schema=None):
             f"{output}: unexpected decisions {decisions}")
 
 
+def compare_outputs(module, before, after):
+    root = SAMPLE.parent
+    subprocess.run([str(root / "gradlew"), f":sample:{module}:compareFeaturedPolicies",
+                    f"-Pfeatured.before=build/featured/{before}/policy.json",
+                    f"-Pfeatured.after=build/featured/{after}/policy.json"], cwd=root, check=True)
+    header, target, *rows = (SAMPLE / module / "build/featured/comparison.txt").read_text().splitlines()
+    require(f" / {before} / debug" in header and f" / {after} / release" in target, "Wrong outputs")
+    for key in EXPERIMENTS:
+        require(any(row.startswith(f'CHANGED "{key}"') and "dynamic()" in row and "force(false)" in row
+                    and "[profile]" in row for row in rows), f"Missing change for {key}")
+    require(any(row.startswith('UNCHANGED "promo.banner"') and "dynamic()" in row and "[base]" in row
+                for row in rows), "Unexpected change to the rollout")
+
+
 def verify_code(label, code, debug, native=False, ui_only=False):
     def contains(text):
         return text.encode() in code or (native and text.encode("utf-16le") in code)
@@ -48,11 +63,14 @@ def verify_code(label, code, debug, native=False, ui_only=False):
     for text in EXPERIMENT_UI | (set() if ui_only else TOOLS):
         require(contains(text) == debug, f"{label}: unexpected presence or absence of {text!r}")
     if not debug:
+        for marker in ("bench.tracing", "bench/tracing", "ReadTrace", "sample1in100"):
+            require(not contains(marker), f"{label}: leaked tracing experiment {marker}")
         for package in QA_PACKAGES:
             require(not contains(package) and not contains(package.replace(".", "/")), f"{label}: leaked {package}")
 
 
 def check_android():
+    compare_outputs("android-app", "debug", "release")
     build = SAMPLE / "android-app/build"
     outputs = build / "outputs"
     tool = find_dexdump()
@@ -72,6 +90,7 @@ def check_android():
 
 
 def check_desktop():
+    compare_outputs("desktop", "jvmLocal", "jvmDistribution")
     build = SAMPLE / "desktop/build"
     verify_policy(build, "jvmLocal", True, "jvmDebug")
     verify_policy(build, "jvmDistribution", False, "jvm")
@@ -111,7 +130,38 @@ def check_swift_api(framework, debug):
         require(name not in header, f"{framework}: unexpected Swift export {name}")
 
 
+def check_apple_klibs():
+    # The host and the inspector can bring different versions of the same KLIB.
+    # Compile their combined QA graph, not just the published libraries.
+    targets = {"iosSimulatorArm64": "ios_simulator_arm64", "iosArm64": "ios_arm64"}
+    compilations = ("featuredDebugFrameworkQa", "featuredDebugFrameworkPolicy", "featuredReleaseFrameworkPolicy")
+    tasks = [f":sample:ios-app:compile{unit[0].upper() + unit[1:]}Kotlin{target[0].upper() + target[1:]}"
+             for target in targets for unit in compilations]
+    subprocess.run([str(SAMPLE.parent / "gradlew"), *tasks], cwd=SAMPLE.parent, check=True)
+    build = SAMPLE / "ios-app/build"
+    for target, native in targets.items():
+        for unit in ("main", "featuredDebugFrameworkQaInspectorCatalog", *compilations):
+            directory = build / "classes/kotlin" / target / unit / "klib"
+            manifests = list(directory.glob("*/default/manifest"))
+            require(len(manifests) == 1, f"Expected one compiled KLIB in {directory}, found {manifests}")
+            manifest = manifests[0].read_text().splitlines()
+            require(f"native_targets={native}" in manifest, f"Wrong target in {directory}")
+            dependencies = next(line for line in manifest if line.startswith("depends="))
+            if unit == "featuredDebugFrameworkQaInspectorCatalog":
+                require("featured-inspector" in dependencies, f"Missing Inspector in {directory}")
+                require(dependencies.count("kotlinx-serialization-core") == 1,
+                        f"Expected a single Serialization runtime in {directory}")
+            if unit in ("main", "featuredReleaseFrameworkPolicy"):
+                for module in ("featured-inspector", "featured-overrides", "featured-testing"):
+                    require(module not in dependencies, f"{directory} depends on {module}")
+        for mode in ("Debug", "Release"):
+            verify_policy(build, target + mode + "Framework", mode == "Debug")
+        print(f"PASS {target} QA and policy KLIBs, main dependencies and policy reports")
+    compare_outputs("ios-app", "iosSimulatorArm64DebugFramework", "iosSimulatorArm64ReleaseFramework")
+
+
 def check_apple(products):
+    compare_outputs("ios-app", "iosSimulatorArm64DebugFramework", "iosSimulatorArm64ReleaseFramework")
     build = SAMPLE / "ios-app/build"
     for target, sdk, mode in (("iosSimulatorArm64", "iphonesimulator", "Debug"),
                               ("iosSimulatorArm64", "iphonesimulator", "Release"),
@@ -139,10 +189,14 @@ def check_apple(products):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apple-products", type=Path, help="Check iOS only, using Xcode's Build/Products directory")
+    apple = parser.add_mutually_exclusive_group()
+    apple.add_argument("--apple-products", type=Path, help="Check iOS only, using Xcode's Build/Products directory")
+    apple.add_argument("--apple-klibs", action="store_true", help="Compile iOS QA and policy KLIBs without running Xcode")
     args = parser.parse_args()
     if args.apple_products:
         check_apple(args.apple_products)
+    elif args.apple_klibs:
+        check_apple_klibs()
     else:
         check_android()
         check_desktop()

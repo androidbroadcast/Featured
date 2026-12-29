@@ -10,6 +10,8 @@
 
 В `settings.gradle.kts` проверьте оба списка репозиториев. Сохраните имеющиеся настройки проекта. Если плагины подключает отдельная сборка `build-logic`, настройте разрешение зависимостей и там.
 
+Для alpha04 есть [готовый проект с одной версией Featured](../../../integration/version-catalog/README.md). В нём основной проект и `build-logic` читают общий файл `gradle/libs.versions.toml`.
+
 ```kotlin
 pluginManagement {
     repositories {
@@ -34,6 +36,34 @@ plugins {
     id("dev.androidbroadcast.featured.application") version "2.0.0-alpha03" apply false
 }
 ```
+
+### Какой плагин нужен модулю
+
+| Модуль | Плагин | Зачем |
+|---|---|---|
+| `:checkout` объявляет флаги или задаёт каталог | `dev.androidbroadcast.featured` | Генерирует API и метаданные, связывает флаги для собственных тестов |
+| `:reader` только читает чужие флаги в JVM-тестах | `dev.androidbroadcast.featured` | Создаёт реализации для тестов по всему графу зависимостей, включая транзитивные флаги |
+| `:app` и каждое самостоятельно запускаемое приложение, например `:sample` | `dev.androidbroadcast.featured.application` | Выбирает режимы и добавляет реализации в каждый вариант приложения, даже без своих флагов |
+
+Библиотека с флагами компилируется с временными сигнатурами. Готовые реализации выбирает конечный модуль. Поэтому один AAR можно использовать в разных приложениях. Сам AAR не может зарегистрировать задачи Gradle в модуле-потребителе. При пропуске плагина код может скомпилироваться и упасть при первом чтении с `NoClassDefFoundError: dev/androidbroadcast/featured/link/v1/Flag…`. Проверяйте плагины в модуле, **который запускаете**. Настройки основного приложения не распространяются на отдельный sample или на тесты соседней библиотеки.
+
+В `reader/build.gradle.kts` достаточно подключить плагин рядом с существующим Android Library и зависимостью на модуль фичи.
+
+```kotlin
+plugins {
+    id("com.android.library")
+    id("dev.androidbroadcast.featured")
+}
+dependencies {
+    implementation(project(":checkout"))
+    testImplementation("dev.androidbroadcast.featured:featured-testing:2.0.0-alpha03")
+    testImplementation("junit:junit:4.13.2")
+}
+```
+
+Например, в `:checkout` после шага 2 можно открыть функцию `fun expressAvailable(values: ConfigReader) = values.isExpressEnabled()`. Группа флагов останется внутренней. В тесте `:reader` импортируйте эту функцию и `dev.androidbroadcast.featured.testing.testConfigValues`, затем вызовите `check(!expressAvailable(testConfigValues()))`.
+
+Запустите `./gradlew :reader:testDebugUnitTest`. Собирать `:app`, создавать блок `featured` и объявлять вспомогательный флаг в `:reader` не требуется. Для самостоятельного `:sample` повторите [настройку приложения](#3-выберите-профиль-в-приложении) со своими вариантами.
 
 ## 2. Объявите флаг в фиче
 
@@ -115,6 +145,8 @@ featured {
 ```
 
 При наличии flavors укажите полные имена всех используемых вариантов, например `qaDebug` и `prodRelease`. В development действует `local()`. Для production выбран базовый `force(false)`. Выбор сборки происходит в приложении, поэтому один JAR можно использовать в обоих вариантах.
+
+Если нужно подставлять оба значения в тестах библиотеки, см. [изолированные тесты в alpha03](#изолированные-тесты-в-alpha03).
 
 ## 4. Откройте одну сессию и подключите Inspector
 
@@ -220,6 +252,94 @@ cat app/build/featured/release/policy.txt
 | Оптимизированные APK и AAB | Удалён переход на Express из проверяемого условия. Оба пути `offers.gift` остаются |
 
 Отчёт показывает выбранную политику. Для подтверждения удаления [проверьте итоговый DEX](https://github.com/androidbroadcast/Featured/blob/main/docs/specs/2.0/removal.md#проверить-свои-apk-и-aab). Другие точки входа, DI и правила keep могут сохранить реализацию. Если фича вообще не должна попасть в поставку, исключите её модуль и ресурсы из варианта.
+
+## Изолированные тесты в alpha03
+
+Тест `:checkout:testDebugUnitTest` не запускает приложение и не наследует его профиль `development`. В alpha03 тесты библиотек используют базовые режимы доступных каталогов. Если каталог вынесен из фичи и подключён только к `:app`, добавьте его в `testImplementation` библиотеки. Без каталога тест получит default декларации, даже для `requireConfig()`.
+
+У варианта из шага 2 безопасная база `force(false)`. Даже если новый вариант приложения попадёт на базовое правило, эксперимент останется выключенным. При такой базе `testConfigValues { set(CheckoutFlags.express, true) }` в тесте библиотеки завершится ошибкой `Cannot change forced parameter`.
+
+Если нужно проверить обе ветки в alpha03, **замените** правило в `:checkout` и добавьте тестовую зависимость. Декларация `requireConfig()` остаётся прежней.
+
+```kotlin
+dependencies {
+    testImplementation("dev.androidbroadcast.featured:featured-testing:2.0.0-alpha03")
+    testImplementation("junit:junit:4.13.2")
+}
+featured {
+    config {
+        "checkout.express" {
+            local()
+            profile("production") { force(false) }
+        }
+    }
+}
+```
+
+В JUnit-тесте из пакета `pilot.checkout` вызовите геттер с обоими значениями.
+
+```kotlin
+package pilot.checkout
+
+import dev.androidbroadcast.featured.testing.testConfigValues
+import org.junit.Test
+
+class CheckoutTest {
+    @Test fun bothBranches() {
+        for (enabled in listOf(false, true)) {
+            val values = testConfigValues { set(CheckoutFlags.express, enabled) }
+            check(values.isExpressEnabled() == enabled)
+        }
+    }
+}
+```
+
+Теперь при откате к базовому режиму флаг остаётся переключаемым. В каждом приложении назначьте `production` всем поставляемым вариантам. Для двух flavors блок из шага 3 выглядит так.
+
+```kotlin
+featured {
+    profiles {
+        android("freeDebug", "development")
+        android("paidDebug", "development")
+        android("freeRelease", "production")
+        android("paidRelease", "production")
+    }
+    inspector { enableFor("freeDebug", "paidDebug") }
+}
+```
+
+Для такой базы [проверяйте политику каждого поставляемого варианта](#проверка-режимов-в-alpha03).
+
+## Проверка режимов в alpha03
+
+Подключите `:offers` из шага 6. В `app/build.gradle.kts` добавьте проверку для каждого варианта с build type `release`. Если поставляете другие build types, включите их тоже. Проверяем выбранный профиль и итоговые режимы после применения каталога. В alpha04 можно использовать [встроенную проверку](../2.0-alpha04/README.md).
+
+```kotlin
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val suffix = variant.name.replaceFirstChar { it.uppercase() }
+    val report = tasks.named<dev.androidbroadcast.featured.gradle.GenerateApplicationPolicy>(
+        "generateFeaturedPolicy$suffix"
+    ).flatMap { it.report }
+    val verify = tasks.register("checkExpressPolicy$suffix") {
+        inputs.file(report)
+        doLast {
+            val lines = inputs.files.singleFile.readLines()
+            check(lines.first().endsWith(" / production")) { lines.first() }
+            val row = lines.singleOrNull { " [checkout.express] " in it }
+            check(row != null && " [checkout.express] OFF force(false) from " in row) {
+                "Expected checkout.express to be forced off in $suffix, got $row"
+            }
+            val rollout = lines.singleOrNull { " [offers.gift] " in it }
+            check(rollout != null && " [offers.gift] DYNAMIC remote(gift, " in rollout) {
+                "Expected offers.gift to remain remote in $suffix, got $rollout"
+            }
+        }
+    }
+    variant.lifecycleTasks.registerPreBuild(verify)
+}
+```
+
+Запустите `./gradlew :app:checkExpressPolicyFreeRelease :app:checkExpressPolicyPaidRelease`. С правилами выше в `app/build/featured/freeRelease/policy.txt` видны `[checkout.express] OFF force(false)` и `[offers.gift] DYNAMIC remote(gift, Standard, default=false)`. Если убрать `profile("production") { force(false) }`, появится `[checkout.express] DYNAMIC local(default=false)` и сборка остановится. Такой же результат даст `force(true)`. Этот отчёт описывает сборку. Удаление недостижимого кода проверяйте отдельно [по оптимизированному DEX в APK или AAB](../2.0/removal.md#проверяемый-рецепт-android-r8).
 
 ## Миграция с alpha02
 
