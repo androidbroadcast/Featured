@@ -20,14 +20,27 @@ METRICS = (
     "create rawMapCopy publishMap overrideRead setReset observeFirst rawFan1 observeFan1 rawFanN observeFanN lastFieldUpdate"
 ).split()
 ONCE = "firstCreate firstGetter heapBaseline heapOpen heapBeforeCopies heapWithCopies".split()
+TRACE = "getter snapshotGetter counter sample1in100 snapshotCounter snapshotSample1in100".split()
 COLUMNS = "platform,fork,n,op,round,count,ns,allocated,checksum,heap,pss_kb".split(",")
 
 
-def stage(work, n, platforms, offline, core_repo=None):
+def stage(work, n, platforms, offline, core_repo=None, trace_repo=None):
     project = work / str(n)
     shutil.copytree(ROOT / "benchmarks/runtime", project, ignore=shutil.ignore_patterns("build", ".gradle", ".kotlin"))
     (project / "gradle").mkdir()
     shutil.copy2(ROOT / "gradle/libs.versions.toml", project / "gradle")
+    if trace_repo:
+        # Stage a separate QA workload. Keep the published alpha01 baseline untouched.
+        source = project / "model/src/commonMain/kotlin/bench"
+        shutil.copy2(ROOT / "benchmarks/tracing/ReadWorkload.kt", source / "RuntimeBench.kt")
+        shutil.copy2(ROOT / "benchmarks/tracing/model/ReadTrace.kt", source)
+        settings = project / "settings.gradle.kts"
+        local = """
+        exclusiveContent {
+            forRepository { maven { url = uri("%s") } }
+            filter { includeGroupAndSubgroups("dev.androidbroadcast.featured") }
+        }""" % trace_repo.resolve().as_uri()
+        settings.write_text(settings.read_text().replace("repositories {", "repositories {" + local))
     if core_repo:
         # Generate a second, isolated project. Only the core coordinates change
         # repository. The published plugin, overrides and transitive graph stay fixed.
@@ -51,6 +64,10 @@ def stage(work, n, platforms, offline, core_repo=None):
     if "android" in platforms:
         tasks.append(":app:assembleRelease")
     command = [ROOT / "gradlew", "--console=plain", "--no-scan", "--max-workers=4", f"-Pflags={n}", *tasks]
+    if trace_repo:
+        version, = [line.split("=", 1)[1] for line in (ROOT / "gradle.properties").read_text().splitlines()
+                    if line.startswith("VERSION_NAME=")]
+        command.append(f"-PfeaturedVersion={version}")
     if offline:
         command.append("--offline")
     print("Build", project, flush=True)
@@ -83,7 +100,9 @@ def run(project, out, n, platform, fork, adb):
     if platform == "android" and "INSTRUMENTATION_CODE: -1" not in result.stdout:
         raise RuntimeError(result.stdout[-1500:])
     rows = [line[4:].split(",") for line in result.stdout.splitlines() if line.startswith("ROW:")]
-    expected = collections.Counter({op: 7 for op in METRICS} | {op: 1 for op in ONCE})
+    tracing = (project / "model/src/commonMain/kotlin/bench/ReadTrace.kt").exists()
+    expected = collections.Counter({op: 7 for op in TRACE} if tracing else
+                                   {op: 7 for op in METRICS} | {op: 1 for op in ONCE})
     actual = collections.Counter(row[1] for row in rows)
     if actual != expected or any(len(row) != 9 or int(row[0]) != n for row in rows):
         raise RuntimeError(f"Incomplete run {platform} {n} {fork}: {expected - actual} missing, {actual - expected} extra")
@@ -101,6 +120,7 @@ def main():
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--built", type=Path, help="reuse a previous build directory")
     parser.add_argument("--compare-core", type=Path, help="also stage and alternate the core from this isolated Maven repo")
+    parser.add_argument("--trace-repo", type=Path, help="build the QA read tracing experiment from this isolated candidate repository")
     parser.add_argument("--build-only", action="store_true")
     args = parser.parse_args()
     platforms = ["jvm", "android"] if args.platform == "both" else [args.platform]
@@ -110,12 +130,14 @@ def main():
         parser.error("Use positive forks and unique sizes")
     if args.compare_core and (not args.compare_core.is_dir() or args.build_only):
         parser.error("--compare-core requires a local repository and a measurement run")
+    if args.trace_repo and (not args.trace_repo.is_dir() or args.compare_core or args.built):
+        parser.error("--trace-repo requires a local repository and a fresh standalone build")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     work = args.built.resolve() if args.built else out / "projects"
     if not args.built:
         for n in args.sizes:
-            stage(work, n, platforms, args.offline)
+            stage(work, n, platforms, args.offline, trace_repo=args.trace_repo)
     if args.build_only:
         return
     projects = {"": work}

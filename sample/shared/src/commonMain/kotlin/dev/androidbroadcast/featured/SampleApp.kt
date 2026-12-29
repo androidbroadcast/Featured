@@ -95,7 +95,7 @@ public fun SampleApp(
     supplied: Featured? = null,
     configure: FeaturedBuilder.() -> Unit = {},
     onFrame: (Boolean, Int) -> Unit = { _, _ -> },
-    tools: @Composable (ConfigValues) -> Unit = {},
+    tools: @Composable (Featured) -> Unit = {},
 ) {
     var owned by remember { mutableStateOf<Pair<Featured, Featured>?>(null) }
     var second by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +145,7 @@ public fun SampleApp(
                     }
                 }
                 // Save navigation per account even if rotation recreates the session object.
-                key(second) { tools(session.configValues) }
+                key(second) { tools(session) }
                 key(session) { CheckoutDemo(session, onFrame) }
             }
         }

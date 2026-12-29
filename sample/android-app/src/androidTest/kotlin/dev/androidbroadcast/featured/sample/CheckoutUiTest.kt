@@ -1,5 +1,7 @@
 package dev.androidbroadcast.featured.sample
 
+import android.content.ClipboardManager
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -92,6 +94,52 @@ class CheckoutUiTest {
             assertTrue(close.top >= safe.top && close.left >= safe.left)
             assertTrue(last.bottom <= decor.height - safe.bottom && last.right <= decor.width - safe.right)
         }
+    }
+
+    @Test
+    fun providerLabRecoversWithoutChangingTheInstalledAccount() {
+        ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
+        ui.onNodeWithText("Offline lab").performClick()
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Tools").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Search flags").performTextReplacement("checkout.limit")
+        for ((outcome, limit) in listOf("Failure" to 42, "Success" to 70)) {
+            ui.onNodeWithText("42 · Remote").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Tools").performClick()
+            ui.onNodeWithText("Provider").performClick()
+            if (outcome == "Failure") ui.onNodeWithText("None observed").assertExists()
+            ui.onNodeWithTag("featured-command-Refresh").performScrollTo().performClick()
+            ui.waitUntil(10000) {
+                ui.onAllNodesWithText("Refresh · $outcome", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithText("Done").performClick()
+            ui.onNodeWithText("$limit · Remote").performScrollTo().assertIsDisplayed()
+        }
+        ui.onNodeWithText("Exit simulation").performClick()
+        ui.onNodeWithText("Close inspector").performClick()
+        awaitLimit(20)
+        assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount + flags.remote.activateCount)
+    }
+
+    @Test
+    fun clipboardContainsOnlyTheReviewedFlagReport() {
+        ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
+        ui.onNodeWithTag("featured-list").performScrollToKey("flag:checkout.title")
+        ui.onNodeWithTag("featured-flag:checkout.title").performScrollTo().performClick()
+        ui.onNodeWithText("Preview report").performScrollTo().performClick()
+        val preview =
+            ui
+                .onNodeWithTag("featured-copy-preview")
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .single()
+                .text
+        assertTrue("checkout.title" in preview && "Values redacted" in preview && "Pay" !in preview)
+        ui.onNodeWithText("Copy").performClick()
+        ui.onNodeWithTag("featured-copy-preview").assertDoesNotExist()
+        val clipboard = ui.activity.getSystemService(ClipboardManager::class.java)
+        val copied = ui.runOnIdle { checkNotNull(clipboard?.primaryClip).getItemAt(0).text.toString() }
+        assertEquals(preview, copied)
+        assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount + flags.remote.activateCount)
     }
 
     @Test

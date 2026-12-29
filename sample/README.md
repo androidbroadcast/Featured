@@ -1,6 +1,6 @@
 # Checkout lab
 
-> For an existing Android app, start with the [alpha03 integration guide](../docs/specs/2.0-alpha03/integration.md). The sample uses source dependencies. Its [feature modules](feature-checkout/build.gradle.kts) own the flags and their configuration.
+> For an existing Android app, see the [alpha04 setup](../docs/specs/2.0-alpha04/README.md) and [standalone Android consumer](../integration/version-catalog/README.md). The sample uses source dependencies. Its [feature modules](feature-checkout/build.gradle.kts) own the flags and their configuration.
 
 One Compose checkout, three KMP feature modules and one set of [output profiles](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
 
@@ -39,6 +39,30 @@ The [checkout decisions](feature-checkout/src/commonMain/kotlin/dev/androidbroad
 4. In Debug, open **Inspect feature flags**. The [shared screen](debug/kotlin/dev/androidbroadcast/featured/DebugSampleApp.kt) collects eight settings from three feature groups. Collapse **CheckoutFlags** and search for `size` or `getMaxItems`. Select **checkout.limit** to compare the target default with the base default of 20 and inspect the remote candidate.
 5. In the card, choose **Edit override** and save 6. Close the card and the inspector. Switch to Sam. Both accounts see 6 even after a refresh or an app restart.
 6. Reopen the inspector, choose **CheckoutFlags** under **All features** and turn on **Overrides only**. Select **checkout.limit** and choose **Reset override**. Sam returns to 70, or 71 after the first refresh. **Reset all** also clears overrides hidden by filters. The accounts keep separate remote state. Release has no inspector, override storage or testing dependency.
+
+## Reproduce provider problems offline
+
+Open **Inspect feature flags** → **Offline lab** in Debug. The SIMULATED banner identifies
+a separate read-only session with a [local provider](debug/kotlin/dev/androidbroadcast/featured/OfflineLab.kt).
+Open **Tools** → **Provider** to issue a command. Inspect `checkout.limit` after each step.
+
+| Scenario | Before a command | Expected outcome |
+|---|---|---|
+| 42 → fail once → 70 | 42 from REMOTE | The first Refresh fails and leaves 42 active. A second explicit Refresh succeeds and shows 70 from REMOTE. |
+| Missing | MISSING, build default | Refresh publishes 70. |
+| Invalid | INVALID, build default | Refresh replaces the invalid candidate with 70. |
+| Startup failure | ERROR, build default | Refresh recovers to 70. The original initialization failure stays visible. |
+| Fetch then activate | Full invalidation, 42 from REMOTE | Fetch leaves 42 active. Activate publishes 70 and clears the notification. |
+
+Use **Changes** to capture the state before and after each command. Reset simulation
+reopens just that scenario. Exit simulation returns to the selected account and its
+original overrides. Switch accounts and repeat to check isolation. Opening the panel
+and reading the values never trigger a request or a retry.
+
+Use `TestRemoteConfig` in unit tests for precise scheduling, cancellations and unsupported
+commands. The sample provider suffices for interactive recovery exercises. It skips SDK
+throttling, process death and real push delivery. Keep simulations in a QA source set
+until an application needs a reusable provider across multiple screens.
 
 ## Verify the sample
 

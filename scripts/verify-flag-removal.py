@@ -16,6 +16,9 @@ TARGETS = ("iosArm64", "iosSimulatorArm64")
 
 
 def check_markers(path, code, decision):
+    for symbol in (b"bench/tracing", b"bench.tracing", b"ReadTrace", b"snapshotSample1in100"):
+        if symbol in code:
+            raise RuntimeError(f"{path} contains a QA read tracing hook: {symbol!r}")
     expected = {EXPRESS: decision != "false", STANDARD: decision != "true", GIFT: True, REGULAR: True}
     for marker, wanted in expected.items():
         found = any(marker.encode(enc) in code for enc in ("utf-8", "utf-16le"))

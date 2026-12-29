@@ -16,7 +16,8 @@ KEYS = EXPERIMENTS | {"promo.banner", "checkout.limit", "checkout.timeout", "che
 EXPERIMENT_UI = {"New checkout", "Restricted preview", "FEATURED   /   CHECKOUT", "new-checkout"}
 CONTROL_UI = {"Classic checkout", "Standard access", "FEATURED   /   2.0", "classic-checkout", "Free shipping"}
 TOOLS = {"Inspect feature flags", "Close inspector", "Search flags", "Flag details",
-         "Overrides only", "Edit override", "Reset all"}
+         "Overrides only", "Edit override", "Reset all", "Reset simulation", "Review import",
+         "Undo last edit", "Preview report", "Capture A", "Capture B"}
 QA_PACKAGES = {"dev.androidbroadcast.featured." + name for name in ("inspector", "overrides", "testing")}
 
 
@@ -62,6 +63,8 @@ def verify_code(label, code, debug, native=False, ui_only=False):
     for text in EXPERIMENT_UI | (set() if ui_only else TOOLS):
         require(contains(text) == debug, f"{label}: unexpected presence or absence of {text!r}")
     if not debug:
+        for marker in ("bench.tracing", "bench/tracing", "ReadTrace", "sample1in100"):
+            require(not contains(marker), f"{label}: leaked tracing experiment {marker}")
         for package in QA_PACKAGES:
             require(not contains(package) and not contains(package.replace(".", "/")), f"{label}: leaked {package}")
 

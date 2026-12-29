@@ -29,6 +29,15 @@ final class CheckoutPolicyTests: XCTestCase {
     }
 
     #if DEBUG
+    @discardableResult
+    private func reveal(_ label: String) -> XCUIElement {
+        let item = element(label)
+        for _ in 0..<4 where !item.isHittable {
+            app.swipeUp()
+        }
+        return expect(label)
+    }
+
     private func assertInspectorBackgroundReachesBothEdges(_ screenshot: XCUIScreenshot) throws {
         let image = try XCTUnwrap(screenshot.image.cgImage)
         let bytes = try XCTUnwrap(image.dataProvider?.data) as Data
@@ -59,7 +68,7 @@ final class CheckoutPolicyTests: XCTestCase {
         expect("Build default")
         expect("Base default")
         expect("size")
-        expect("getMaxItems()")
+        reveal("getMaxItems()")
         capture("Flag details")
         expect("Close details").tap()
         expect("Clear search").tap()
@@ -93,6 +102,54 @@ final class CheckoutPolicyTests: XCTestCase {
         expect("Close inspector").tap()
         expect("DEFAULT · build default 35")
         expect("Snapshot: 35 · OVERRIDE")
+    }
+
+    func testBooleanSelectionReportAndUndo() {
+        continueAfterFailure = false
+        app.launchArguments.append("-checkoutLabUITest")
+        app.launch()
+        expect("Inspect feature flags").tap()
+        let search = expect("Search flags")
+        search.tap()
+        search.typeText("promo.banner")
+        expect("false · Default").tap()
+        expect("Flag details")
+        reveal("Preview report").tap()
+        expect("Review before copying")
+        expect("promo.banner")
+        app.buttons["Copy"].tap()
+        expect("Edit override").tap()
+        expect("Auto follows the resolver")
+        let off = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Off")).firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 5))
+        off.tap()
+        app.buttons["Save"].tap()
+        reveal("After reset")
+        expect("Close details").tap()
+        expect("false · Override")
+        expect("Undo").tap()
+        expect("false · Default")
+    }
+
+    func testSimulatedRecoveryLeavesAccountUnchanged() {
+        continueAfterFailure = false
+        app.launchArguments.append("-checkoutLabUITest")
+        app.launch()
+        expect("Inspect feature flags").tap()
+        expect("Offline lab").tap()
+        expect("SIMULATED")
+        expect("Tools").tap()
+        expect("Provider").tap()
+        expect("None observed")
+        reveal("Refresh").tap()
+        reveal("Refresh · Failure")
+        app.buttons["Refresh"].tap()
+        reveal("Refresh · Success")
+        app.buttons["Done"].tap()
+        expect("70 · Remote")
+        expect("Exit simulation").tap()
+        expect("Close inspector").tap()
+        expect("Limit: 35")
     }
 
     func testOneInspectorForAllModules() throws {

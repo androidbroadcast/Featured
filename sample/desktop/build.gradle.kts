@@ -34,7 +34,10 @@ kotlin {
     }
 
     sourceSets {
-        jvmTest { kotlin.srcDir("../debugTest/kotlin") }
+        jvmTest {
+            kotlin.srcDir("../debugTest/kotlin")
+            kotlin.srcDir("../../benchmarks/tracing/model")
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.testJunit)
             implementation(libs.desktop.ui.test)

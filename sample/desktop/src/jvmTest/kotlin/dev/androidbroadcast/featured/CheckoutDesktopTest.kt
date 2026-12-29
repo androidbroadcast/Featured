@@ -15,11 +15,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import bench.tracing.ReadTrace
 import dev.androidbroadcast.featured.inspector.FeatureFlagsDebugScreen
 import dev.androidbroadcast.featured.overrides.FeaturedOverrides
 import dev.androidbroadcast.featured.overrides.FileOverrideStorage
 import dev.androidbroadcast.featured.overrides.OverrideStorage
 import dev.androidbroadcast.featured.overrides.overrides
+import dev.androidbroadcast.featured.sample.checkout.CheckoutFlags
+import dev.androidbroadcast.featured.sample.checkout.getMaxItems
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +32,62 @@ class CheckoutDesktopTest {
     @get:Rule val ui = createComposeRule()
 
     @get:Rule val files = TemporaryFolder()
+
+    @Test
+    fun explicitCallSitesExcludeInspectorAndResetPreviews() {
+        val store = FeaturedOverrides(FileOverrideStorage(files.root.resolve("tracing").path))
+        val session = runBlocking { Featured.create { overrides(store) } }
+        session.use {
+            val trace = ReadTrace(maxKeys = 1)
+            val key = CheckoutFlags.maxItems.key
+            val values = session.configValues
+            val snapshot = runBlocking { values.snapshot() }
+            val group = runBlocking { values.snapshot(CheckoutFlags) }
+            ui.setContent { FeatureFlagsDebugScreen(values, mapOf("Checkout" to CheckoutFlags)) }
+            ui.onNodeWithTag("featured-flag:checkout.limit").performClick()
+            repeat(3) { check(trace.read(key, ReadTrace.Kind.Live) { values.getMaxItems() } == 40) }
+            repeat(2) { check(trace.read(key, ReadTrace.Kind.Snapshot) { snapshot.getMaxItems() } == 40) }
+            check(trace.read(key, ReadTrace.Kind.Group) { group.getMaxItems() } == 40)
+            ui.onNodeWithText("Edit override").performClick()
+            ui.onNodeWithText("Save").performClick()
+            awaitText("After reset")
+            check(trace.count(key, ReadTrace.Kind.Live) == 3L)
+            check(trace.count(key, ReadTrace.Kind.Snapshot) == 2L)
+            check(trace.count(key, ReadTrace.Kind.Group) == 1L)
+            check(trace.sites.isEmpty())
+            trace.record("untracked", ReadTrace.Kind.Live)
+            check(trace.dropped == 1L)
+            trace.clear()
+            check(trace.count(key, ReadTrace.Kind.Live) == 0L)
+            val sampled = ReadTrace(sampleEvery = 2, maxSites = 2)
+            repeat(6) { sampled.read(key, ReadTrace.Kind.Live) { values.getMaxItems() } }
+            check(sampled.sites.size == 2 && sampled.sites.all { it.key == key })
+            sampled.clear()
+            check(sampled.sites.isEmpty())
+        }
+    }
+
+    @Test
+    fun clipboardReceivesOnlyTheReviewedReport() {
+        ui.exerciseReportCopy { content -> ui.setContent(content) }
+    }
+
+    @Test
+    fun diagnosticControlsAndPresets() {
+        val installation = FeaturedOverrides(FileOverrideStorage(files.root.resolve("qa").path))
+        ui.setContent { DebugSampleApp(installation) }
+        awaitText("Limit: 40")
+        ui.exerciseInspectorTools()
+    }
+
+    @Test
+    fun offlineRecovery() {
+        val installation = FeaturedOverrides(FileOverrideStorage(files.root.resolve("qa").path))
+        ui.setContent { DebugSampleApp(installation) }
+        awaitText("Limit: 40")
+        ui.exerciseProviderLab()
+        awaitText("Limit: 40")
+    }
 
     @Test
     fun writesRequireBothTheProfileAndAStore() {
@@ -96,7 +155,7 @@ class CheckoutDesktopTest {
             val draft = "  First line\nSecond line\nThird line"
             ui.onNodeWithText("Override value").performTextReplacement(draft)
             ui.onNodeWithText("Save").performClick()
-            awaitText("Couldn't save title. Disk full")
+            awaitText("Couldn't save title. Check storage and retry.")
             ui.onNodeWithText(draft).assertExists()
             check(session.configValues[title] == "Pay")
             ui.onNodeWithText("Save").performClick()
