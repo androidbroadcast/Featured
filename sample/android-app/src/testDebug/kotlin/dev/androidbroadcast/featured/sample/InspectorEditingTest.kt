@@ -15,6 +15,7 @@ import dev.androidbroadcast.featured.exerciseEqualOverride
 import dev.androidbroadcast.featured.exerciseFlagDetails
 import dev.androidbroadcast.featured.exerciseInspector
 import dev.androidbroadcast.featured.exerciseInspectorTools
+import dev.androidbroadcast.featured.exercisePresetExchange
 import dev.androidbroadcast.featured.exerciseProviderLab
 import dev.androidbroadcast.featured.exerciseReadOnlyInspector
 import dev.androidbroadcast.featured.exerciseReportCopy
@@ -31,6 +32,13 @@ class InspectorEditingTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     @get:Rule val files = TemporaryFolder()
+
+    @Test
+    fun presetRoundTripAndHiddenGroupReset() {
+        ui.exercisePresetExchange(files.root.resolve("preset.flags").absolutePath) { content ->
+            ui.runOnIdle { ui.activity.setContent(content = content) }
+        }
+    }
 
     @Test
     fun clipboardReceivesOnlyTheReviewedReport() {

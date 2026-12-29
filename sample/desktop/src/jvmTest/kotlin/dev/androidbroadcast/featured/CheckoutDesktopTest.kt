@@ -68,6 +68,11 @@ class CheckoutDesktopTest {
     }
 
     @Test
+    fun presetRoundTripAndHiddenGroupReset() {
+        ui.exercisePresetExchange(files.root.resolve("preset.flags").absolutePath) { content -> ui.setContent(content) }
+    }
+
+    @Test
     fun clipboardReceivesOnlyTheReviewedReport() {
         ui.exerciseReportCopy { content -> ui.setContent(content) }
     }
