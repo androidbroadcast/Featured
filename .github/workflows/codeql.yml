@@ -10,9 +10,19 @@ on:
   pull_request:
     branches: [ main, develop ]
     paths-ignore:
-      - '.github/workflows/**'
-      - 'docs/**'
       - '**/*.md'
+      - 'sample/*.png'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/**'
+      - 'iosApp/**'
+      - '**/src/iosMain/**'
+      - '**/src/iosTest/**'
+      - '**/src/iosDebug/**'
+      - '**/*.swift'
+      - '.swiftlint.yml'
+      - 'scripts/**'
+      - '.github/scripts/**'
+      - '**/api/android/*.api'
   schedule:
     - cron: "0 0 * * 0"  # Every Sunday at midnight
 
