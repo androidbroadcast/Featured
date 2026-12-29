@@ -1,5 +1,7 @@
 # Verify fixed and dynamic reads in alpha01
 
+> Archived alpha01 procedure. Use [the alpha03 binary checks](specs/2.0/removal.md) for catalog flags, R8, desktop and iOS.
+
 Run these commands from the repository root with JDK 17.
 
 ```sh

@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.0.0-alpha03]
+## [2.0.0-alpha03](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha03/) - 2026-12-28
+
+[Published to Maven Central](https://github.com/androidbroadcast/Featured/actions/runs/52330593380) with both Gradle plugin markers and Inspector. See the [release guide](docs/specs/2.0-alpha03/README.md).
 
 ### Changed
 
@@ -15,13 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bind local, remote and forced modes to Android variants, JVM outputs and iOS frameworks. Check duplicate owners, stale keys, unknown profiles and missing required configuration before packaging.
 - Show a searchable declaration description in Inspector and record selected modes and owners in the build report.
 
-
 ### Added
 
 - An [Android R8 recipe](docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8) and CI check
   for guarded code in final APKs and AABs, with IR on and off and with a positive control.
 
-### Earlier development work before the alpha redesign
+## Earlier development work before the alpha redesign
 
 ### Added
 
@@ -175,7 +176,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   store for editing. On Android without profiles, `inspector { enableFor(...) }` adds
   the override dependency and allows editing when a store is attached. Native QA code
   can no longer access internal members of libraries through the inspector's friend paths.
-- Gradle registers separate editor sources for each [typed rules file](docs/specs/2.0/dsl.md#работа-с-правилами-в-ide).
+- Gradle registers separate editor sources for each [typed rules file](https://github.com/androidbroadcast/Featured/blob/70d94cdea0f08afd49de1a6fdb58c2e4ac05efe9/docs/specs/2.0/dsl.md#работа-с-правилами-в-ide).
   Editor preparation does not execute application rules or package them with the application.
 - Android apps and libraries can keep rules for variants disabled through `beforeVariants`.
   Featured still rejects unknown names and conflicting rules.

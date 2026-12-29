@@ -1,5 +1,7 @@
 # Featured Inspector
 
+> [Set up the Android screen with 2.0.0-alpha03](../docs/specs/2.0-alpha03/integration.md). Use the same version for both plugins and all libraries. Rebuild every module after upgrading.
+
 Featured Inspector is a Compose Multiplatform screen for Android, iOS and JVM/Desktop.
 In [Checkout lab](../sample/README.md), open **Inspect feature flags** in a debug build.
 The list and the selected flag follow the same live session. Opening the inspector,

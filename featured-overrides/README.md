@@ -1,6 +1,6 @@
 # Persistent QA overrides
 
-Enable only exact Android application variants in the plugin, for example `featured { overrides { enableFor("qaDebug") } }` in an application without profiles. This adds `dev.androidbroadcast.featured:featured-overrides` at the plugin's version ([2.0.0-alpha02 from Central](../docs/specs/2.0-alpha02/integration.md)). Put all references below in the selected QA source set. In a KMP test application select the dependency explicitly at the same version.
+Enable only exact Android application variants in the plugin, for example `featured { overrides { enableFor("qaDebug") } }` in an application without profiles. This adds `dev.androidbroadcast.featured:featured-overrides` at the plugin's version ([2.0.0-alpha03 from Central](../docs/specs/2.0-alpha03/integration.md)). Put all references below in the selected QA source set. In a KMP test application select the dependency explicitly at the same version.
 
 ```kotlin
 import dev.androidbroadcast.featured.Featured

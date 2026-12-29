@@ -1,5 +1,7 @@
 # featured-detekt-rules
 
+> Legacy tooling outside the [2.0.0-alpha03 release](../docs/specs/2.0-alpha03/README.md).
+
 Detekt rule set that enforces Featured annotation contracts at static analysis time.
 
 ## Setup

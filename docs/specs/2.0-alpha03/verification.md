@@ -72,8 +72,20 @@ fallback-компиляторы и минимальные версии Gradle/AG
 сборкам и при синхронизации IDE. Версия `local.featured.qa:binary` относится только к
 фикстуре: многомодульный пример сначала публикует её в тот же изолированный каталог.
 
-Для отдельной проверки опубликованной alpha01 используйте [срез `0d192c3`](../2.0-alpha01/07-integration.md)
-с собственным чистым Gradle user home. Удалите `mavenLocal` из Quick Start и исключите
-Featured с подгруппами из Google и Plugin Portal в обоих блоках, где они объявлены.
-`assembleDebug assembleRelease testDebugUnitTest --refresh-dependencies --info` должен
-резолвить marker, implementation и core alpha01 только из Maven Central.
+## Проверка опубликованной alpha03
+
+Используйте [исходники релиза](https://github.com/androidbroadcast/Featured/tree/b004ee162dcd6151fcfe2c4adb6fa74079449459)
+и отдельный Android-проект из [инструкции](integration.md). Подключите оба плагина и библиотеки
+из Maven Central с номером `2.0.0-alpha03`. Уберите `mavenLocal()` и подстановку исходников Featured.
+В каждом из двух блоков репозиториев внутри объявлений Google и Plugin Portal добавьте
+`content { excludeGroupAndSubgroups("dev.androidbroadcast.featured") }`. Для `mavenCentral()` оставьте доступ к этой группе.
+
+```sh
+./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease --refresh-dependencies --info
+cat app/build/featured/debug/policy.txt
+cat app/build/featured/release/policy.txt
+```
+
+Проверьте источник обоих маркеров плагинов, реализации плагина и core.
+Для примера из инструкции `checkout.express` должен оставаться динамическим в debug и
+получить `force(false)` в release. Отдельно [проверьте содержимое APK и AAB](../2.0/removal.md#проверить-свои-apk-и-aab).

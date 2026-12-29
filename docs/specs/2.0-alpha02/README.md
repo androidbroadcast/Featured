@@ -1,5 +1,7 @@
 # Featured 2.0.0-alpha02
 
+> Архив версии 2.0-alpha02. Для новой интеграции используйте [alpha03](../2.0-alpha03/integration.md). При обновлении [пересоберите все модули](../2.0-alpha03/integration.md#миграция-с-alpha02).
+
 [Опубликовано в Maven Central 28 декабря 2026 года](https://github.com/androidbroadcast/Featured/actions/runs/52246171137) · [Интеграция Android](integration.md) · [Переход с alpha01](integration.md#миграция-с-alpha01) · [Локальная проверка](verification.md)
 
 Исторический отчёт стабилизации от 22 декабря 2026 года · [2.0.0-alpha02](https://github.com/androidbroadcast/Featured/milestone/5) ·

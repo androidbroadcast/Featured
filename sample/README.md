@@ -1,6 +1,8 @@
 # Checkout lab
 
-One Compose checkout, three KMP feature modules and one [application policy](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
+> For an existing Android app, start with the [alpha03 integration guide](../docs/specs/2.0-alpha03/integration.md). The sample uses source dependencies. Its [feature modules](feature-checkout/build.gradle.kts) own the flags and their configuration.
+
+One Compose checkout, three KMP feature modules and one set of [output profiles](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
 
 <img src="checkout-lab.png" width="240" alt="Debug checkout with the Inspect feature flags button"> <img src="inspector.png" width="240" alt="Searchable list of flags grouped by feature"> <img src="flag-details.png" width="240" alt="Checkout limit showing the value, defaults, remote candidate and Kotlin declaration">
 
