@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Resolve iOS QA dependencies together with the application. This prevents duplicate Kotlin/Native libraries when the host and Inspector depend on different versions of the same module.
 - Android library tests now index a published AAR's classes once, even when AGP also exposes them as Java resources. This avoids a false `Duplicate Featured key` error for transitive flags.
 
 ## [2.0.0-alpha03](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha03/) - 2026-12-28

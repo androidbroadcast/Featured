@@ -43,6 +43,10 @@ internal fun createIosDebug(
     profile: ProductProfile? = null,
 ): KotlinNativeCompilation {
     val debug = main.target.compilations.create(compilation)
+    // Let Kotlin inherit main's complete dependency graph (including commonMain and iosMain)
+    // before Gradle selects versions. Appending resolved KLIBs can duplicate a library when
+    // the inspector and the application request different versions.
+    debug.associateWith(main)
     val sources = debug.defaultSourceSet
     val name = sources.name
     // The compilation includes APIs inherited from commonMain and iosMain. Kotlin/Native checks
@@ -51,9 +55,6 @@ internal fun createIosDebug(
     configurations
         .getByName(sources.apiConfigurationName)
         .extendsFrom(configurations.getByName(main.apiConfigurationName))
-    configurations
-        .getByName(sources.implementationConfigurationName)
-        .extendsFrom(configurations.getByName(main.defaultSourceSet.implementationConfigurationName))
     sources.dependencies {
         api(main.output.classesDirs)
         if (inspector) {
@@ -64,9 +65,6 @@ internal fun createIosDebug(
         if (overrides) implementation("dev.androidbroadcast.featured:featured-overrides:$featuredVersion")
     }
 
-    // The target source set alone omits implementation dependencies inherited from commonMain and iosMain.
-    // Include the resolved main graph both in discovery and in the actual debug compilation and link.
-    debug.compileDependencyFiles += main.compileDependencyFiles
     sources.kotlin.srcDir("src/iosDebug/kotlin")
     val editor = profile?.enableEditor == true
     if (!inspector && !editor) return debug

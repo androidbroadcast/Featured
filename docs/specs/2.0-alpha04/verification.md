@@ -44,6 +44,13 @@ python3 scripts/verify-flag-removal.py --repo "$repo"
 python3 scripts/verify-flag-removal.py --repo "$repo" --ir
 ```
 
+Для проверки iOS до линковки на Linux или macOS выполните
+`python3 scripts/verify-sample-policies.py --apple-klibs`. Команда собирает KLIB
+каталога Inspector и политик для устройства и симулятора, проверяет зависимости
+основной компиляции и сравнивает отчёты Checkout lab. Здесь проверяется в том
+числе выбор единственной версии библиотеки, которую используют и приложение,
+и Inspector. Линковка и запуск на симуляторе остаются отдельными проверками.
+
 На Mac добавьте `--ios` к `check-consumer.py` и к обоим вызовам каждого скрипта
 `verify-*.py` выше. [CI](../../../.github/workflows/ci.yml) отдельно проверяет
 Kotlin/Native, Swift и [Checkout lab](../../../sample/README.md#verify-the-sample).
