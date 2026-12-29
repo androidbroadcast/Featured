@@ -39,6 +39,20 @@ def verify_policy(build, output, debug, schema=None):
             f"{output}: unexpected decisions {decisions}")
 
 
+def compare_outputs(module, before, after):
+    root = SAMPLE.parent
+    subprocess.run([str(root / "gradlew"), f":sample:{module}:compareFeaturedPolicies",
+                    f"-Pfeatured.before=build/featured/{before}/policy.json",
+                    f"-Pfeatured.after=build/featured/{after}/policy.json"], cwd=root, check=True)
+    header, target, *rows = (SAMPLE / module / "build/featured/comparison.txt").read_text().splitlines()
+    require(f" / {before} / debug" in header and f" / {after} / release" in target, "Wrong outputs")
+    for key in EXPERIMENTS:
+        require(any(row.startswith(f'CHANGED "{key}"') and "dynamic()" in row and "force(false)" in row
+                    and "[profile]" in row for row in rows), f"Missing change for {key}")
+    require(any(row.startswith('UNCHANGED "promo.banner"') and "dynamic()" in row and "[base]" in row
+                for row in rows), "Unexpected change to the rollout")
+
+
 def verify_code(label, code, debug, native=False, ui_only=False):
     def contains(text):
         return text.encode() in code or (native and text.encode("utf-16le") in code)
@@ -53,6 +67,7 @@ def verify_code(label, code, debug, native=False, ui_only=False):
 
 
 def check_android():
+    compare_outputs("android-app", "debug", "release")
     build = SAMPLE / "android-app/build"
     outputs = build / "outputs"
     tool = find_dexdump()
@@ -72,6 +87,7 @@ def check_android():
 
 
 def check_desktop():
+    compare_outputs("desktop", "jvmLocal", "jvmDistribution")
     build = SAMPLE / "desktop/build"
     verify_policy(build, "jvmLocal", True, "jvmDebug")
     verify_policy(build, "jvmDistribution", False, "jvm")
@@ -112,6 +128,7 @@ def check_swift_api(framework, debug):
 
 
 def check_apple(products):
+    compare_outputs("ios-app", "iosSimulatorArm64DebugFramework", "iosSimulatorArm64ReleaseFramework")
     build = SAMPLE / "ios-app/build"
     for target, sdk, mode in (("iosSimulatorArm64", "iphonesimulator", "Debug"),
                               ("iosSimulatorArm64", "iphonesimulator", "Release"),

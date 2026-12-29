@@ -11,6 +11,9 @@ internal enum class Decision(
 @DslMarker
 public annotation class FeaturedPolicyDsl
 
+/** Effective catalog modes. A DefaultOnly resolver cannot use a remote candidate. */
+public enum class FlagMode { LOCAL, REMOTE, FORCED_ON, FORCED_OFF }
+
 internal fun validateProfileName(name: String) {
     require(name.matches(Regex("[a-z][A-Za-z0-9_]*"))) { "Invalid Featured profile '$name'" }
 }
@@ -23,6 +26,30 @@ public class ProductProfile internal constructor(
         private set
     internal var enableInspector = false
         private set
+    internal val allowed = mutableMapOf<String, List<FlagMode>>()
+
+    /** The default rule for all catalog Booleans selected for this profile. */
+    public fun allowModes(vararg modes: FlagMode) {
+        rule("", modes)
+    }
+
+    /** Replace the profile rule for one key. The key must be present in each selected output. */
+    public fun allowModes(
+        key: String,
+        vararg modes: FlagMode,
+    ) {
+        require(key.isNotBlank()) { "Expected a Featured key" }
+        rule(key, modes)
+    }
+
+    private fun rule(
+        key: String,
+        modes: Array<out FlagMode>,
+    ) {
+        require(modes.isNotEmpty()) { "Empty allowModes in profile '$name'" }
+        require(key !in allowed) { "Repeated allowModes for ${key.ifEmpty { "all keys" }} in profile '$name'" }
+        allowed[key] = modes.distinct().sorted()
+    }
 
     public fun overrides() {
         require(!enableOverrides) { "Repeated overrides() in profile '$name'" }

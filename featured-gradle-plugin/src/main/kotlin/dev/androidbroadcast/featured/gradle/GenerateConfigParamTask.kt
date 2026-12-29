@@ -88,7 +88,7 @@ internal fun FeaturedExtension.render(
         val suffix = if (actual) "Platform" else ""
         val fields = group.flags.joinToString { it.parameter(name) }
         val keys = group.flags.joinToString { it.key.quoted() }
-        val metadata = group.flags.associateWith { it.schema("$pkg.$name") }
+        val metadata = group.flags.associateWith { it.schema("$pkg.$name", requireCatalog) }
         val schema = metadata.values.joinToString { it.row().quoted() }
 
         fun link(flag: Flag<*>): String? = metadata.getValue(flag).takeIf { it.catalog }?.call(native)

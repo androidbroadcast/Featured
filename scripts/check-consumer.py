@@ -13,6 +13,7 @@ from candidate_version import check_featured_pins, read_version
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--offline", action="store_true")
+parser.add_argument("--catalog-only", action="store_true", help="run the standalone build-logic and profile checks only")
 parser.add_argument("--compatibility", action="store_true", help="also test Gradle 9.0.0 JVM and AGP 9.0.0 Android")
 parser.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
 parser.add_argument("--ios", action="store_true", help="also run the Kotlin/Native simulator suite")
@@ -39,7 +40,10 @@ def prepare(name, destination=None, gradle=None):
                                  for line in lines))
     for script in target.rglob("*.kts"):
         text = script.read_text()
-        assert "includeBuild" not in text and str(ROOT) not in text
+        if name == "version-catalog" and script == target / "settings.gradle.kts":
+            assert text.count('includeBuild("build-logic")') == 1
+            text = text.replace('includeBuild("build-logic")', "")
+        assert "includeBuild" not in text and "dependencySubstitution" not in text and str(ROOT) not in text
     check_featured_pins(target, VERSION)
     return target
 
@@ -47,6 +51,7 @@ def prepare(name, destination=None, gradle=None):
 project = prepare("maven-local")
 quick = prepare("android-quick-start")
 fallback = prepare("version-fallback")
+catalog = prepare("version-catalog")
 
 
 def run(label, *tasks, failure=False, cwd=project):
@@ -80,6 +85,42 @@ def bytecode(mode):
         assert (name in text) == (mode == "off"), text
     if mode == "on":
         assert "iconst_0" in text and "iconst_1" in text
+
+
+def verify_catalog():
+    def build(label, *tasks, failure=False):
+        local = [] if args.repo else [f"-Dmaven.repo.local={Path.home() / '.m2/repository'}"]
+        return run("catalog-" + label, *tasks, *local, cwd=catalog, failure=failure)
+
+    reader = build("reader", ":reader:testDebugUnitTest")
+    assert "> Task :app:" not in reader and ":reader:testDebugUnitTest NO-SOURCE" not in reader
+    build("app", ":app:assembleDebug", ":app:assembleRelease")
+    comparison = [":app:compareFeaturedPolicies", "-Pfeatured.before=build/featured/debug/policy.json",
+                  "-Pfeatured.after=build/featured/release/policy.json"]
+    build("compare", *comparison)
+    report = (catalog / "app/build/featured/comparison.txt").read_text()
+    assert 'CHANGED "demo.banner"' in report and 'UNCHANGED "demo.rollout"' in report
+    assert 'UNCHANGED "demo.badge"' in report and "force(false)" in report
+    repeat = build("repeat", *comparison)
+    assert "Reusing configuration cache" in repeat and ":app:compareFeaturedPolicies UP-TO-DATE" in repeat
+    flags = catalog / "flags/build.gradle.kts"
+    rule = 'profile("production") { force(false) }'
+    original = flags.read_text()
+    for mode, line in (("LOCAL", ""), ("FORCED_ON", rule.replace("false", "true"))):
+        flags.write_text(original.replace(rule, line))
+        out = build(mode, ":app:assembleRelease", failure=True)
+        for token in ("demo.banner", "DemoFlags.banner", mode, "allowModes", "FORCED_OFF"):
+            assert token in out, out[-1500:]
+    flags.write_text(original)
+    rollouts = catalog / "rollouts/build.gradle.kts"
+    replace(rollouts, '"demo.rollout" { remote("demo_rollout") }', '')
+    out = build("required", ":app:assembleRelease", failure=True)
+    assert "Missing required config for demo.rollout" in out and "DemoFlags.rollout" in out
+
+
+verify_catalog()
+if args.catalog_only:
+    sys.exit(0)
 
 
 out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)

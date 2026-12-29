@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Require catalog entries by default per producer and validate effective modes per application profile, including transitive flags and exact-key exceptions. Compare two existing builds with `compareFeaturedPolicies`. [#400](https://github.com/androidbroadcast/Featured/issues/400) · [#401](https://github.com/androidbroadcast/Featured/issues/401) · [#388](https://github.com/androidbroadcast/Featured/issues/388)
+- Use [one Featured version](integration/version-catalog/README.md) for plugin aliases, the BOM and a convention plugin in an included build. [#402](https://github.com/androidbroadcast/Featured/issues/402)
+
 - Select a catalog profile for isolated library tests with `featured { testProfile("development") }`. An optional `task` selects a single test output. The default remains the base mode. [#399](https://github.com/androidbroadcast/Featured/issues/399)
 - Apply `FeaturedBindingCheckPlugin` in shared build logic to catch missing policy bindings before running JVM tests or packaging Android applications. See [module setup](featured-gradle-plugin/README.md#checking-shared-build-logic). [#398](https://github.com/androidbroadcast/Featured/issues/398)
 

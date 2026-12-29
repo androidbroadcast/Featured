@@ -8,6 +8,14 @@ internal data class Mode(
     val remote: String? = null,
     val resolver: Resolver = Resolver.Standard,
 ) {
+    val kind: FlagMode get() =
+        when {
+            force == true -> FlagMode.FORCED_ON
+            force == false -> FlagMode.FORCED_OFF
+            remote != null && resolver != Resolver.DefaultOnly -> FlagMode.REMOTE
+            else -> FlagMode.LOCAL
+        }
+
     val decision get() =
         when (force) {
             true -> Decision.ON
@@ -109,6 +117,7 @@ internal fun String.configParts(): CatalogEntry {
 internal data class Selection(
     val mode: Mode,
     val source: String,
+    val replacement: Boolean = false,
 )
 
 private fun List<CatalogEntry>.owners(): List<String> = map { it.owner }.distinct().sorted()
@@ -144,6 +153,7 @@ internal fun selectCatalog(
     profile: String,
     known: Set<String>,
     context: String,
+    allowed: Map<String, List<FlagMode>> = emptyMap(),
 ): Map<String, Selection> {
     val configs = metadata.map { it.configParts() }.groupBy { it.key }
 
@@ -156,17 +166,26 @@ internal fun selectCatalog(
             ) { "Unknown profile ${it.profile} for $key from ${rows.owners()} in $context" }
         }
     }
-    return fields.filter { it.catalog }.associate { field ->
+    for (key in allowed.keys.filter { it.isNotEmpty() }.sorted()) {
+        require(declarations[key]?.catalog == true) { "Unknown or non-catalog Boolean key $key in allowModes for $context" }
+    }
+    return fields.filter { it.catalog }.sortedBy { it.key }.associate { field ->
         val rows = configs[field.key]
         val selection =
             if (rows == null) {
-                require(!field.required) { "Missing required config for ${field.key} in $context" }
+                require(!field.required) { "Missing required config for ${field.key} in $context (owner ${field.path})" }
                 Selection(Mode(), "declaration")
             } else {
                 val row = rows.select(profile, context)
                 val mode = row.mode
-                Selection(mode, row.owner + "/" + row.profile.ifEmpty { "base" })
+                Selection(mode, row.owner + "/" + row.profile.ifEmpty { "base" }, row.profile.isNotEmpty())
             }
+        val rule = allowed[field.key] ?: allowed[""]
+        require(rule == null || selection.mode.kind in rule) {
+            "Featured ${field.key} (owner ${field.path}) in $context selected ${selection.mode.kind} " +
+                "${selection.mode.display(field.default)} from ${selection.source}, violates " +
+                "allowModes${if (field.key in allowed) " for ${field.key}" else ""} $rule"
+        }
         field.symbol to selection
     }
 }

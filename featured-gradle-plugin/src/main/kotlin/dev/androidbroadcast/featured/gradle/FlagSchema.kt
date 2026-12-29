@@ -79,11 +79,26 @@ internal data class FlagSchema(
     }
 }
 
-internal fun Flag<*>.schema(group: String): FlagSchema =
-    FlagSchema(group, name, key, type, getter, label, base.toString(), remote, policy ?: Resolver.Standard, catalogBound, required)
+internal fun Flag<*>.schema(
+    group: String,
+    requireCatalog: Boolean = false,
+): FlagSchema =
+    FlagSchema(
+        group,
+        name,
+        key,
+        type,
+        getter,
+        label,
+        base.toString(),
+        remote,
+        policy ?: Resolver.Standard,
+        catalogBound,
+        required || (requireCatalog && catalogBound),
+    )
 
 internal fun FeaturedExtension.declarations(): List<FlagSchema> =
-    groups.flatMap { group -> group.flags.map { it.schema("${group.packageName ?: packageName}.${group.name}") } }
+    groups.flatMap { group -> group.flags.map { it.schema("${group.packageName ?: packageName}.${group.name}", requireCatalog) } }
 
 internal fun validateSchema(
     rows: List<String>,

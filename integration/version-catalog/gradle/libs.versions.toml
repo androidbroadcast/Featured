@@ -1,0 +1,17 @@
+[versions]
+featured = "2.0.0-alpha04-SNAPSHOT"
+agp = "9.2.1"
+kotlin = "2.4.21"
+
+[plugins]
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+android-application = { id = "com.android.application", version.ref = "agp" }
+featured-library = { id = "dev.androidbroadcast.featured", version.ref = "featured" }
+featured-application = { id = "dev.androidbroadcast.featured.application", version.ref = "featured" }
+
+[libraries]
+featured-gradle-plugin = { module = "dev.androidbroadcast.featured:featured-gradle-plugin", version.ref = "featured" }
+featured-bom = { module = "dev.androidbroadcast.featured:featured-bom", version.ref = "featured" }
+featured-core = { module = "dev.androidbroadcast.featured:featured-core" }
+featured-testing = { module = "dev.androidbroadcast.featured:featured-testing" }

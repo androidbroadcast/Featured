@@ -1,6 +1,7 @@
 package sample
 
 import dev.androidbroadcast.featured.gradle.FeaturedExtension
+import dev.androidbroadcast.featured.gradle.FlagMode
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 
@@ -16,6 +17,8 @@ class CheckoutPolicies : Plugin<Project> {
                 }
             val release =
                 profile("release") {
+                    allowModes(FlagMode.FORCED_OFF)
+                    allowModes("promo.banner", FlagMode.REMOTE)
                 }
             when (launcher) {
                 "android-app" -> {

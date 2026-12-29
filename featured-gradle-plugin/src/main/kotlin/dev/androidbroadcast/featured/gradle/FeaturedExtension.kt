@@ -59,6 +59,8 @@ public open class FeaturedExtension {
     internal var configureContracts: (() -> Unit)? = null
 
     internal val catalog = Catalog()
+    internal var requireCatalog = false
+        private set
     internal var finalProduct = false
     internal val testProfiles = mutableMapOf<String?, String>()
 
@@ -77,6 +79,11 @@ public open class FeaturedExtension {
     }
 
     internal fun testProfileFor(task: String): String = testProfiles[task] ?: testProfiles[null].orEmpty()
+
+    /** Require an explicit mode for every catalog Boolean declared here, including earlier groups. */
+    public fun requireConfigByDefault() {
+        requireCatalog = true
+    }
 
     /** Supply complete modes for catalog-enabled declarations in the selected graph. */
     public fun config(block: Catalog.() -> Unit) {

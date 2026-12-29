@@ -10,6 +10,8 @@
 
 В `settings.gradle.kts` проверьте оба списка репозиториев. Сохраните имеющиеся настройки проекта. Если плагины подключает отдельная сборка `build-logic`, настройте разрешение зависимостей и там.
 
+Для alpha04 есть [готовый проект с одной версией Featured](../../../integration/version-catalog/README.md). В нём основной проект и `build-logic` читают общий файл `gradle/libs.versions.toml`.
+
 ```kotlin
 pluginManagement {
     repositories {
@@ -306,7 +308,11 @@ featured {
 }
 ```
 
-Проверяйте и профиль, и фактическую фиксацию флага до упаковки. В `app/build.gradle.kts` добавьте проверку для каждого варианта с build type `release`. Если поставляете другие build types, включите их тоже. Пример использует формат отчёта alpha03. При пропуске ключа, подмене профиля или замене `force(false)` на `local(default = false)` сборка остановится.
+Для такой базы [проверяйте политику каждого поставляемого варианта](#проверка-режимов-в-alpha03).
+
+## Проверка режимов в alpha03
+
+Подключите `:offers` из шага 6. В `app/build.gradle.kts` добавьте проверку для каждого варианта с build type `release`. Если поставляете другие build types, включите их тоже. Проверяем выбранный профиль и итоговые режимы после применения каталога. В alpha04 можно использовать [встроенную проверку](../2.0-alpha04/README.md).
 
 ```kotlin
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
@@ -323,13 +329,17 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
             check(row != null && " [checkout.express] OFF force(false) from " in row) {
                 "Expected checkout.express to be forced off in $suffix, got $row"
             }
+            val rollout = lines.singleOrNull { " [offers.gift] " in it }
+            check(rollout != null && " [offers.gift] DYNAMIC remote(gift, " in rollout) {
+                "Expected offers.gift to remain remote in $suffix, got $rollout"
+            }
         }
     }
     variant.lifecycleTasks.registerPreBuild(verify)
 }
 ```
 
-Проверку можно запустить отдельно через `./gradlew :app:checkExpressPolicyFreeRelease :app:checkExpressPolicyPaidRelease`. Удаление недостижимого кода проверяйте [по готовому APK или AAB](../2.0/removal.md#проверяемый-рецепт-android-r8).
+Запустите `./gradlew :app:checkExpressPolicyFreeRelease :app:checkExpressPolicyPaidRelease`. С правилами выше в `app/build/featured/freeRelease/policy.txt` видны `[checkout.express] OFF force(false)` и `[offers.gift] DYNAMIC remote(gift, Standard, default=false)`. Если убрать `profile("production") { force(false) }`, появится `[checkout.express] DYNAMIC local(default=false)` и сборка остановится. Такой же результат даст `force(true)`. Этот отчёт описывает сборку. Удаление недостижимого кода проверяйте отдельно [по оптимизированному DEX в APK или AAB](../2.0/removal.md#проверяемый-рецепт-android-r8).
 
 ## Миграция с alpha02
 

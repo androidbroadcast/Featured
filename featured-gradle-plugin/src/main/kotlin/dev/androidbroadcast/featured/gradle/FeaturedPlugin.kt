@@ -15,6 +15,7 @@ internal val featuredVersion: String by lazy {
 public class FeaturedApplicationPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.pluginManager.apply(FeaturedPlugin::class.java)
+        target.registerPolicyComparison()
         target.extensions.getByType(FeaturedExtension::class.java).finalProduct = true
         target.afterEvaluate {
             val extension = target.extensions.getByType(FeaturedExtension::class.java)
