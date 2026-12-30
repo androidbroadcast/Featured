@@ -1,5 +1,7 @@
 # Checkout lab
 
+[Offline startup recipe](../docs/cookbook/offline.md) shows how the checkout flag behaves after a restart, failed refresh or missing server key.
+
 > For an existing Android app, see the [alpha04 setup](../docs/specs/2.0-alpha04/README.md) and [standalone Android consumer](../integration/version-catalog/README.md). The sample uses source dependencies. Its [feature modules](feature-checkout/build.gradle.kts) own the flags and their configuration.
 
 One Compose checkout, three KMP feature modules and one set of [output profiles](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
