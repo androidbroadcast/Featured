@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 import csv
+from decimal import Decimal
 import math
 from pathlib import Path
 from statistics import median
@@ -12,11 +13,39 @@ from builds import CASES
 from fixture import MODES
 
 
+# 2.0.0-rc01. Compare each mode to the handwritten project from the same series.
+BUDGET = {"clean": 20, "noop": 30, "no-cc": 30, "restore": 30, "body": 25, "abi": 25, "key": 70}
+
+
+def check_budget(groups):
+    if set(groups) != {(50, case) for case in CASES}:
+        raise ValueError("The RC budget requires all seven cases at 50 flags")
+    failed = []
+    for case in CASES:
+        rounds = groups[50, case]
+        if len(rounds) != 12 or any(row["daemon_started"] != "0" for g in rounds.values() for row in g.values()):
+            raise ValueError(f"{case}: expected 12 complete rounds without daemon restarts")
+        times = {m: median(Decimal(g[m]["ms"]) for g in rounds.values()) for m in MODES}
+        limit = BUDGET[case]
+        ceiling = times["plain"] * (100 + limit) / 100
+        for mode in MODES[1:]:
+            passed = times[mode] <= ceiling
+            if not passed:
+                failed.append(f"{case}/{mode}")
+            print(f"{'PASS' if passed else 'FAIL'} {case}/{mode} {times[mode]} ms, "
+                  f"limit {ceiling} ms (+{limit}% over {times['plain']} ms)", file=sys.stderr)
+    if failed:
+        raise SystemExit("Outside the RC build budget: " + ", ".join(failed))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("--ir-pair", action="store_true", help="expect just the two Featured consumers")
+    parser.add_argument("--check-budget", action="store_true", help="enforce the 2.0.0-rc01 session budget")
     args = parser.parse_args()
+    if args.check_budget and (args.ir_pair or len(args.files) != 1):
+        parser.error("Use a single three-mode series to check the RC budget")
     modes = MODES[1:] if args.ir_pair else MODES
     groups = defaultdict(lambda: defaultdict(dict))
     for path in args.files:
@@ -59,6 +88,8 @@ def main():
                              "" if args.ir_pair else percent("plain"), percent("no-ir") if mode == "ir" else "",
                              "" if args.ir_pair else median_percent("plain"),
                              median_percent("no-ir") if mode == "ir" else ""])
+    if args.check_budget:
+        check_budget(groups)
 
 
 if __name__ == "__main__":

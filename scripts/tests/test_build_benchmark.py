@@ -1,5 +1,5 @@
 """Check the edit workload, cache expectations and order without running Gradle."""
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 import csv
 from io import StringIO
 from pathlib import Path
@@ -202,3 +202,26 @@ class BuildBenchmarkTest(unittest.TestCase):
         path.write_text("\n".join(path.read_text().splitlines()[:-1]))
         with self.assertRaisesRegex(ValueError, "Incomplete rounds"):
             summary()
+
+    def test_budget_compares_all_modes_at_full_precision_and_rejects_missing_runs(self):
+        path = self.root / "builds.csv"
+        header = "n,case,round,mode,ms,daemon_started"
+        rows = [f"50,{case},{r},{m},{100 if m == 'plain' else 100 + limit},0"
+                for case, limit in summarize_builds.BUDGET.items() for r in range(1, 13) for m in fixture.MODES]
+
+        def check(data):
+            path.write_text("\n".join([header, *data]))
+            log = StringIO()
+            with patch.object(sys, "argv", ["summary", str(path), "--check-budget"]), \
+                    redirect_stderr(log), redirect_stdout(StringIO()):
+                summarize_builds.main()
+            return log.getvalue()
+
+        self.assertEqual(check(rows).count("PASS"), 14)
+        for mode in ("no-ir", "ir"):
+            over = [s.replace(f",{mode},120,", f",{mode},120.001,") for s in rows]
+            with self.assertRaisesRegex(SystemExit, f"clean/{mode}"):
+                check(over)
+        for invalid in (rows[36:], rows[:-3], rows[:-1], [rows[0][:-1] + "1", *rows[1:]]):
+            with self.assertRaises(ValueError):
+                check(invalid)

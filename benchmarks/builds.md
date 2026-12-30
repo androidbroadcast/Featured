@@ -73,6 +73,31 @@ workers, so it can exceed elapsed time. The memory experiment samples peak RSS
 of the Gradle daemon with in-process Kotlin compilation, excluding the wrapper
 and external processes.
 
+### 2.0.0-rc01 time budget
+
+Set before timing the candidate, using [12 observations per mode on
+alpha04](results/2026-12-30/alpha04.md) and the spread across three daemon
+lifetimes. Compare each Featured mode independently with the handwritten app
+in **the same candidate run**. Use the ratio of the two unrounded median elapsed
+times. Keep all measurements and report the full range.
+
+| Case | Maximum increase | Basis in the baseline |
+|---|---:|---|
+| Clean | 20% | Pooled increases below 4%, with shifts across blocks |
+| No change, with or without configuration cache | 30% | Up to 21.6% on a short build, about 0.9 seconds |
+| Restore after clean | 30% | Individual times ranged from 3.84 to 10.72 seconds across modes |
+| Private body or public ABI | 25% | Largest pooled increase 13.9%, with changing direction between blocks |
+| Rename a key | 70% | 49.1–56.0% across the two modes, with different invalidation paths |
+
+```sh
+python3 -B benchmarks/summarize_builds.py --check-budget "$work/session/builds.csv" > "$work/summary.csv"
+```
+
+This checks all 14 limits on one 50-flag, 50-module series. Missing cases,
+missing rounds, a daemon restart or a median above any limit fail the command.
+Investigate any failure before publication. Keep the original result visible
+when repeating an experiment. These limits apply to this fixture and schedule.
+
 ## Wall time and caches
 
 ```sh
