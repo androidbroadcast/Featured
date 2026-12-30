@@ -1,10 +1,10 @@
 # Gradle, Kotlin IR and Android shrinker measurements
 
-[Recorded results and raw data](results/2026-12-22/builds.md) · [Runtime benchmarks](README.md)
+[Historical alpha01 results and raw data](results/2026-12-22/builds.md) · [Runtime benchmarks](README.md)
 
 Use the [benchmark prerequisites](README.md) with JDK 17. The tools run through the
 repository wrapper in fresh standalone directories. The build fixture targets published
-**2.0.0-alpha01** and Kotlin 2.4.21. Give each command a new output directory outside
+**2.0.0-alpha04** by default and Kotlin 2.4.21. Give each command a new output directory outside
 the checkout. Keep other builds idle. Use `--offline` once the required inputs are cached.
 Build Tools 37.0.0 supplies `dexdump` for the artifact checks.
 
@@ -29,6 +29,40 @@ so graph size stays constant. The number of forced call sites is fixed at two. S
 N increases the number of dynamic parameters. The difference between `plain` and
 `no-ir` includes the generated source, dependencies, compilation and R8 work. The
 comparison between `no-ir` and `ir` isolates enabling the compiler plugin in this graph.
+
+## Matched release check
+
+For each of three blocks, start a separate daemon for each consumer. Rotate the
+order between blocks. Each of the nine independent projects gets an empty task
+cache and new outputs. Keep that project's daemon across the same seven cases.
+The two warmups **per case** are discarded. Four recorded iterations per block
+give twelve observations per mode and case. This models one developer staying
+in the same project throughout a session.
+
+```sh
+work=$(mktemp -d)
+python3 -B benchmarks/builds.py --order session --sizes 50 --warmups 2 --runs 4 --out "$work/session"
+python3 -B benchmarks/summarize_builds.py "$work/session/builds.csv" > "$work/summary.csv"
+python3 -B benchmarks/diagnose.py --sizes 50 --scans 6 --profiles 3 --edits 3 --out "$work/phases"
+python3 -B benchmarks/diagnose.py --sizes 50 --large --scans 6 --profiles 0 --out "$work/large"
+python3 -B benchmarks/proof.py --sizes 50 --out "$work/artifacts"
+```
+
+Use `--version` to select a published version. Before uploading a candidate, add
+`--repo /absolute/path/to/isolated/stage` alongside `--version` to **each**
+measurement command. In that case the Featured consumers resolve the two plugins
+and libraries exclusively from the specified repository. The plain consumer
+never resolves Featured. The summary records median, min, max and paired changes
+in milliseconds and percent. Pair by block and iteration within the same case.
+Compare medians on the same host. Treat profiling and artifact checks as separate
+experiments. Avoid concurrent builds or instrumentation during the timing series.
+
+The `--large` control adds AppCompat and Material with their transitive graphs.
+The two scan actions are timed separately. The edit profiles also record
+configuration, compilation, R8 and task execution. Compilation is a sum across
+workers, so it can exceed elapsed time. The memory experiment samples peak RSS
+of the Gradle daemon with in-process Kotlin compilation, excluding the wrapper
+and external processes.
 
 ## Wall time and caches
 
@@ -157,7 +191,8 @@ The last command should show a difference. The [app declaration](consumer/app/bu
 sets the guarded flag's default to true and applies `forceFor("release", false)`. The
 generated activity calls `guardedPath()` under `if (reader.isGuardedEnabled())`.
 The IR transform can remove that call in the caller's bytecode. The private method
-declaration may still exist before R8. This release has no Featured assume-values
+declaration may still exist before R8. R8 must also remove the fixed-off branch when the Kotlin caller still invokes the getter.
+This release has no Featured assume-values
 rules for ordinary defaults. The key report is `app/build/featured/release/keys.txt`.
 
 The proof checks `javap -c -p` before shrinking and `const-string` instructions from
@@ -169,7 +204,7 @@ renaming and elimination.
 
 | Marker | Plain | No IR | IR | IR forced on | IR with unguarded call |
 |---|---|---|---|---|---|
-| `PROBE_GUARDED_4287` | Absent | Present | Absent | Present | Present |
+| `PROBE_GUARDED_4287` | Absent | Absent | Absent | Present | Present |
 | `PROBE_ALWAYS_8146` | Present | Present | Present | Present | Present |
 | `PROBE_DYNAMIC_3901` | Present | Present | Present | Present | Present |
 | `PROBE_FALLBACK_7734` | Absent | Present | Present | Present | Present |
@@ -191,7 +226,6 @@ The [device runner](device.py) replaces only the test package `bench.app.buildpr
 It compiles each release in ART `speed` mode, force-stops that app, starts it with
 `live=true` and `live=false`, checks logs for that PID and records launch time
 and process PSS. At 50 flags the expected score is 2,128 with `rule.0=999`.
-The dynamic marker follows the input. The forced-off branch never logs, even in
-the no-IR build where its code is still present. Both positive controls for that
+The dynamic marker follows the input. The forced-off branch never logs. R8 removes its marker with IR on and off. Both positive controls for that
 branch must log. A cold process on a warmed OS page cache is a coarse integration
 measurement. It includes activity creation, a view and rendering.

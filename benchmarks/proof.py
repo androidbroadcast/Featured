@@ -10,7 +10,7 @@ import subprocess
 import zipfile
 
 from builds import APK, ASSEMBLE, build, isolated, keys, sizes
-from fixture import LIBS, MODES, prepare
+from fixture import LIBS, MODES, options as fixture_options, prepare
 
 GUARDED = "PROBE_GUARDED_4287"
 ALWAYS = "PROBE_ALWAYS_8146"
@@ -76,9 +76,9 @@ def inspect(project, label, out, n):
     if callback != (mode == "no-ir" or label in ("enabled", "unguarded")):
         raise ValueError(f"Unexpected call to guardedPath in {label}")
     found = markers(project / APK, out / f"{label}.dex.txt")
-    if (GUARDED in found) != callback or (FALLBACK in found) != (mode != "plain"):
+    if (GUARDED in found) != (label in ("enabled", "unguarded")) or (FALLBACK in found) != (mode != "plain"):
         raise ValueError(f"Unexpected DEX in {label}: {found}")
-    if label in ("ir", "restored"):
+    if label in (*MODES, "restored"):
         require_removed(found)
     if label == "unguarded":
         try:
@@ -98,6 +98,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--sizes", type=int, nargs="+", choices=(10, 50, 100, 1000), default=[50])
     parser.add_argument("--offline", action="store_true")
+    fixture_options(parser)
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=False)
@@ -111,7 +112,7 @@ def main():
             with isolated(out):
                 for mode in MODES:
                     project = out / mode
-                    prepare(project, mode, n)
+                    prepare(project, mode, n, args)
                     build(project, out / f"{mode}.log", options)
                     row = inspect(project, mode, out, n)
                     writer.writerow(row)

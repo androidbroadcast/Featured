@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 import csv
+import math
 from pathlib import Path
 from statistics import median
 import sys
@@ -23,12 +24,14 @@ def main():
             for row in csv.DictReader(stream):
                 group = groups[int(row["n"]), row["case"]][int(row["round"])]
                 mode = row["mode"]
-                if mode in group or mode not in MODES or float(row["ms"]) <= 0:
+                if mode in group or mode not in MODES or not 0 < float(row["ms"]) < math.inf:
                     raise ValueError(f"Bad or repeated row in {path}: {row}")
                 group[mode] = row
+    if not groups:
+        raise ValueError("No complete rounds")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(("n,case,mode,runs,min_ms,median_ms,max_ms,paired_delta_plain_ms,paired_delta_no_ir_ms,"
-                     "configuration,verify,generated,compiled,cached,r8,daemon_starts").split(","))
+                     "configuration,index,verify,generated,compiled,cached,r8,daemon_starts,paired_delta_plain_pct,paired_delta_no_ir_pct").split(","))
     for (n, case), rounds in sorted(groups.items(), key=lambda t: (t[0][0], CASES.index(t[0][1]))):
         if sorted(rounds) != list(range(1, len(rounds) + 1)) or any(set(g) != set(modes) for g in rounds.values()):
             raise ValueError(f"Incomplete rounds for {n} {case}")
@@ -39,11 +42,16 @@ def main():
             def relative_to(other):
                 return round(median(float(g[mode]["ms"]) - float(g[other]["ms"]) for g in rounds.values()), 2)
 
-            statuses = ["|".join(sorted({s[k] for s in samples}))
-                        for k in ("configuration", "verify", "generated", "compiled", "cached", "r8")]
+            def percent(other):
+                return round(median(100 * (float(g[mode]["ms"]) / float(g[other]["ms"]) - 1)
+                                    for g in rounds.values()), 2)
+
+            statuses = ["|".join(sorted({s.get(k, "-") for s in samples}))
+                        for k in ("configuration", "index", "verify", "generated", "compiled", "cached", "r8")]
             writer.writerow([n, case, mode, len(times), min(times), round(median(times), 2), max(times),
                              "" if args.ir_pair else relative_to("plain"), relative_to("no-ir") if mode == "ir" else "",
-                             *statuses, sum(int(s["daemon_started"]) for s in samples)])
+                             *statuses, sum(int(s["daemon_started"]) for s in samples),
+                             "" if args.ir_pair else percent("plain"), percent("no-ir") if mode == "ir" else ""])
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ dependencies {
         api(project(":feature${index % 10}"))
         api(project(":feature${(index + 1) % 10}"))
     }
-    api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+    api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
 }
 
 featured {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Profile the real VerifyFeaturedKeys task and sample single-use Gradle daemon RSS."""
+"""Profile classpath indexing, key checks, DSL edits and single-use Gradle daemon RSS."""
 import argparse
 import csv
 from pathlib import Path
@@ -7,8 +7,8 @@ import re
 import subprocess
 import zipfile
 
-from builds import ASSEMBLE, GRADLE, VERIFY, build, isolated, keys, registry
-from fixture import HERE, LIBS, MODES, prepare
+from builds import ASSEMBLE, GRADLE, INDEX, SHRINK, VERIFY, build, check_output, edit, isolated, keys, registry
+from fixture import HERE, LIBS, MODES, options as fixture_options, prepare
 
 PROFILE = ["--offline", "--no-build-cache", "--no-configuration-cache", "--profile"]
 
@@ -48,14 +48,35 @@ def classpath(project):
 
 def scan(project, n, run):
     log = project.parent / f"scan-{project.name}-{run}.log"
-    # --rerun applies to the selected task only. The real input graph and
+    # --rerun applies to the two selected tasks only. The real input graph and
     # duplicate detection are unchanged, and no APK is built in this measurement.
-    _, text = build(project, log, [*PROFILE, "-I", HERE / "scan.gradle", VERIFY, "--rerun"])
+    _, text = build(project, log, [*PROFILE, "-I", HERE / "scan.gradle", INDEX, "--rerun", VERIFY, "--rerun"])
+    indexes = re.findall(r"^INDEX_NS=(\d+)$", text, re.M)
     samples = re.findall(r"^VERIFICATION_NS=(\d+)$", text, re.M)
-    if len(samples) != 1 or re.search(r"^> Task :feature\d+:compileKotlin$", text, re.M):
+    if len(indexes) != 1 or len(samples) != 1 or re.search(r"^> Task :feature\d+:compileKotlin$", text, re.M):
         raise ValueError(f"Expected a single verification of prepared inputs in {log}")
     keys(project, n)
-    return [round(int(samples[0]) / 1e6, 3), durations(project)[VERIFY], *classpath(project)]
+    times = durations(project)
+    return [round(int(indexes[0]) / 1e6, 3), times[INDEX],
+            round(int(samples[0]) / 1e6, 3), times[VERIFY], *classpath(project)]
+
+
+def key_edit(project, n, run):
+    # Profile instrumentation is excluded from the wall-time series.
+    log = project.parent / f"rename-{project.name}-{run}.log"
+    edit(project, "key", run)
+    _, text = build(project, log, ["--offline", "--no-build-cache", "--configuration-cache", "--profile", ASSEMBLE])
+    report = keys(project, n)
+    if report and f"rule.0.edit{run}" not in report:
+        raise ValueError(f"Stale report in {log}")
+    check_output(project, "key", run)
+    times = durations(project)
+    compiled = re.findall(r"^> Task (:[^\s]+:compile(?:Release)?Kotlin)$", text, re.M)
+    if ":feature0:compileKotlin" not in compiled or SHRINK not in times:
+        raise ValueError(f"Missing compilation or shrinking after rename in {log}")
+    return [times["Total Build Time"], times["Configuring Projects"], times["Task Execution"],
+            len(compiled), sum(times[task] for task in compiled), times[SHRINK], times.get(INDEX, ""),
+            times.get(VERIFY, ""), "reused" if "Reusing configuration cache" in text else "stored"]
 
 
 def profile(project, n, run):
@@ -84,7 +105,7 @@ def profile(project, n, run):
     times = durations(project)
     kotlin = sum(times[f":feature{i}:compileKotlin"] for i in range(LIBS))
     return [times["Total Build Time"], times["Configuring Projects"], times["Task Execution"],
-            times[":app:compileReleaseKotlin"], kotlin, times[":app:minifyReleaseWithR8"],
+            times[":app:compileReleaseKotlin"], kotlin, times[SHRINK], times.get(INDEX, ""),
             times[VERIFY] if project.name != "plain" else "", max(rss), len(rss)]
 
 
@@ -94,24 +115,31 @@ def main():
     parser.add_argument("--sizes", type=int, nargs="+", choices=(10, 50, 100, 1000), default=[50])
     parser.add_argument("--scans", type=int, default=6)
     parser.add_argument("--profiles", type=int, default=3)
+    parser.add_argument("--edits", type=int, default=0, help="profile key renames separately")
     parser.add_argument("--offline", action="store_true")
+    fixture_options(parser)
     args = parser.parse_args()
-    if min(args.scans, args.profiles) < 0 or not (args.scans or args.profiles):
+    if min(args.scans, args.profiles, args.edits) < 0 or not (args.scans or args.profiles or args.edits):
         parser.error("Choose a positive number of scans or profiles")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    with (out / "scan.csv").open("w", newline="") as scans, (out / "profile.csv").open("w", newline="") as profiles:
+    with (out / "scan.csv").open("w", newline="") as scans, \
+            (out / "profile.csv").open("w", newline="") as profiles, \
+            (out / "rename.csv").open("w", newline="") as edits:
+        ew = csv.writer(edits, lineterminator="\n")
+        ew.writerow(("n,mode,round,total_ms,configuration_ms,execution_ms,compiled,kotlin_sum_ms,r8_ms,"
+                     "index_ms,verify_ms,configuration").split(","))
         sw = csv.writer(scans, lineterminator="\n")
         pw = csv.writer(profiles, lineterminator="\n")
-        sw.writerow("n,mode,round,action_ms,task_ms,files,classes,external_classes,class_bytes".split(","))
+        sw.writerow("n,mode,round,index_action_ms,index_task_ms,verify_action_ms,verify_task_ms,files,classes,external_classes,class_bytes".split(","))
         pw.writerow(("n,mode,round,total_ms,configuration_ms,execution_ms,app_kotlin_ms,library_kotlin_sum_ms,"
-                     "r8_ms,verify_ms,peak_rss_kib,samples").split(","))
+                     "r8_ms,index_ms,verify_ms,peak_rss_kib,samples").split(","))
         for n in args.sizes:
             work = out / str(n)
             with isolated(work):
-                for mode in MODES if args.profiles else MODES[1:]:
+                for mode in MODES if args.profiles or args.edits else MODES[1:]:
                     project = work / mode
-                    prepare(project, mode, n)
+                    prepare(project, mode, n, args)
                     build(project, work / f"prepare-{mode}.log", ["--no-build-cache", "--no-configuration-cache",
                                                                 *(["--offline"] if args.offline else []), ASSEMBLE])
                     keys(project, n)
@@ -123,6 +151,15 @@ def main():
                             if run > 0:
                                 sw.writerow(row)
                                 scans.flush()
+                if args.edits:
+                    for run in range(1, args.edits + 3):
+                        offset = (run - 1) % len(MODES)
+                        for mode in MODES[offset:] + MODES[:offset]:
+                            row = [n, mode, run - 2, *key_edit(work / mode, n, run)]
+                            print("Rename", *row, flush=True)
+                            if run > 2:
+                                ew.writerow(row)
+                                edits.flush()
                 for run in range(1, args.profiles + 1):
                     offset = (run - 1) % len(MODES)
                     for mode in MODES[offset:] + MODES[:offset]:

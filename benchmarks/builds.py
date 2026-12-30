@@ -9,15 +9,18 @@ import subprocess
 import time
 import zipfile
 
-from fixture import MODES, ROOT, prepare
+from fixture import MODES, ROOT, options as fixture_options, prepare
 
 GRADLE = [ROOT / "gradlew", "--console=plain", "--no-scan", "--max-workers=4"]
 ASSEMBLE = ":app:assembleRelease"
+INDEX = ":app:indexFeaturedClasspathRelease"
 VERIFY = ":app:verifyFeaturedKeysRelease"
+SHRINK = ":app:minifyReleaseWithR8"
+COMPILE = ":feature0:compileKotlin"
 KEYS = "app/build/featured/release/keys.txt"
 APK = "app/build/outputs/apk/release/app-release.apk"
 CASES = ("clean", "noop", "no-cc", "restore", "body", "abi", "key")
-HEADER = ("n,case,mode,round,ms,configuration,verify,generated,compiled,cached,r8,executed,apk_bytes,dex_bytes,"
+HEADER = ("n,case,mode,round,ms,configuration,index,verify,generated,compiled,cached,r8,executed,apk_bytes,dex_bytes,"
           "daemon_started").split(",")
 
 
@@ -91,6 +94,49 @@ def keys(project, n):
     return result
 
 
+def check_output(project, case, step):
+    jar = project / "feature0/build/libs/feature0.jar"
+    if case == "key":
+        name = f"rule.0.edit{step}".encode()
+        # A class-file UTF8 constant includes the length. Match edit1 and edit10 separately.
+        needle = len(name).to_bytes(2, "big") + name
+        with zipfile.ZipFile(jar) as archive:
+            if not any(needle in archive.read(path) for path in archive.namelist() if path.endswith(".class")):
+                raise ValueError(f"Stale key in {jar}")
+    elif case in ("body", "abi"):
+        code = subprocess.check_output(["javap", "-c", "-p", "-classpath", jar, "bench.f0.FeatureKt"], text=True)
+        if case == "abi":
+            if re.findall(r"public static final int change(\d+)\(\)", code) != [str(step)]:
+                raise ValueError(f"Stale ABI in {jar}")
+        else:
+            body = code.split("private static final int base();", 1)[-1].split("ireturn", 1)[0]
+            if not re.search(rf"(?:iconst_|[bs]ipush\s+|// int ){step + 1}\b", body):
+                raise ValueError(f"Stale function body in {jar}")
+
+
+def validate_tasks(tasks, case, featured, record, log):
+    expected = [ASSEMBLE, SHRINK, COMPILE]
+    if featured:
+        expected += [INDEX, VERIFY, ":feature0:generateConfigParam"]
+    for task in expected:
+        if task not in tasks:
+            raise ValueError(f"Missing {task} in {log}")
+
+    def check(task, status):
+        if tasks[task] != status:
+            raise ValueError(f"Expected {task} {status}, got {tasks[task]} in {log}")
+
+    if case in ("body", "abi", "key", "clean"):
+        check(COMPILE, "ran")
+        if featured:
+            check(INDEX, "ran")
+            check(VERIFY, "UP-TO-DATE" if case in ("body", "abi") else "ran")
+            check(":feature0:generateConfigParam", "ran" if case in ("key", "clean") else "UP-TO-DATE")
+    if record and case in ("noop", "no-cc", "restore"):
+        for task in expected[1:]:
+            check(task, "FROM-CACHE" if case == "restore" else "UP-TO-DATE")
+
+
 def sample(project, n, case, step, record):
     edit(project, case, step)
     args = ["--offline", "--build-cache" if case == "restore" else "--no-build-cache",
@@ -110,15 +156,14 @@ def sample(project, n, case, step, record):
         raise ValueError(f"Missing cache outcome in {log}")
     if record and case not in ("key", "no-cc") and config != "reused":
         raise ValueError(f"Unexpected configuration in {log}")
-    if ASSEMBLE not in tasks or (index and VERIFY not in tasks):
-        raise ValueError(f"Missing task in {log}")
-    if record and case == "restore" and index and tasks[VERIFY] != "FROM-CACHE":
-        raise ValueError(f"Expected restored report in {log}")
-    if case in ("body", "abi", "key") and ":feature0:compileKotlin" not in ran:
-        raise ValueError(f"Missing recompile in {log}")
-    return [elapsed, config, tasks.get(VERIFY, "-"), sum(":generateConfigParam" in p for p in ran),
+    if record and case == "key" and index and config != "stored":
+        raise ValueError(f"Expected a DSL edit to invalidate configuration in {log}")
+    validate_tasks(tasks, case, bool(index), record, log)
+    check_output(project, case, step)
+    return [elapsed, config, tasks.get(INDEX, "-"), tasks.get(VERIFY, "-"),
+            sum(":generateConfigParam" in p for p in ran),
             sum(p.endswith((":compileKotlin", ":compileReleaseKotlin")) for p in ran),
-            list(tasks.values()).count("FROM-CACHE"), tasks.get(":app:minifyReleaseWithR8", "-"),
+            list(tasks.values()).count("FROM-CACHE"), tasks[SHRINK],
             len(ran), *sizes(project), int("Starting a Gradle Daemon" in text)]
 
 
@@ -150,30 +195,55 @@ def batches(case, args, modes):
             yield block, schedule(case, count, "blocked", (mode,))
 
 
+def sessions(modes):
+    # Each project starts once in each position. The daemon stays with this project
+    # for the whole edit sequence. No classpath switches between measured builds.
+    for block in range(len(modes)):
+        for mode in modes[block:] + modes[:block]:
+            yield block, mode
+
+
 def series(args, n, writer, stream):
     work = args.out / str(n)
     modes = MODES[1:] if args.ir_pair else MODES
+
+    def prime(project):
+        mode = project.name
+        prepare(project, mode, n, args)
+        print(f"Preparing {project}", flush=True)
+        build(project, project.parent / f"prepare-{mode}.log",
+              ["--no-build-cache", "--configuration-cache", *(["--offline"] if args.offline else []), ASSEMBLE])
+        keys(project, n)
+
+    def measure(project, case, block, i):
+        mode = project.name
+        run = i + 1 - args.warmups
+        step = (0 if args.order == "session" else block) * (args.warmups + args.runs) + i + 1
+        result = sample(project, n, case, step, run > 0)
+        print(n, case, mode, block, run, *result[:6], flush=True)
+        if run > 0:
+            if result[-1]:
+                raise RuntimeError(f"Daemon restarted during {case} {mode} round {run}")
+            writer.writerow([n, case, mode, block * args.runs + run, *result])
+            stream.flush()
+
+    if args.order == "session":
+        for block, mode in sessions(modes):
+            directory = work / str(block)
+            with isolated(directory):
+                prime(directory / mode)
+                for case in args.cases:
+                    for i in range(args.warmups + args.runs):
+                        measure(directory / mode, case, block, i)
+        return
     with isolated(work):
         for mode in modes:
-            project = work / mode
-            prepare(project, mode, n)
-            print(f"Preparing {project}", flush=True)
-            build(project, work / f"prepare-{mode}.log",
-                  ["--no-build-cache", "--configuration-cache", *(["--offline"] if args.offline else []), ASSEMBLE])
-            keys(project, n)
+            prime(work / mode)
     for case in args.cases:
         for block, batch in batches(case, args, modes):
             with isolated(work):
                 for i, mode in batch:
-                    run = i + 1 - args.warmups
-                    step = block * (args.warmups + args.runs) + i + 1
-                    result = sample(work / mode, n, case, step, run > 0)
-                    print(n, case, mode, block, run, *result[:6], flush=True)
-                    if run > 0:
-                        if result[-1]:
-                            raise RuntimeError(f"Daemon restarted during {case} {mode} round {run}")
-                        writer.writerow([n, case, mode, block * args.runs + run, *result])
-                        stream.flush()
+                    measure(work / mode, case, block, i)
 
 
 def main():
@@ -183,10 +253,11 @@ def main():
     parser.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
     parser.add_argument("--warmups", type=int, default=2)
     parser.add_argument("--runs", type=int, default=6)
-    parser.add_argument("--order", choices=("rotating", "blocked", "isolated"), default="rotating",
-                        help="isolated repeats a fresh daemon per mode with each mode in every position")
+    parser.add_argument("--order", choices=("rotating", "blocked", "isolated", "session"), default="rotating",
+                        help="isolated starts a daemon per case and mode, session keeps one per project for all cases")
     parser.add_argument("--ir-pair", action="store_true", help="compare only the two Featured consumers")
     parser.add_argument("--offline", action="store_true", help="also use the local cache during preparation")
+    fixture_options(parser)
     args = parser.parse_args()
     if min(args.runs, args.warmups) < 1:
         parser.error("Use at least one warmup and one measurement")
