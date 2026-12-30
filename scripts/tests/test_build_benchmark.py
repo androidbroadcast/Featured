@@ -67,13 +67,20 @@ class BuildBenchmarkTest(unittest.TestCase):
                 self.assertEqual([int(r[3]) for r in rows if r[1:3] == [case, mode]], list(range(1, 13)))
 
     def test_restore_cannot_pass_as_noop_and_edits_require_new_outputs(self):
-        status = {task: "UP-TO-DATE" for task in (builds.ASSEMBLE, builds.SHRINK, builds.COMPILE, builds.INDEX,
-                                                builds.VERIFY, ":feature0:generateConfigParam")}
+        status = dict.fromkeys([builds.ASSEMBLE, builds.SHRINK, builds.INDEX, builds.VERIFY, builds.POLICY,
+                                *builds.KOTLIN, *builds.GENERATORS], "UP-TO-DATE")
         builds.validate_tasks(status, "noop", True, True, "unused")
         for case in ("restore", "key", "body", "abi"):
             with self.assertRaises(ValueError):
                 builds.validate_tasks(status, case, True, True, "unused")
-        status[builds.INDEX] = status[builds.COMPILE] = "ran"
+        for task in (builds.KOTLIN[-1], builds.GENERATORS[-2], builds.POLICY):
+            with self.assertRaises(ValueError):
+                builds.validate_tasks({**status, task: "ran"}, "noop", True, True, "unused")
+        cached = dict.fromkeys(status, "FROM-CACHE")
+        builds.validate_tasks(cached, "restore", True, True, "unused")
+        with self.assertRaises(ValueError):
+            builds.validate_tasks({**cached, builds.KOTLIN[37]: "UP-TO-DATE"}, "restore", True, True, "unused")
+        status[builds.INDEX] = status[builds.COMPILE] = status[builds.SHRINK] = "ran"
         builds.validate_tasks(status, "body", True, True, "unused")
         builds.validate_tasks(status, "abi", True, True, "unused")
         with self.assertRaises(ValueError):

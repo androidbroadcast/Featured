@@ -9,7 +9,7 @@ import subprocess
 import time
 import zipfile
 
-from fixture import MODES, ROOT, options as fixture_options, prepare
+from fixture import LIBS, MODES, ROOT, options as fixture_options, prepare
 
 GRADLE = [ROOT / "gradlew", "--console=plain", "--no-scan", "--max-workers=4"]
 ASSEMBLE = ":app:assembleRelease"
@@ -17,6 +17,9 @@ INDEX = ":app:indexFeaturedClasspathRelease"
 VERIFY = ":app:verifyFeaturedKeysRelease"
 SHRINK = ":app:minifyReleaseWithR8"
 COMPILE = ":feature0:compileKotlin"
+KOTLIN = [f":feature{i}:compileKotlin" for i in range(LIBS)] + [":app:compileReleaseKotlin"]
+GENERATORS = [f":feature{i}:generateConfigParam" for i in range(LIBS)] + [":app:generateConfigParamRelease"]
+POLICY = ":app:generateFeaturedPolicyRelease"
 KEYS = "app/build/featured/release/keys.txt"
 APK = "app/build/outputs/apk/release/app-release.apk"
 CASES = ("clean", "noop", "no-cc", "restore", "body", "abi", "key")
@@ -115,9 +118,9 @@ def check_output(project, case, step):
 
 
 def validate_tasks(tasks, case, featured, record, log):
-    expected = [ASSEMBLE, SHRINK, COMPILE]
+    expected = [ASSEMBLE, SHRINK, *KOTLIN]
     if featured:
-        expected += [INDEX, VERIFY, ":feature0:generateConfigParam"]
+        expected += [INDEX, VERIFY, POLICY, *GENERATORS]
     for task in expected:
         if task not in tasks:
             raise ValueError(f"Missing {task} in {log}")
@@ -128,10 +131,17 @@ def validate_tasks(tasks, case, featured, record, log):
 
     if case in ("body", "abi", "key", "clean"):
         check(COMPILE, "ran")
+        check(SHRINK, "ran")
+        if case in ("body", "clean"):
+            for task in KOTLIN[1:]:
+                check(task, "ran" if case == "clean" else "UP-TO-DATE")
         if featured:
             check(INDEX, "ran")
-            check(VERIFY, "UP-TO-DATE" if case in ("body", "abi") else "ran")
-            check(":feature0:generateConfigParam", "ran" if case in ("key", "clean") else "UP-TO-DATE")
+            for task in (VERIFY, POLICY):
+                check(task, "UP-TO-DATE" if case in ("body", "abi") else "ran")
+            for task in GENERATORS:
+                changed = case == "clean" or (case == "key" and task == ":feature0:generateConfigParam")
+                check(task, "ran" if changed else "UP-TO-DATE")
     if record and case in ("noop", "no-cc", "restore"):
         for task in expected[1:]:
             check(task, "FROM-CACHE" if case == "restore" else "UP-TO-DATE")
