@@ -7,7 +7,7 @@ HERE = Path(__file__).parent.resolve()
 ROOT = HERE.parent
 MODES = ("plain", "no-ir", "ir")
 LIBS = 49
-VERSION = "2.0.0-alpha04"
+VERSION = "2.0.0-rc01"
 
 
 def options(parser):

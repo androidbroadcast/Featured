@@ -3,7 +3,7 @@ set -euo pipefail
 
 if [[ $# == 0 ]]; then
   bash "$0" v9.8.7
-  bash "$0" v9.8.7-rc01
+  bash "$0" v2.0.0-rc01
   exit 0
 fi
 root=$(git rev-parse --show-toplevel)
@@ -44,6 +44,9 @@ mkdir -p "$mock_artifact" backup
 cp "$asset" Package.swift "$mock_artifact/"
 cp "$asset" backup/
 check_release_flags() {
+  if [[ $2 == create && "$TAG" == v2.0.0-rc01 ]]; then
+    [[ " $* " == *' --notes-file docs/releases/2.0.0-rc01/notes.md '* ]] || return 1
+  fi
   if [[ "$TAG" == *-* ]]; then
     [[ " $* " == *' --prerelease '* && " $* " == *' --latest=false '* ]]
   else

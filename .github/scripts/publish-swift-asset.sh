@@ -19,7 +19,12 @@ if [[ $# -ne 0 ]]; then
 fi
 
 # Pass the prerelease flags on both operations, including retries against an existing draft.
-create_flags=(--verify-tag --draft --title "$TAG" --generate-notes)
+create_flags=(--verify-tag --draft --title "$TAG")
+if [[ "$TAG" == v2.0.0-rc01 ]]; then
+  create_flags+=(--notes-file docs/releases/2.0.0-rc01/notes.md)
+else
+  create_flags+=(--generate-notes)
+fi
 edit_flags=(--draft=false)
 if [[ "$TAG" == *-* ]]; then
   create_flags+=(--prerelease --latest=false)

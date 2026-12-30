@@ -1,6 +1,6 @@
 # Compose Multiplatform
 
-For alpha04, add `dev.androidbroadcast.featured:featured-compose:2.0.0-alpha04` to `commonMain` or the Android application. The adapter depends on Compose Runtime.
+For 2.0.0-rc01, add `dev.androidbroadcast.featured:featured-compose:2.0.0-rc01` to `commonMain` or the Android application. The adapter depends on Compose Runtime.
 
 ```kotlin
 import androidx.compose.runtime.Composable
