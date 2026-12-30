@@ -43,7 +43,7 @@ in the same project throughout a session.
 work=$(mktemp -d)
 python3 -B benchmarks/builds.py --order session --sizes 50 --warmups 2 --runs 4 --out "$work/session"
 python3 -B benchmarks/summarize_builds.py "$work/session/builds.csv" > "$work/summary.csv"
-python3 -B benchmarks/diagnose.py --sizes 50 --scans 6 --profiles 3 --edits 3 --out "$work/phases"
+python3 -B benchmarks/diagnose.py --sizes 50 --scans 6 --profiles 3 --edits 3 --unchanged 6 --out "$work/phases"
 python3 -B benchmarks/diagnose.py --sizes 50 --large --scans 6 --profiles 0 --out "$work/large"
 python3 -B benchmarks/proof.py --sizes 50 --out "$work/artifacts"
 ```
@@ -59,6 +59,14 @@ to the plain application on the same host. The `paired_delta_plain_pct` column
 takes the median of the individual percentage changes instead. The corresponding
 `no_ir` columns isolate the IR switch. Treat profiling and artifact checks as
 separate experiments. Avoid concurrent builds or instrumentation during the timing series.
+
+Use `--unchanged 6` for six separate no-change profiles per mode after
+two warmups on a fresh daemon. The command checks configuration reuse and
+task outcomes. Only Android's release lint check may execute. The HTML
+profiler reports time even for tasks which check their inputs and stay up
+to date. The Kotlin and generator columns sum those task times across all
+50 modules. The profiler adds overhead and parallel tasks can overlap.
+Keep this experiment separate from the timed release comparison.
 
 On Linux, `host_steal_pct` records the fraction of aggregate CPU ticks the
 hypervisor withheld from the VM during a build. It uses two reads of

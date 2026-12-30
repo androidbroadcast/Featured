@@ -145,6 +145,39 @@ class BuildBenchmarkTest(unittest.TestCase):
         for end in (None, start, (90, 8), (120, 45)):
             self.assertEqual(builds.steal_percent(start, end), "")
 
+    def test_unchanged_profiles_require_cache_reuse_and_skip_two_warmups(self):
+        titles = ["Total Build Time", "Startup", "Task Execution"]
+        common = [builds.ASSEMBLE, builds.SHRINK, *builds.KOTLIN]
+        extra = [*builds.GENERATORS, builds.INDEX, builds.VERIFY, builds.POLICY]
+        lint = ":app:lintVitalRelease"
+
+        def build(project, log, args):
+            self.assertIn("--no-build-cache", args)
+            self.assertIn("--configuration-cache", args)
+            self.assertIn("--profile", args)
+            tasks = common if project.name == "plain" else common + extra
+            return 500, "Reusing configuration cache\n" + "".join(
+                f"> Task {name} UP-TO-DATE\n" for name in tasks) + f"> Task {lint}\n"
+
+        def durations(project):
+            return dict.fromkeys(titles + common + [lint] + ([] if project.name == "plain" else extra), 2)
+
+        with patch.object(diagnose, "build", side_effect=build) as run, patch.object(diagnose, "keys"), \
+                patch.object(diagnose, "durations", durations), redirect_stdout(StringIO()):
+            self.assertEqual(list(diagnose.unchanged(self.root, 50, 0)), [])
+            rows = list(diagnose.unchanged(self.root, 50, 2))
+            self.assertEqual(run.call_count, 12)
+            self.assertEqual([r[2] for r in rows], [1, 2] * 3)
+            self.assertEqual([r[7] for r in rows], [100] * 6)
+            self.assertEqual([r[10] for r in rows], ["", "", 100, 100, 100, 100])
+            for problem in ("Configuration cache entry stored", "Starting a Gradle Daemon",
+                            build(self.root / "plain", None, ["--profile", "--no-build-cache", "--configuration-cache"])[1]
+                            + "> Task :app:unexpected\n"):
+                run.side_effect = None
+                run.return_value = (500, problem)
+                with self.assertRaises(ValueError):
+                    list(diagnose.unchanged(self.root, 50, 1))
+
     def test_each_edit_profile_uses_a_separate_warmed_daemon(self):
         invocations = []
 

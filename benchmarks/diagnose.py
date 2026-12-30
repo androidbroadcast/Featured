@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Profile classpath indexing, key checks, DSL edits and single-use Gradle daemon RSS."""
+"""Profile classpath indexing, key checks, unchanged builds, DSL edits and single-use daemon RSS."""
 import argparse
 import csv
 from pathlib import Path
@@ -8,6 +8,7 @@ import subprocess
 import zipfile
 
 from builds import ASSEMBLE, GRADLE, INDEX, SHRINK, VERIFY, build, check_output, edit, isolated, keys, registry
+from builds import GENERATORS, KOTLIN, POLICY, configuration, task_outcomes, validate_tasks
 from fixture import HERE, LIBS, MODES, options as fixture_options, prepare
 
 PROFILE = ["--offline", "--no-build-cache", "--no-configuration-cache", "--profile"]
@@ -63,6 +64,36 @@ def scan(project, n, run, large):
     times = durations(project)
     return [round(int(indexes[0]) / 1e6, 3), times[INDEX],
             round(int(samples[0]) / 1e6, 3), times[VERIFY], *classpath(project, large)]
+
+
+def unchanged(work, n, count):
+    if not count:
+        return
+    for mode in MODES:
+        project = work / mode
+        featured = mode != "plain"
+        with isolated(work):
+            for run in range(-1, count + 1):
+                log = work / f"unchanged-{mode}-{run}.log"
+                elapsed, text = build(project, log, ["--offline", "--no-build-cache", "--configuration-cache",
+                                                     "--profile", ASSEMBLE])
+                if run <= 0:
+                    continue
+                if "Starting a Gradle Daemon" in text:
+                    raise ValueError(f"Daemon restarted during an unchanged build in {log}")
+                configuration(text, "noop", featured, True, log)
+                tasks = task_outcomes(text)
+                validate_tasks(tasks, "noop", featured, True, log)
+                if [task for task in tasks if tasks[task] == "ran"] != [":app:lintVitalRelease"]:
+                    raise ValueError(f"Expected only the release lint check to execute in {log}")
+                keys(project, n)
+                times = durations(project)
+                generated = sum(times[task] for task in GENERATORS) if featured else ""
+                row = [n, mode, run, elapsed, times["Total Build Time"], times["Startup"], times["Task Execution"],
+                       sum(times[task] for task in KOTLIN), times[SHRINK], times[":app:lintVitalRelease"], generated,
+                       times.get(INDEX, ""), times.get(VERIFY, ""), times.get(POLICY, "")]
+                print("Unchanged", *row, flush=True)
+                yield row
 
 
 def key_edit(project, n, run):
@@ -135,17 +166,23 @@ def main():
     parser.add_argument("--sizes", type=int, nargs="+", choices=(10, 50, 100, 1000), default=[50])
     parser.add_argument("--scans", type=int, default=6)
     parser.add_argument("--profiles", type=int, default=3)
+    parser.add_argument("--unchanged", type=int, default=0, help="profile unchanged builds with configuration reuse")
     parser.add_argument("--edits", type=int, default=0, help="profile key renames separately")
     parser.add_argument("--offline", action="store_true")
     fixture_options(parser)
     args = parser.parse_args()
-    if min(args.scans, args.profiles, args.edits) < 0 or not (args.scans or args.profiles or args.edits):
+    counts = (args.scans, args.profiles, args.edits, args.unchanged)
+    if min(counts) < 0 or not any(counts):
         parser.error("Choose a positive number of scans or profiles")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     with (out / "scan.csv").open("w", newline="") as scans, \
             (out / "profile.csv").open("w", newline="") as profiles, \
+            (out / "unchanged.csv").open("w", newline="") as noops, \
             (out / "rename.csv").open("w", newline="") as edits:
+        uw = csv.writer(noops, lineterminator="\n")
+        uw.writerow(("n,mode,round,elapsed_ms,total_ms,startup_ms,execution_ms,kotlin_sum_ms,r8_ms,lint_ms,"
+                     "generators_sum_ms,index_ms,verify_ms,policy_ms").split(","))
         ew = csv.writer(edits, lineterminator="\n")
         ew.writerow(("n,mode,round,total_ms,configuration_ms,execution_ms,compiled,kotlin_sum_ms,r8_ms,"
                      "index_ms,verify_ms,configuration").split(","))
@@ -157,7 +194,7 @@ def main():
         for n in args.sizes:
             work = out / str(n)
             with isolated(work):
-                for mode in MODES if args.profiles or args.edits else MODES[1:]:
+                for mode in MODES if args.profiles or args.edits or args.unchanged else MODES[1:]:
                     project = work / mode
                     prepare(project, mode, n, args)
                     build(project, work / f"prepare-{mode}.log", ["--no-build-cache", "--no-configuration-cache",
@@ -171,6 +208,9 @@ def main():
                             if run > 0:
                                 sw.writerow(row)
                                 scans.flush()
+            for row in unchanged(work, n, args.unchanged):
+                uw.writerow(row)
+                noops.flush()
             for row in renames(work, n, args.edits):
                 ew.writerow(row)
                 edits.flush()

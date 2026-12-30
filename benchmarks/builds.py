@@ -139,6 +139,10 @@ def check_output(project, case, step):
                 raise ValueError(f"Stale function body in {jar}")
 
 
+def task_outcomes(text):
+    return {p: status or "ran" for p, status in re.findall(r"^> Task (:[^\s]+)(?: ([^\n]*))?$", text, re.M)}
+
+
 def validate_tasks(tasks, case, featured, record, log):
     expected = [ASSEMBLE, SHRINK, *KOTLIN]
     if featured:
@@ -221,7 +225,7 @@ def sample(project, n, case, step, record):
     index = keys(project, n)
     if case == "key" and index and f"rule.0.edit{step}" not in index:
         raise ValueError(f"Stale verification in {log}")
-    tasks = {p: status or "ran" for p, status in re.findall(r"^> Task (:[^\s]+)(?: ([^\n]*))?$", text, re.M)}
+    tasks = task_outcomes(text)
     ran = [p for p, status in tasks.items() if status == "ran"]
     config = configuration(text, case, bool(index), record, log)
     validate_tasks(tasks, case, bool(index), record, log)
