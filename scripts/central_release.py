@@ -1,5 +1,7 @@
 """Verify Maven Central before uploading and recover a timed-out promotion without a second upload."""
 from concurrent.futures import ThreadPoolExecutor
+import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -38,7 +40,27 @@ def pom_paths(version):
             for group, module in sorted(COORDINATES)]
 
 
-def needs_upload(version, attempt, event):
+def first_runner():
+    """Only queue cancellations with no runner and no steps can precede an initial upload."""
+    attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
+    check(attempt >= 1, "Invalid run attempt")
+    run = int(os.environ["GITHUB_RUN_ID"])
+    repo = os.environ["GITHUB_REPOSITORY"]
+    for previous in range(attempt - 1, 0, -1):
+        endpoint = f"repos/{repo}/actions/runs/{run}/attempts/{previous}/jobs"
+        response = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+        jobs = [job for job in response["jobs"] if job["name"] == "Publish to Maven Central"]
+        if len(response["jobs"]) != response["total_count"] or len(jobs) != 1:
+            return False
+        job = jobs[0]
+        if (job["run_id"] != run or job["run_attempt"] != previous or job["head_sha"] != os.environ["GITHUB_SHA"]
+                or job["status"] != "completed" or job["conclusion"] != "cancelled"
+                or job["runner_id"] != 0 or job["runner_name"] != "" or job["steps"] != []):
+            return False
+    return True
+
+
+def needs_upload(version, *, prepared, event):
     paths = pom_paths(version)
     with ThreadPoolExecutor(4) as pool:
         missing = [path for path, content in zip(paths, pool.map(fetch, paths)) if content is None]
@@ -47,7 +69,7 @@ def needs_upload(version, attempt, event):
         return False
     if len(missing) != len(paths):
         raise ValueError(f"Partial publication. Check both deployments before recovery. Missing: {missing}")
-    check(attempt == 1 and event == "push",
+    check(prepared and event == "push",
           "No public POMs on retry. Check the original Central deployments before uploading anything.")
     return True
 

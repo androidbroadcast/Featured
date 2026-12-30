@@ -51,11 +51,19 @@ jobs:
           echo "VERSION_NAME=${VERSION}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Verify the prepared manifest and XCFramework before the first RC upload
-        if: github.ref == 'refs/tags/v2.0.0-rc01' && github.event_name == 'push' && github.run_attempt == '1'
+        id: preflight
+        if: github.ref == 'refs/tags/v2.0.0-rc01' && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: bash .github/scripts/publish-swift-asset.sh --verify-prepared
+        run: |
+          first=$(cd scripts && python3 -B -c 'from central_release import first_runner; print(first_runner())')
+          if [[ "$first" == True ]]; then
+            bash .github/scripts/publish-swift-asset.sh --verify-prepared
+            echo "prepared=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          else
+            echo "Previous runner or incomplete queue history. Only public verification is allowed."
+          fi
 
       - name: Export the RC signer's public verification key
         if: github.ref == 'refs/tags/v2.0.0-rc01'
@@ -68,6 +76,7 @@ jobs:
 
       - name: Publish to Maven Central
         env:
+          FEATURED_PREPARED_RUN: ${{ steps.preflight.outputs.prepared }}
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_SIGNING_KEY }}

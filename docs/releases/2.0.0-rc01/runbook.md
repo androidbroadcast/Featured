@@ -54,7 +54,8 @@ python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --ir
   The public verification key is exported into runner-local temporary storage.
   A bare `--publish` command for this RC is rejected before Gradle starts.
   The [Central guard](../../../scripts/central_release.py) reads all POMs before
-  upload. Only the first tag-push attempt with all 32 absent can upload this RC.
+  upload. Only the first runner on the tag push can upload this RC, and only if all 32
+  POMs are absent. A preparation from any other run or attempt is rejected.
   The workflow requests automatic promotion of both deployments and waits for
   `PUBLISHED`. It re-downloads every file and detached signature into an empty
   directory, verifies the signatures and runs the same bundle checks again.
@@ -79,10 +80,11 @@ python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --ir
 
 | Observation | Action |
 |---|---|
+| macOS queue cancelled before runner assignment | Inspect the attempt on GitHub Actions. Rerun the cancelled job. The preflight checks every prior attempt on the same run and commit. It allows a first upload only if the Central job was cancelled with runner ID zero, no runner name and no steps every time. Incomplete history cannot authorize an upload. The new runner must verify the prepared Swift package again. |
 | Central timeout or connection loss | Retain both deployment IDs from the original logs. Check each in the Portal. Allow `VALIDATING` or `PUBLISHING` to finish. Inspect validation errors on `FAILED`. If a deployment was staged for manual approval, inspect the exact contents before promoting the existing deployment. |
 | 32 POMs public but the job timed out | Rerun the failed job. It skips both uploads, verifies the public files and signatures and allows the dependent Swift job to continue. Missing files are retried for up to one hour. |
 | 3 or 29 POMs public, or any other partial result | Stop and compare the missing coordinates with the original deployments. Allow for CDN propagation. Recover or promote only the missing deployment after inspection. For missing marker POMs alone, first check both are absent and their implementation is already public, then review the dedicated [marker recovery workflow](../../../.github/workflows/publish-plugin-markers.yml). Never send the whole bundle again. |
-| No public POMs on retry | A retry refuses to upload. Inspect the original attempts, including pending and failed deployments, before selecting a recovery path. If nothing was published and an input must change, prepare a separately approved candidate. |
+| No public POMs after a runner was assigned | A retry refuses to upload. Inspect the original attempts, including pending and failed deployments, before selecting a recovery path. If nothing was published and an input must change, prepare a separately approved candidate. |
 | Invalid signature or unexpected public file | Halt promotion. Compare the public key, artifact digests and Portal inventory. Published Central versions are immutable. Resolve discrepancies before any subsequent candidate. |
 | Portal job interrupted | Check the version pages and pending submissions first. Dispatch the Portal workflow only for a confirmed missing submission, using `ref=v2.0.0-rc01` and `version=2.0.0-rc01`. Do not repeat Central publication. |
 | Asset or SwiftPM check interrupted | Rerun the failed Swift job. It verifies an existing asset before using it. If the draft has no asset, it retrieves the original preparation artifact. If that artifact expired, use the saved archive and the restore command below. A checksum mismatch stops the job. |
@@ -107,7 +109,7 @@ bash .github/scripts/test-swift-release.sh
 ```
 
 The Python tests simulate complete, absent and split deployments, transport errors,
-delayed or missing files and rejected signatures. The Swift tests use local Git
+delayed or missing files, cancelled queues and rejected signatures. The Swift tests use local Git
 fixtures and a fake GitHub CLI. They exercise prerelease flags, failed runs, a
 wrong source revision or branch, modified manifests, expired artifacts, corrupt
 assets and draft retries. A rejected preparation must leave no new draft.

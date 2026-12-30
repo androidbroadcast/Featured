@@ -1,4 +1,5 @@
 """Simulate the Central boundary without credentials, network access or publication."""
+import json
 import os
 from pathlib import Path
 import runpy
@@ -17,19 +18,50 @@ VERSION = "2.0.0-rc01"
 
 
 class CentralReleaseTest(unittest.TestCase):
+    @patch.dict(os.environ, GITHUB_RUN_ATTEMPT="1", GITHUB_RUN_ID="42", GITHUB_REPOSITORY="owner/repo", GITHUB_SHA="abc")
+    @patch.object(central.subprocess, "check_output")
+    def test_require_proof_of_queue_cancellation_on_every_previous_attempt(self, api):
+        self.assertTrue(central.first_runner())
+        api.assert_not_called()
+        queued = dict(name="Publish to Maven Central", run_id=42, run_attempt=1, head_sha="abc", status="completed",
+                      conclusion="cancelled", runner_id=0, runner_name="", steps=[])
+
+        def response(*jobs, count=None):
+            return json.dumps(dict(jobs=jobs, total_count=len(jobs) if count is None else count))
+
+        os.environ["GITHUB_RUN_ATTEMPT"] = "2"
+        api.return_value = response(queued, {"name": "Publish XCFramework to GitHub Release"})
+        self.assertTrue(central.first_runner())
+        api.assert_called_with(["gh", "api", "repos/owner/repo/actions/runs/42/attempts/1/jobs"])
+        for invalid in [response(), response(queued, queued), response(queued, count=2)]:
+            api.return_value = invalid
+            self.assertFalse(central.first_runner())
+        for field, value in (("runner_id", 1), ("runner_name", "mac"), ("steps", [{"number": 1}]),
+                             ("run_attempt", 2), ("run_id", 43), ("head_sha", "def"), ("status", "queued"),
+                             ("conclusion", "failure"), ("name", "Another job")):
+            with self.subTest(field=field):
+                api.return_value = response({**queued, field: value})
+                self.assertFalse(central.first_runner())
+
+        os.environ["GITHUB_RUN_ATTEMPT"] = "3"
+        second = response({**queued, "run_attempt": 2})
+        api.side_effect = [second, response(queued), second, response({**queued, "runner_id": 1})]
+        self.assertTrue(central.first_runner())
+        self.assertFalse(central.first_runner())
+
     @patch.object(central, "fetch", return_value=b"<project/>")
     def test_existing_version_is_verified_without_another_upload(self, fetch):
-        self.assertFalse(central.needs_upload(VERSION, 2, "push"))
+        self.assertFalse(central.needs_upload(VERSION, prepared=False, event="push"))
         self.assertEqual(fetch.call_count, 32)
         self.assertEqual(sum("gradle.plugin" in call.args[0].name for call in fetch.call_args_list), 2)
 
     @patch.object(central, "fetch", return_value=None)
-    def test_missing_poms_allow_only_the_first_attempt(self, fetch):
-        self.assertTrue(central.needs_upload(VERSION, 1, "push"))
+    def test_missing_poms_require_verified_preparation_on_the_initial_tag_push(self, fetch):
+        self.assertTrue(central.needs_upload(VERSION, prepared=True, event="push"))
         with self.assertRaisesRegex(ValueError, "Check the original Central deployments"):
-            central.needs_upload(VERSION, 2, "push")
+            central.needs_upload(VERSION, prepared=False, event="push")
         with self.assertRaisesRegex(ValueError, "Check the original Central deployments"):
-            central.needs_upload(VERSION, 1, "workflow_dispatch")
+            central.needs_upload(VERSION, prepared=True, event="workflow_dispatch")
 
     def test_only_one_deployment_visible(self):
         for plugin_first in (True, False):
@@ -40,7 +72,7 @@ class CentralReleaseTest(unittest.TestCase):
 
                 with patch.object(central, "fetch", side_effect=incomplete):
                     with self.assertRaisesRegex(ValueError, "Partial publication"):
-                        central.needs_upload(VERSION, 1, "push")
+                        central.needs_upload(VERSION, prepared=True, event="push")
 
     @patch.object(central.time, "sleep")
     @patch.object(central, "urlopen")
@@ -102,10 +134,11 @@ class ReleaseCommandTest(unittest.TestCase):
         self.key = Path(work.name) / "keyring"
         self.promote = ["--publish", "--promote-rc", str(self.key)]
 
-    def stage(self, version, ref, flags):
+    def stage(self, version, ref, flags, prepared="42.1"):
         args = [str(SCRIPT), "--repo", str(self.repo), *flags]
         with patch.object(sys, "argv", args), patch("candidate_version.read_version", return_value=version), \
-                patch.dict(os.environ, GITHUB_REF=ref, GITHUB_RUN_ATTEMPT="1", GITHUB_EVENT_NAME="push"):
+                patch.dict(os.environ, GITHUB_REF=ref, GITHUB_RUN_ATTEMPT="1", GITHUB_EVENT_NAME="push",
+                           GITHUB_RUN_ID="42", FEATURED_PREPARED_RUN=prepared):
             runpy.run_path(str(SCRIPT), run_name="__main__")
 
     @patch("subprocess.run")
@@ -143,6 +176,12 @@ class ReleaseCommandTest(unittest.TestCase):
                     self.assertIn("-PmavenCentralDeploymentValidation=PUBLISHED", commands[-1])
                     self.assertEqual(commands[0][-10:], commands[-1][-10:])
                 signatures.assert_called_with(self.repo, self.key)
-                upload.assert_called_with(VERSION, 1, "push")
-        self.assertEqual(public.call_count, 2)
-        self.assertEqual(graph.call_count, 2)
+                upload.assert_called_with(VERSION, prepared=True, event="push")
+        for stale in ("", "42.2", "43.1"):
+            with self.subTest(stale=stale):
+                run.reset_mock()
+                self.stage(VERSION, f"refs/tags/v{VERSION}", self.promote, prepared=stale)
+                upload.assert_called_with(VERSION, prepared=False, event="push")
+                self.assertEqual(run.call_count, 3)
+        self.assertEqual(public.call_count, 5)
+        self.assertEqual(graph.call_count, 5)

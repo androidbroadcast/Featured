@@ -57,7 +57,9 @@ def main():
     subprocess.run(verify, cwd=ROOT, check=True)
     if args.promote_rc:
         signatures(repo, args.promote_rc)
-        if needs_upload(version, int(os.environ["GITHUB_RUN_ATTEMPT"]), os.environ["GITHUB_EVENT_NAME"]):
+        run = f"{os.environ['GITHUB_RUN_ID']}.{os.environ['GITHUB_RUN_ATTEMPT']}"
+        prepared = os.environ.get("FEATURED_PREPARED_RUN") == run
+        if needs_upload(version, prepared=prepared, event=os.environ["GITHUB_EVENT_NAME"]):
             # Apply the same promotion policy to the root and included Gradle plugin builds.
             subprocess.run([*gradle, "-PmavenCentralAutomaticPublishing=true",
                             "-PmavenCentralDeploymentValidation=PUBLISHED", "-PSONATYPE_CLOSE_TIMEOUT_SECONDS=3600",
