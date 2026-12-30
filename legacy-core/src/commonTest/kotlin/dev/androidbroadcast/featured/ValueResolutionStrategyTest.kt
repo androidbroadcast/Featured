@@ -533,6 +533,31 @@ class ValueResolutionStrategyTest {
             assertEquals(ConfigValue.Source.REMOTE, defaultResult.source)
         }
 
+    @Test
+    fun scopedInputsAndColdDefaultsLimitTheLegacyStrategy() =
+        runTest {
+            for (scope in FlagScope.entries) {
+                for (default in listOf(false, true)) {
+                    val param = ConfigParam("flag", default, scope)
+                    val local = InMemoryConfigValueProvider()
+                    local.set(param, true)
+                    val remote = MapRemoteProvider(mapOf("flag" to true))
+                    val values =
+                        ConfigValues(
+                            localProvider = local,
+                            remoteProvider = remote,
+                            resolutionStrategy = requireBothExplicitlyTrue,
+                        )
+                    // Until the first resolution the strategy has no say over a cached read.
+                    assertEquals(default, values.getValueCached(param).value)
+                    assertEquals(0, remote.getCalls)
+                    values.warmUp(listOf(param))
+                    assertEquals(scope == FlagScope.ANY, values.getValueCached(param).value)
+                    assertEquals(if (scope == FlagScope.LOCAL) 0 else 1, remote.getCalls)
+                }
+            }
+        }
+
     private suspend fun failClosed(
         local: Boolean?,
         remote: Boolean?,

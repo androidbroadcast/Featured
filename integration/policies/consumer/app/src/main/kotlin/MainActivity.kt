@@ -30,7 +30,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val enabled = intent.getBooleanExtra("enabled", false)
-        val description = runBlocking { selection(enabled) + "/" + deliveryLabel(enabled) }
+        val server = enabled.takeIf { intent.hasExtra("enabled") }
+        val description = runBlocking { selection(enabled) + "/" + deliveryLabel(enabled) + "/" + rolloutLabel(server) }
         setContentView(TextView(this).apply { text = description })
     }
 }
