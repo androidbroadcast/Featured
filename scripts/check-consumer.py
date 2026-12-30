@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Exercise only Maven publications, in a new directory outside the source build."""
 import argparse
+import os
+import platform
+import re
 import sys
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 
 from candidate_version import check_featured_pins, read_version
 
@@ -14,10 +18,18 @@ ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--offline", action="store_true")
 parser.add_argument("--catalog-only", action="store_true", help="run the standalone build-logic and profile checks only")
-parser.add_argument("--compatibility", action="store_true", help="also test Gradle 9.0.0 JVM and AGP 9.0.0 Android")
+parser.add_argument("--compatibility", action="store_true", help="include the minimum and recommended toolchains")
+parser.add_argument("--compatibility-only", action="store_true", help="run just the toolchain checks")
 parser.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
 parser.add_argument("--ios", action="store_true", help="also run the Kotlin/Native simulator suite")
+parser.add_argument("--minimum-xcode", type=Path, help="Xcode 26.4.1 Developer directory for an additional simulator run")
 args = parser.parse_args()
+if args.minimum_xcode and not (args.ios and (args.compatibility or args.compatibility_only)):
+    parser.error("--minimum-xcode requires --ios and --compatibility or --compatibility-only")
+if args.ios and (sys.platform != "darwin" or platform.machine() != "arm64"):
+    parser.error("--ios needs Apple Silicon macOS")
+if args.catalog_only and (args.compatibility_only or args.compatibility):
+    parser.error("--catalog-only cannot run the compatibility matrix")
 VERSION = read_version(ROOT)
 WORK = Path(tempfile.mkdtemp(prefix="featured-independent-"))
 print("Consumer and logs:", WORK, flush=True)
@@ -54,8 +66,10 @@ fallback = prepare("version-fallback")
 catalog = prepare("version-catalog")
 
 
-def run(label, *tasks, failure=False, cwd=project):
-    command = ["./gradlew", "--console=plain", "--max-workers=4", "--build-cache", *tasks]
+def run(label, *tasks, failure=False, cwd=project, env=None):
+    command = ["./gradlew", "--console=plain", "--max-workers=4", *tasks]
+    if "--no-build-cache" not in tasks:
+        command.append("--build-cache")
     if args.offline:
         command.append("--offline")
     if args.repo:
@@ -63,7 +77,7 @@ def run(label, *tasks, failure=False, cwd=project):
     log = LOGS / (label + ".log")
     print(label, *tasks, flush=True)
     with log.open("w") as stream:
-        result = subprocess.run(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT)
+        result = subprocess.run(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT, env=env)
     out = log.read_text()
     if (result.returncode != 0) != failure:
         raise RuntimeError(f"Unexpected exit {result.returncode} in {log}\n{out[-3500:]}")
@@ -122,21 +136,81 @@ def verify_catalog():
     assert "Missing required config for demo.rollout" in out and "DemoFlags.rollout" in out
 
 
+def verify_apple(version, developer_dir=None):
+    env = os.environ.copy()
+    if developer_dir:
+        env["DEVELOPER_DIR"] = str(developer_dir)
+    selected = subprocess.check_output(["xcodebuild", "-version"], env=env, text=True)
+    print(selected, flush=True)
+    assert selected.splitlines()[0] == f"Xcode {version}", selected
+    directory = prepare("maven-local", "xcode-" + version)
+    run("xcode-" + version, "--no-daemon", "--no-configuration-cache", "--no-build-cache",
+        ":shared:compileKotlinIosArm64", ":shared:iosSimulatorArm64Test", cwd=directory, env=env)
+    reports = directory / "shared/build/test-results/iosSimulatorArm64Test"
+    executed = [case for report in reports.glob("TEST-*.xml") for case in ET.parse(report).iter("testcase")
+                if "simulatorValue" in case.attrib["name"] and case.find("skipped") is None]
+    assert executed, f"No simulatorValue test result under {reports}"
+    print(f"PASS Xcode {version} device compilation and Apple Silicon simulator test", flush=True)
+
+
+def verify_toolchains():
+    def toolchain(label, directory, gradle):
+        out = run(f"{label}-versions", "--version", cwd=directory)
+        assert f"Gradle {gradle}\n" in out and re.search(r"Launcher JVM:\s+17[. ]", out), out
+
+    def fallback_diagnostic(out, kotlin):
+        warning = f"Featured IR disabled for Kotlin {kotlin} (tested with 2.4.21). Generated readers still work."
+        assert warning in out, out[-2500:]
+        assert f"featured-compiler-plugin-{VERSION}.jar" not in out
+        assert "error during rewriting of Kotlin metadata" not in out
+
+    minimum = prepare("android-quick-start", "agp-9", gradle="9.1.0")
+    toolchain("android-minimum", minimum, "9.1.0")
+    out = run("agp-9", "assembleDebug", "assembleRelease", "testDebugUnitTest", "-PagpVersion=9.0.0",
+              "-PkotlinVersion=2.3.0", "--info", cwd=minimum)
+    fallback_diagnostic(out, "2.3.0")
+    jvm = prepare("version-fallback", "gradle-9", gradle="9.0.0")
+    toolchain("jvm-minimum", jvm, "9.0.0")
+    out = run("gradle-9", "run", "-PkotlinVersion=2.3.0", "--info", cwd=jvm)
+    fallback_diagnostic(out, "2.3.0")
+    assert "Fallback OK" in out
+
+    toolchain("recommended", quick, "9.4.1")
+    out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
+    assert "generateFeaturedInspector" not in out and "Featured IR disabled" not in out
+    out = run("jvm-recommended", "run", "-PkotlinVersion=2.4.21", cwd=fallback)
+    assert "Fallback OK" in out and "Featured IR disabled" not in out
+    out = run("unsupported", "run", "--info", cwd=fallback)
+    fallback_diagnostic(out, "2.4.20")
+    assert "Fallback OK" in out
+
+    # The headless editor can use SDK 36. Adding Inspector raises the consumer floor.
+    low = prepare("android-quick-start", "inspector-sdk-36")
+    replace(low / "build.gradle.kts", "dependencies {",
+            f'dependencies {{\n    debugImplementation("dev.androidbroadcast.featured:featured-inspector:{VERSION}")')
+    out = run("inspector-sdk-36", "checkDebugAarMetadata", cwd=low, failure=True)
+    assert "featured-inspector-android" in out and "37" in out and "android-36" in out, out[-3500:]
+    replace(low / "build.gradle.kts", "compileSdk = 36", "compileSdk = 37")
+    run("inspector-sdk-37", "checkDebugAarMetadata", cwd=low)
+    print("PASS Android and JVM toolchains", VERSION, flush=True)
+    if args.ios:
+        if args.minimum_xcode:
+            verify_apple("26.4.1", args.minimum_xcode)
+        verify_apple("26.6")
+
+
+if args.compatibility or args.compatibility_only:
+    verify_toolchains()
+    if args.compatibility_only:
+        sys.exit(0)
+
 verify_catalog()
 if args.catalog_only:
     sys.exit(0)
 
-
-out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
-assert "generateFeaturedInspector" not in out  # Overrides alone must work without the UI.
-if args.compatibility:
-    minimum = prepare("android-quick-start", "agp-9", gradle="9.1.0")
-    out = run("agp-9", "assembleDebug", "assembleRelease", "testDebugUnitTest", "-PagpVersion=9.0.0",
-              "-PkotlinVersion=2.3.0", cwd=minimum)
-    assert "Featured IR disabled" in out and "error during rewriting of Kotlin metadata" not in out
-    jvm = prepare("version-fallback", "gradle-9", gradle="9.0.0")
-    out = run("gradle-9", "run", "-PkotlinVersion=2.3.0", cwd=jvm)
-    assert "Featured IR disabled" in out and "Fallback OK" in out
+if not args.compatibility:
+    out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
+    assert "generateFeaturedInspector" not in out
 
 run("binary", ":binary:publishToMavenLocal")
 reader_tasks = [":reader:testDebugUnitTest", ":reader:testReleaseUnitTest"]
@@ -153,8 +227,6 @@ matrix = [":app:assemble", ":app:test", ":client:test", ":client:run", ":shared:
 if sys.platform == "darwin":
     matrix.append(":shared:compileKotlinIosArm64")
 if args.ios:
-    if sys.platform != "darwin":
-        parser.error("--ios needs macOS")
     matrix.append(":shared:iosSimulatorArm64Test")
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
 bytecode("on")
@@ -176,9 +248,10 @@ run("isolated-development", ":shared:jvmTest")
 
 run("disabled", ":app:testProdStagingUnitTest", ":app:testQaDebugUnitTest", ":client:test", ":client:run", "-PwithoutIr")
 bytecode("off")
-out = run("unsupported", "run", "--info", cwd=fallback)
-assert "Featured IR disabled" in out and "Fallback OK" in out
-assert f"featured-compiler-plugin-{VERSION}.jar" not in out
+if not args.compatibility:
+    out = run("unsupported", "run", "--info", cwd=fallback)
+    assert "Featured IR disabled" in out and "Fallback OK" in out
+    assert f"featured-compiler-plugin-{VERSION}.jar" not in out
 keys = app / "build/featured/qaDebug/keys.txt"
 groups = keys.with_name("inspector-groups.txt")
 apk = app / "build/outputs/apk/qa/debug/app-qa-debug.apk"

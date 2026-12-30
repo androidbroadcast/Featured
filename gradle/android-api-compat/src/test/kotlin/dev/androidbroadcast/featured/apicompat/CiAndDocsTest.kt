@@ -30,8 +30,22 @@ class CiAndDocsTest {
         assertFalse(job.contains("macos"), job)
 
         val ios = jobBody(workflow, "build-ios")
-        assertTrue(ios.contains("runs-on: macos-latest"), ios)
+        assertTrue(ios.contains("name: Build iOS"), ios)
+        assertTrue(ios.contains("needs: [changes, apple-tests, consumers]"), ios)
         assertFalse(ios.contains("checkAndroidApi"), ios)
+        for (name in listOf("apple-tests", "consumers")) {
+            val mac = jobBody(workflow, name)
+            assertTrue(mac.contains("runs-on: macos-26"), mac)
+            assertTrue(mac.contains("Xcode_26.6.app"), mac)
+            assertFalse(mac.contains("checkAndroidApi"), mac)
+            assertTrue(ios.contains("needs.$name.result"), ios)
+        }
+        assertTrue(jobBody(workflow, "apple-tests").contains(":core:iosSimulatorArm64Test"))
+        val consumers = jobBody(workflow, "consumers")
+        assertTrue(consumers.contains("--ios --compatibility"), consumers)
+        assertTrue(consumers.contains("--minimum-xcode /Applications/Xcode_26.4.1.app"), consumers)
+        assertTrue(ios.contains("test \"\$APPLE\" = success"), ios)
+        assertTrue(ios.contains("test \"\$CONSUMERS\" = success"), ios)
     }
 
     @Test

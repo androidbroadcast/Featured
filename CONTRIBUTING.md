@@ -50,7 +50,10 @@ A PR that changes several areas runs the union of their checks.
 | Standalone integration fixture | Build Android and Build iOS, plus Lint for Kotlin |
 | Shared production code, Gradle infrastructure or unknown path | All jobs |
 
-Build iOS also verifies the published Android and JVM consumers. Check those inputs before
+Build iOS requires both the native tests and the independent consumers. The
+[toolchain matrix](docs/toolchains.md) covers minimum and recommended versions,
+the optional IR fallback and Inspector SDK requirements. The consumer job also
+verifies the published Android and JVM artifacts. Check those inputs before
 narrowing a rule. The Firebase JSON files under docs are Android test inputs.
 A missing diff falls back to all jobs. Direct pushes to CI branches still run the full suite.
 CodeQL and Dependency Review have separate PR filters.
