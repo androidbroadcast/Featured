@@ -23,7 +23,7 @@ class BuildBenchmarkTest(unittest.TestCase):
         path = tempfile.TemporaryDirectory()
         self.addCleanup(path.cleanup)
         self.root = Path(path.name)
-        self.args = SimpleNamespace(large=True, repo=self.root, version="2.0.0-rc01", order="session",
+        self.args = SimpleNamespace(large=True, large_code_cache=False, repo=self.root, version="2.0.0-rc01", order="session",
                                     cases=builds.CASES, out=self.root, warmups=2, runs=4, ir_pair=False, offline=True)
 
     def test_matched_projects_and_keys(self):
@@ -46,6 +46,20 @@ class BuildBenchmarkTest(unittest.TestCase):
             key = source if mode == "plain" else (project / "feature0/build.gradle.kts").read_text()
             self.assertIn('"rule.0.edit10"', key)
             self.assertNotIn('"rule.0.edit1"', key)
+
+    def test_code_cache_experiment_preserves_the_heap_and_applies_to_the_control(self):
+        for mode in fixture.MODES:
+            project = self.root / mode
+            self.args.large_code_cache = False
+            fixture.prepare(project, mode, 50, self.args)
+            reference = (project / "gradle.properties").read_text()
+            self.assertNotIn("ReservedCodeCacheSize", reference)
+            self.args.large_code_cache = True
+            fixture.prepare(project / "repeat", mode, 50, self.args)
+            control = (project / "repeat/gradle.properties").read_text()
+            flag = "-XX:ReservedCodeCacheSize=512m "
+            self.assertIn("org.gradle.jvmargs=" + flag + "-Xmx4g ", control)
+            self.assertEqual(control.replace(flag, "", 1), reference)
 
     def test_each_session_has_fresh_outputs_and_balanced_positions(self):
         modes = fixture.MODES

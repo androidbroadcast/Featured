@@ -66,6 +66,15 @@ hypervisor withheld from the VM during a build. It uses two reads of
 and absent from earlier CSVs. It describes the whole VM and helps identify
 contention. Do not subtract it from elapsed time or drop slow iterations.
 
+For a JIT diagnostic repeat the entire session series in a new directory with
+`--large-code-cache`. This passes `-XX:ReservedCodeCacheSize=512m` to **all**
+Gradle daemons, including the handwritten project. It keeps the 4 GiB Java heap,
+the consumer code, the schedule and the budget unchanged. Each session tries
+to record `jcmd Compiler.codecache` after the final build and before stopping
+the process. A nonzero stop count means HotSpot suspended compilation at least
+once. This final snapshot cannot identify the affected builds. Report the two
+series separately, even if the original exceeded the time budget.
+
 The `--large` control adds AppCompat and Material with their transitive graphs.
 The two scan actions are timed separately. The edit profiles also record
 configuration, compilation, R8 and task execution. Compilation is a sum across

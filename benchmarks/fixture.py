@@ -13,6 +13,8 @@ VERSION = "2.0.0-alpha04"
 def options(parser):
     parser.add_argument("--version", default=VERSION, help="published or staged Featured version")
     parser.add_argument("--repo", type=Path, help="isolate Featured resolution to this staging directory")
+    parser.add_argument("--large-code-cache", action="store_true",
+                        help="reserve a 512 MiB HotSpot code cache for every Gradle daemon")
     parser.add_argument("--large", action="store_true", help="add AppCompat and Material to all consumers")
 
 
@@ -115,9 +117,13 @@ def prepare(project, mode, n, args=None):
     template = HERE / "consumer"
     (project / "gradle").mkdir(parents=True)
     shutil.copy2(ROOT / "gradle/libs.versions.toml", project / "gradle")
-    shutil.copy2(template / "gradle.properties", project)
-    with (project / "gradle.properties").open("a") as stream:
-        stream.write(f"flags={n}\nuseIr={str(mode == 'ir').lower()}\n")
+    properties = (template / "gradle.properties").read_text()
+    if args and args.large_code_cache:
+        key = "org.gradle.jvmargs="
+        if properties.count(key) != 1 or "-XX:ReservedCodeCacheSize" in properties:
+            raise ValueError("Expected one Gradle JVM configuration with the default code cache")
+        properties = properties.replace(key, key + "-XX:ReservedCodeCacheSize=512m ")
+    (project / "gradle.properties").write_text(properties + f"flags={n}\nuseIr={str(mode == 'ir').lower()}\n")
     for name in ["settings.gradle.kts", "build.gradle.kts"]:
         script(template / name, project / name, plain, args)
     main = project / "app/src/main"
