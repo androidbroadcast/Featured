@@ -1,0 +1,14 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <Featured:featured-compose>
+final val dev.androidbroadcast.featured.compose/LocalConfigValues // dev.androidbroadcast.featured.compose/LocalConfigValues|{}LocalConfigValues[0]
+    final fun <get-LocalConfigValues>(): androidx.compose.runtime/ProvidableCompositionLocal<dev.androidbroadcast.featured/ConfigValues> // dev.androidbroadcast.featured.compose/LocalConfigValues.<get-LocalConfigValues>|<get-LocalConfigValues>(){}[0]
+
+final fun <#A: kotlin/Any> (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.compose/collectAsState(dev.androidbroadcast.featured/ConfigGroup<#A>, #A, androidx.compose.runtime/Composer?, kotlin/Int): androidx.compose.runtime/State<#A> // dev.androidbroadcast.featured.compose/collectAsState|collectAsState@dev.androidbroadcast.featured.ConfigValues(dev.androidbroadcast.featured.ConfigGroup<0:0>;0:0;androidx.compose.runtime.Composer?;kotlin.Int){0§<kotlin.Any>}[0]
+final fun <#A: kotlin/Any> (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.compose/collectAsState(dev.androidbroadcast.featured/ConfigGroup<#A>, androidx.compose.runtime/Composer?, kotlin/Int): androidx.compose.runtime/State<#A?> // dev.androidbroadcast.featured.compose/collectAsState|collectAsState@dev.androidbroadcast.featured.ConfigValues(dev.androidbroadcast.featured.ConfigGroup<0:0>;androidx.compose.runtime.Composer?;kotlin.Int){0§<kotlin.Any>}[0]
+final fun <#A: kotlin/Any> (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.compose/collectAsState(dev.androidbroadcast.featured/ConfigParam<#A>, androidx.compose.runtime/Composer?, kotlin/Int): androidx.compose.runtime/State<#A> // dev.androidbroadcast.featured.compose/collectAsState|collectAsState@dev.androidbroadcast.featured.ConfigValues(dev.androidbroadcast.featured.ConfigParam<0:0>;androidx.compose.runtime.Composer?;kotlin.Int){0§<kotlin.Any>}[0]

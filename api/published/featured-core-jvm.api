@@ -1,0 +1,265 @@
+public final class dev/androidbroadcast/featured/CandidateStatus : java/lang/Enum {
+	public static final field DISCONNECTED Ldev/androidbroadcast/featured/CandidateStatus;
+	public static final field ERROR Ldev/androidbroadcast/featured/CandidateStatus;
+	public static final field INVALID Ldev/androidbroadcast/featured/CandidateStatus;
+	public static final field MISSING Ldev/androidbroadcast/featured/CandidateStatus;
+	public static final field PRESENT Ldev/androidbroadcast/featured/CandidateStatus;
+	public static final field UNUSED Ldev/androidbroadcast/featured/CandidateStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/CandidateStatus;
+	public static fun values ()[Ldev/androidbroadcast/featured/CandidateStatus;
+}
+
+public abstract class dev/androidbroadcast/featured/ConfigGroup {
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+}
+
+public abstract class dev/androidbroadcast/featured/ConfigGroup$Snapshot : dev/androidbroadcast/featured/ConfigReader {
+	public fun <init> (Ldev/androidbroadcast/featured/ConfigSnapshot;)V
+	public fun defaultValue (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public fun get (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public fun inspect (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/ConfigValue;
+}
+
+public final class dev/androidbroadcast/featured/ConfigParam {
+	public final fun getDefaultValue ()Ljava/lang/Object;
+	public final fun getKey ()Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/ConfigParamKt {
+	public static final synthetic fun generatedParam (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Ldev/androidbroadcast/featured/Policy;Ljava/lang/Object;)Ldev/androidbroadcast/featured/ConfigParam;
+	public static synthetic fun generatedParam$default (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Ldev/androidbroadcast/featured/Policy;Ljava/lang/Object;ILjava/lang/Object;)Ldev/androidbroadcast/featured/ConfigParam;
+	public static final fun getRemoteKey (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/String;
+	public static final synthetic fun parameter (Ldev/androidbroadcast/featured/FeatureFlag;)Ldev/androidbroadcast/featured/ConfigParam;
+	public static final synthetic fun parameters (Ldev/androidbroadcast/featured/ConfigGroup;)Ljava/util/List;
+	public static final synthetic fun resolverPolicy (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/Policy;
+}
+
+public abstract interface class dev/androidbroadcast/featured/ConfigReader {
+	public fun defaultValue (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public fun get (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public abstract fun inspect (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/ConfigValue;
+}
+
+public final class dev/androidbroadcast/featured/ConfigReader$DefaultImpls {
+	public static fun defaultValue (Ldev/androidbroadcast/featured/ConfigReader;Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public static fun get (Ldev/androidbroadcast/featured/ConfigReader;Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/ConfigSnapshot : dev/androidbroadcast/featured/ConfigReader {
+	public fun defaultValue (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public fun get (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public fun inspect (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/ConfigValue;
+}
+
+public final class dev/androidbroadcast/featured/ConfigValue {
+	public fun <init> (Ljava/lang/Object;Ldev/androidbroadcast/featured/Source;Ldev/androidbroadcast/featured/CandidateStatus;)V
+	public synthetic fun <init> (Ljava/lang/Object;Ldev/androidbroadcast/featured/Source;Ldev/androidbroadcast/featured/CandidateStatus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()Ldev/androidbroadcast/featured/Source;
+	public final fun component3 ()Ldev/androidbroadcast/featured/CandidateStatus;
+	public final fun copy (Ljava/lang/Object;Ldev/androidbroadcast/featured/Source;Ldev/androidbroadcast/featured/CandidateStatus;)Ldev/androidbroadcast/featured/ConfigValue;
+	public static synthetic fun copy$default (Ldev/androidbroadcast/featured/ConfigValue;Ljava/lang/Object;Ldev/androidbroadcast/featured/Source;Ldev/androidbroadcast/featured/CandidateStatus;ILjava/lang/Object;)Ldev/androidbroadcast/featured/ConfigValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCandidate ()Ldev/androidbroadcast/featured/CandidateStatus;
+	public final fun getSource ()Ldev/androidbroadcast/featured/Source;
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/ConfigValues : dev/androidbroadcast/featured/ConfigReader {
+	public static final field Companion Ldev/androidbroadcast/featured/ConfigValues$Companion;
+	public fun defaultValue (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public final synthetic fun diagnosticFrame (Ljava/util/List;)Ldev/androidbroadcast/featured/DiagnosticFrame;
+	public fun get (Ldev/androidbroadcast/featured/ConfigParam;)Ljava/lang/Object;
+	public final fun getBinding ()Ldev/androidbroadcast/featured/LayerBinding;
+	public fun inspect (Ldev/androidbroadcast/featured/ConfigParam;)Ldev/androidbroadcast/featured/ConfigValue;
+	public final synthetic fun inspectAll (Ljava/util/List;)Ljava/util/List;
+	public final fun observe (Ldev/androidbroadcast/featured/ConfigParam;)Lkotlinx/coroutines/flow/Flow;
+	public final synthetic fun observeDiagnostics (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
+	public final synthetic fun observeInspections (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
+	public final synthetic fun requireOpen ()V
+	public final fun snapshot (Ldev/androidbroadcast/featured/ConfigGroup;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun snapshot (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun snapshots (Ldev/androidbroadcast/featured/ConfigGroup;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class dev/androidbroadcast/featured/ConfigValues$Companion {
+	public final fun isolated (Ldev/androidbroadcast/featured/LayerBinding;)Ldev/androidbroadcast/featured/ConfigValues;
+}
+
+public final class dev/androidbroadcast/featured/DiagnosticFrame {
+	public fun <init> (Ljava/util/List;Ldev/androidbroadcast/featured/Layer;ZZZ)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ldev/androidbroadcast/featured/Layer;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun copy (Ljava/util/List;Ldev/androidbroadcast/featured/Layer;ZZZ)Ldev/androidbroadcast/featured/DiagnosticFrame;
+	public static synthetic fun copy$default (Ldev/androidbroadcast/featured/DiagnosticFrame;Ljava/util/List;Ldev/androidbroadcast/featured/Layer;ZZZILjava/lang/Object;)Ldev/androidbroadcast/featured/DiagnosticFrame;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConnected ()Z
+	public final fun getInitializationFailed ()Z
+	public final fun getLayer ()Ldev/androidbroadcast/featured/Layer;
+	public final fun getRows ()Ljava/util/List;
+	public final fun getStable ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/FeatureFlag {
+	public fun <init> (Ldev/androidbroadcast/featured/ConfigParam;)V
+}
+
+public final class dev/androidbroadcast/featured/Featured : java/lang/AutoCloseable {
+	public static final field Companion Ldev/androidbroadcast/featured/Featured$Companion;
+	public final fun activate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun close ()V
+	public final fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getConfigValues ()Ldev/androidbroadcast/featured/ConfigValues;
+	public final fun getInitializationError ()Ljava/lang/Throwable;
+	public final fun getUpdates ()Lkotlinx/coroutines/flow/Flow;
+	public final fun refresh (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/Featured$Companion {
+	public final fun create (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun create$default (Ldev/androidbroadcast/featured/Featured$Companion;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/FeaturedBuilder {
+	public final fun bind (Ldev/androidbroadcast/featured/LayerBinding;)V
+	public final fun provider (Ldev/androidbroadcast/featured/RemoteConfig;)V
+}
+
+public abstract interface annotation class dev/androidbroadcast/featured/FeaturedConstant : java/lang/annotation/Annotation {
+	public abstract fun literal ()Ljava/lang/String;
+}
+
+public abstract interface annotation class dev/androidbroadcast/featured/FeaturedInternalApi : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class dev/androidbroadcast/featured/FeaturedKeys : java/lang/annotation/Annotation {
+	public abstract fun keys ()[Ljava/lang/String;
+	public abstract fun owner ()Ljava/lang/String;
+	public abstract fun schema ()[Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/FeaturedKt {
+	public static final fun requireMutable (Ldev/androidbroadcast/featured/ConfigParam;)V
+}
+
+public final class dev/androidbroadcast/featured/Layer {
+	public fun <init> (Ljava/util/Map;)V
+}
+
+public abstract interface class dev/androidbroadcast/featured/LayerBinding {
+	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/PendingUpdate {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Set;)V
+	public synthetic fun <init> (Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/Set;
+	public final fun copy (Ljava/util/Set;)Ldev/androidbroadcast/featured/PendingUpdate;
+	public static synthetic fun copy$default (Ldev/androidbroadcast/featured/PendingUpdate;Ljava/util/Set;ILjava/lang/Object;)Ldev/androidbroadcast/featured/PendingUpdate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKeys ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/Policy : java/lang/Enum {
+	public static final field AllOf Ldev/androidbroadcast/featured/Policy;
+	public static final field AnyOf Ldev/androidbroadcast/featured/Policy;
+	public static final field DefaultOnly Ldev/androidbroadcast/featured/Policy;
+	public static final field RemoteRequired Ldev/androidbroadcast/featured/Policy;
+	public static final field Standard Ldev/androidbroadcast/featured/Policy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/Policy;
+	public static fun values ()[Ldev/androidbroadcast/featured/Policy;
+}
+
+public abstract interface class dev/androidbroadcast/featured/RemoteConfig {
+	public fun activate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun fetch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getActive ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getUpdates ()Lkotlinx/coroutines/flow/Flow;
+	public fun initialize (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun refresh (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/RemoteConfig$DefaultImpls {
+	public static fun activate (Ldev/androidbroadcast/featured/RemoteConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun fetch (Ldev/androidbroadcast/featured/RemoteConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun getUpdates (Ldev/androidbroadcast/featured/RemoteConfig;)Lkotlinx/coroutines/flow/Flow;
+	public static fun initialize (Ldev/androidbroadcast/featured/RemoteConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/androidbroadcast/featured/RemoteConfigKt {
+	public static final fun activeValues (Ljava/util/Map;)Ldev/androidbroadcast/featured/StableValues;
+}
+
+public abstract interface class dev/androidbroadcast/featured/RemoteValues {
+	public abstract fun get (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/Resolution {
+	public fun <init> (Ldev/androidbroadcast/featured/ConfigValue;Ldev/androidbroadcast/featured/ConfigValue;Ljava/lang/Object;)V
+	public final fun component1 ()Ldev/androidbroadcast/featured/ConfigValue;
+	public final fun component2 ()Ldev/androidbroadcast/featured/ConfigValue;
+	public final fun component3 ()Ljava/lang/Object;
+	public final fun copy (Ldev/androidbroadcast/featured/ConfigValue;Ldev/androidbroadcast/featured/ConfigValue;Ljava/lang/Object;)Ldev/androidbroadcast/featured/Resolution;
+	public static synthetic fun copy$default (Ldev/androidbroadcast/featured/Resolution;Ldev/androidbroadcast/featured/ConfigValue;Ldev/androidbroadcast/featured/ConfigValue;Ljava/lang/Object;ILjava/lang/Object;)Ldev/androidbroadcast/featured/Resolution;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAutomatic ()Ldev/androidbroadcast/featured/ConfigValue;
+	public final fun getCandidate ()Ljava/lang/Object;
+	public final fun getReading ()Ldev/androidbroadcast/featured/ConfigValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/Source : java/lang/Enum {
+	public static final field COMBINED Ldev/androidbroadcast/featured/Source;
+	public static final field DEFAULT Ldev/androidbroadcast/featured/Source;
+	public static final field FORCED Ldev/androidbroadcast/featured/Source;
+	public static final field OVERRIDE Ldev/androidbroadcast/featured/Source;
+	public static final field REMOTE Ldev/androidbroadcast/featured/Source;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/Source;
+	public static fun values ()[Ldev/androidbroadcast/featured/Source;
+}
+
+public abstract interface class dev/androidbroadcast/featured/StableValues : dev/androidbroadcast/featured/RemoteValues {
+}
+
+public abstract interface class dev/androidbroadcast/featured/UpdateResult {
+}
+
+public final class dev/androidbroadcast/featured/UpdateResult$Failure : dev/androidbroadcast/featured/UpdateResult {
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/Throwable;)Ldev/androidbroadcast/featured/UpdateResult$Failure;
+	public static synthetic fun copy$default (Ldev/androidbroadcast/featured/UpdateResult$Failure;Ljava/lang/Throwable;ILjava/lang/Object;)Ldev/androidbroadcast/featured/UpdateResult$Failure;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/UpdateResult$NoChanges : dev/androidbroadcast/featured/UpdateResult {
+	public static final field INSTANCE Ldev/androidbroadcast/featured/UpdateResult$NoChanges;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/androidbroadcast/featured/UpdateResult$Success : dev/androidbroadcast/featured/UpdateResult {
+	public static final field INSTANCE Ldev/androidbroadcast/featured/UpdateResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}

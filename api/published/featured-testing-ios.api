@@ -1,0 +1,54 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <Featured:featured-testing>
+abstract interface dev.androidbroadcast.featured.testing/TestSessionBuilder : dev.androidbroadcast.featured.testing/TestValuesBuilder { // dev.androidbroadcast.featured.testing/TestSessionBuilder|null[0]
+    abstract fun remote(kotlin/Function1<kotlin.collections/MutableMap<kotlin/String, kotlin/String>, kotlin/Unit>) // dev.androidbroadcast.featured.testing/TestSessionBuilder.remote|remote(kotlin.Function1<kotlin.collections.MutableMap<kotlin.String,kotlin.String>,kotlin.Unit>){}[0]
+}
+
+abstract interface dev.androidbroadcast.featured.testing/TestValuesBuilder { // dev.androidbroadcast.featured.testing/TestValuesBuilder|null[0]
+    abstract fun <#A1: kotlin/Any> set(dev.androidbroadcast.featured/ConfigParam<#A1>, #A1) // dev.androidbroadcast.featured.testing/TestValuesBuilder.set|set(dev.androidbroadcast.featured.ConfigParam<0:0>;0:0){0§<kotlin.Any>}[0]
+    abstract fun set(dev.androidbroadcast.featured/FeatureFlag, kotlin/Boolean) // dev.androidbroadcast.featured.testing/TestValuesBuilder.set|set(dev.androidbroadcast.featured.FeatureFlag;kotlin.Boolean){}[0]
+}
+
+final class dev.androidbroadcast.featured.testing/TestRemoteConfig : dev.androidbroadcast.featured/RemoteConfig { // dev.androidbroadcast.featured.testing/TestRemoteConfig|null[0]
+    constructor <init>(kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // dev.androidbroadcast.featured.testing/TestRemoteConfig.<init>|<init>(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+
+    final val activateCount // dev.androidbroadcast.featured.testing/TestRemoteConfig.activateCount|{}activateCount[0]
+        final fun <get-activateCount>(): kotlin/Int // dev.androidbroadcast.featured.testing/TestRemoteConfig.activateCount.<get-activateCount>|<get-activateCount>(){}[0]
+    final val active // dev.androidbroadcast.featured.testing/TestRemoteConfig.active|{}active[0]
+        final fun <get-active>(): kotlinx.coroutines.flow/StateFlow<dev.androidbroadcast.featured/RemoteValues> // dev.androidbroadcast.featured.testing/TestRemoteConfig.active.<get-active>|<get-active>(){}[0]
+    final val fetchCount // dev.androidbroadcast.featured.testing/TestRemoteConfig.fetchCount|{}fetchCount[0]
+        final fun <get-fetchCount>(): kotlin/Int // dev.androidbroadcast.featured.testing/TestRemoteConfig.fetchCount.<get-fetchCount>|<get-fetchCount>(){}[0]
+    final val refreshCount // dev.androidbroadcast.featured.testing/TestRemoteConfig.refreshCount|{}refreshCount[0]
+        final fun <get-refreshCount>(): kotlin/Int // dev.androidbroadcast.featured.testing/TestRemoteConfig.refreshCount.<get-refreshCount>|<get-refreshCount>(){}[0]
+
+    final fun failNextRefresh(kotlin/Throwable) // dev.androidbroadcast.featured.testing/TestRemoteConfig.failNextRefresh|failNextRefresh(kotlin.Throwable){}[0]
+    final fun respondWith(kotlin.collections/Map<kotlin/String, kotlin/String>) // dev.androidbroadcast.featured.testing/TestRemoteConfig.respondWith|respondWith(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final suspend fun activate(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured.testing/TestRemoteConfig.activate|activate(){}[0]
+    final suspend fun fetch(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured.testing/TestRemoteConfig.fetch|fetch(){}[0]
+    final suspend fun refresh(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured.testing/TestRemoteConfig.refresh|refresh(){}[0]
+}
+
+final class dev.androidbroadcast.featured.testing/TestSession : kotlin/AutoCloseable { // dev.androidbroadcast.featured.testing/TestSession|null[0]
+    final val featured // dev.androidbroadcast.featured.testing/TestSession.featured|{}featured[0]
+        final fun <get-featured>(): dev.androidbroadcast.featured/Featured // dev.androidbroadcast.featured.testing/TestSession.featured.<get-featured>|<get-featured>(){}[0]
+    final val remote // dev.androidbroadcast.featured.testing/TestSession.remote|{}remote[0]
+        final fun <get-remote>(): dev.androidbroadcast.featured.testing/TestRemoteConfig // dev.androidbroadcast.featured.testing/TestSession.remote.<get-remote>|<get-remote>(){}[0]
+
+    final fun close() // dev.androidbroadcast.featured.testing/TestSession.close|close(){}[0]
+    final suspend fun <#A1: kotlin/Any> set(dev.androidbroadcast.featured/ConfigParam<#A1>, #A1) // dev.androidbroadcast.featured.testing/TestSession.set|set(dev.androidbroadcast.featured.ConfigParam<0:0>;0:0){0§<kotlin.Any>}[0]
+    final suspend fun reset(dev.androidbroadcast.featured/ConfigParam<*>) // dev.androidbroadcast.featured.testing/TestSession.reset|reset(dev.androidbroadcast.featured.ConfigParam<*>){}[0]
+    final suspend fun reset(dev.androidbroadcast.featured/FeatureFlag) // dev.androidbroadcast.featured.testing/TestSession.reset|reset(dev.androidbroadcast.featured.FeatureFlag){}[0]
+    final suspend fun set(dev.androidbroadcast.featured/FeatureFlag, kotlin/Boolean) // dev.androidbroadcast.featured.testing/TestSession.set|set(dev.androidbroadcast.featured.FeatureFlag;kotlin.Boolean){}[0]
+
+    final object Companion { // dev.androidbroadcast.featured.testing/TestSession.Companion|null[0]
+        final suspend fun create(kotlin/Function1<dev.androidbroadcast.featured.testing/TestSessionBuilder, kotlin/Unit> = ...): dev.androidbroadcast.featured.testing/TestSession // dev.androidbroadcast.featured.testing/TestSession.Companion.create|create(kotlin.Function1<dev.androidbroadcast.featured.testing.TestSessionBuilder,kotlin.Unit>){}[0]
+    }
+}
+
+final fun dev.androidbroadcast.featured.testing/testConfigValues(kotlin/Function1<dev.androidbroadcast.featured.testing/TestValuesBuilder, kotlin/Unit> = ...): dev.androidbroadcast.featured/ConfigValues // dev.androidbroadcast.featured.testing/testConfigValues|testConfigValues(kotlin.Function1<dev.androidbroadcast.featured.testing.TestValuesBuilder,kotlin.Unit>){}[0]

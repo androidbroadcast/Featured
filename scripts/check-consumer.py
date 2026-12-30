@@ -303,6 +303,7 @@ forbidden = [
     "snapshot.checkout",
     "AppFlags.checkout.defaultValue",
     "AppFlags.checkout.parameter()",
+    'dev.androidbroadcast.featured.generatedParam("rogue", true)',
     "values[qa.library.LibraryFlags.entry]",
     "values[qa.shared.SharedFlags.locked]",
     "values[qa.binary.BinaryFlags.banner]",
