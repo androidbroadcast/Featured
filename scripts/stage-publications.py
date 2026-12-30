@@ -12,6 +12,7 @@ from central_release import needs_upload, signatures, verify_public
 from publication import PROJECTS, check, verify_graph
 
 ROOT = Path(__file__).resolve().parents[1]
+APPROVED_RC = "2.0.0-rc01"
 
 
 def main():
@@ -24,8 +25,9 @@ def main():
     version = read_version(ROOT)
     snapshot = version.endswith("-SNAPSHOT")
     if args.promote_rc:
-        check(args.publish and version == "2.0.0-rc01", "Automatic promotion is limited to 2.0.0-rc01")
+        check(args.publish and version == APPROVED_RC, f"Automatic promotion is limited to {APPROVED_RC}")
     if args.publish:
+        check(version != APPROVED_RC or args.promote_rc, "The RC requires a public keyring and deployment checks")
         ref = os.environ.get("GITHUB_REF", "")
         if snapshot:
             check(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "Expected a manual snapshot build")

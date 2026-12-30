@@ -46,6 +46,7 @@ python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --ir
 - [Publish](../../../.github/workflows/publish.yml) checks the exact tag, actual
   Gradle task graph, signed local stage, POMs, Gradle metadata and public key.
   The public verification key is exported into runner-local temporary storage.
+  A bare `--publish` command for this RC is rejected before Gradle starts.
   The [Central guard](../../../scripts/central_release.py) reads all POMs before
   upload. Only the first tag-push attempt with all 32 absent can upload this RC.
   The workflow requests automatic promotion of both deployments and waits for

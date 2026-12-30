@@ -1,5 +1,7 @@
 """Simulate the Central boundary without credentials, network access or publication."""
+import os
 from pathlib import Path
+import runpy
 import sys
 import tempfile
 import unittest
@@ -8,6 +10,8 @@ from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import central_release as central
+
+SCRIPT = Path(__file__).resolve().parents[1] / "stage-publications.py"
 
 VERSION = "2.0.0-rc01"
 
@@ -88,3 +92,57 @@ class CentralReleaseTest(unittest.TestCase):
             run.return_value.stdout = output
             with self.assertRaisesRegex(ValueError, "Signature verification failed"):
                 central.signatures(self.stage, self.stage / "marker.pom")
+
+
+class ReleaseCommandTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.repo = Path(work.name) / "stage"
+        self.key = Path(work.name) / "keyring"
+        self.promote = ["--publish", "--promote-rc", str(self.key)]
+
+    def stage(self, version, ref, flags):
+        args = [str(SCRIPT), "--repo", str(self.repo), *flags]
+        with patch.object(sys, "argv", args), patch("candidate_version.read_version", return_value=version), \
+                patch.dict(os.environ, GITHUB_REF=ref, GITHUB_RUN_ATTEMPT="1", GITHUB_EVENT_NAME="push"):
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+
+    @patch("subprocess.run")
+    def test_refuse_another_tag_or_missing_safeguards_before_gradle(self, run):
+        for version, ref, flags in (
+            (VERSION, "refs/heads/main", self.promote),
+            (VERSION, "refs/tags/v2.0.0-rc02", self.promote),
+            ("2.0.0", "refs/tags/v2.0.0", self.promote),
+            (VERSION, f"refs/tags/v{VERSION}", ["--publish"]),
+            (VERSION, f"refs/tags/v{VERSION}", self.promote[1:]),
+        ):
+            with self.subTest(version=version, ref=ref, flags=flags), self.assertRaises(ValueError):
+                self.stage(version, ref, flags)
+        run.assert_not_called()
+
+    @patch("builtins.print")
+    @patch("publication.verify_graph")
+    @patch("central_release.verify_public")
+    @patch("central_release.signatures")
+    @patch("central_release.needs_upload")
+    @patch("subprocess.run")
+    def test_verify_every_upload_and_skip_existing_deployments(self, run, upload, signatures, public, graph, output):
+        for absent in (True, False):
+            with self.subTest(absent=absent):
+                upload.return_value = absent
+                run.reset_mock()
+                self.stage(VERSION, f"refs/tags/v{VERSION}", self.promote)
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertIn("--dry-run", commands[0])
+                self.assertNotIn("--init-script", commands[1])
+                self.assertIn("--signed", commands[2])
+                self.assertEqual(len(commands), 4 if absent else 3)
+                if absent:
+                    self.assertIn("-PmavenCentralAutomaticPublishing=true", commands[-1])
+                    self.assertIn("-PmavenCentralDeploymentValidation=PUBLISHED", commands[-1])
+                    self.assertEqual(commands[0][-10:], commands[-1][-10:])
+                signatures.assert_called_with(self.repo, self.key)
+                upload.assert_called_with(VERSION, 1, "push")
+        self.assertEqual(public.call_count, 2)
+        self.assertEqual(graph.call_count, 2)
