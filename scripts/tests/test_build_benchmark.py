@@ -100,6 +100,26 @@ class BuildBenchmarkTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 builds.validate_tasks({**status, builds.KOTLIN[i]: outcome}, "key", True, True, "unused")
 
+    def test_only_a_dsl_key_edit_invalidates_configuration(self):
+        reused, stored = "Reusing configuration cache", "Configuration cache entry stored"
+        self.assertEqual("reused", builds.configuration(reused, "key", False, True, "plain"))
+        self.assertEqual("stored", builds.configuration(stored, "key", True, True, "ir"))
+        self.assertEqual("stored", builds.configuration(stored, "noop", True, False, "warmup"))
+        self.assertEqual("off", builds.configuration("", "no-cc", True, True, "no-cc"))
+        for case, featured, message in (("noop", True, stored), ("no-cc", False, reused), ("no-cc", True, stored),
+                                        ("key", False, stored), ("key", True, reused), ("body", True, ""),
+                                        ("abi", False, reused + stored)):
+            with self.subTest(case=case, featured=featured), self.assertRaises(ValueError):
+                builds.configuration(message, case, featured, True, "unused")
+
+    def test_body_check_rejects_a_constant_in_an_unrelated_method(self):
+        constant = "  0: iconst_4\n  1: ireturn"
+        with patch.object(builds.subprocess, "check_output", return_value="public static final int score();" + constant):
+            with self.assertRaises(ValueError):
+                builds.check_output(self.root, "body", 3)
+        with patch.object(builds.subprocess, "check_output", return_value="private static final int base();" + constant):
+            builds.check_output(self.root, "body", 3)
+
     def test_steal_counter_is_optional_and_excludes_duplicate_guest_ticks(self):
         path = self.root / "stat"
         self.assertIsNone(builds.host_cpu(path))

@@ -133,8 +133,9 @@ def check_output(project, case, step):
             if re.findall(r"public static final int change(\d+)\(\)", code) != [str(step)]:
                 raise ValueError(f"Stale ABI in {jar}")
         else:
-            body = code.split("private static final int base();", 1)[-1].split("ireturn", 1)[0]
-            if not re.search(rf"(?:iconst_|[bs]ipush\s+|// int ){step + 1}\b", body):
+            _, method, tail = code.partition("private static final int base();")
+            body, end, _ = tail.partition("ireturn")
+            if not method or not end or not re.search(rf"(?:iconst_|[bs]ipush\s+|// int ){step + 1}\b", body):
                 raise ValueError(f"Stale function body in {jar}")
 
 
@@ -191,6 +192,21 @@ def steal_percent(start, end):
     return round(100 * stolen / elapsed, 2) if elapsed > 0 and 0 <= stolen <= elapsed else ""
 
 
+def configuration(text, case, featured, record, log):
+    reused = "Reusing configuration cache" in text
+    stored = "Configuration cache entry stored" in text
+    if case == "no-cc":
+        if reused or stored:
+            raise ValueError(f"Unexpected configuration cache in {log}")
+        return "off"
+    if reused == stored:
+        raise ValueError(f"Expected one configuration cache outcome in {log}")
+    # Renaming a handwritten lookup changes only a method body. A DSL edit changes the build script.
+    if record and stored != (case == "key" and featured):
+        raise ValueError(f"Unexpected configuration in {log}")
+    return "reused" if reused else "stored"
+
+
 def sample(project, n, case, step, record):
     edit(project, case, step)
     args = ["--offline", "--build-cache" if case == "restore" else "--no-build-cache",
@@ -207,13 +223,7 @@ def sample(project, n, case, step, record):
         raise ValueError(f"Stale verification in {log}")
     tasks = {p: status or "ran" for p, status in re.findall(r"^> Task (:[^\s]+)(?: ([^\n]*))?$", text, re.M)}
     ran = [p for p, status in tasks.items() if status == "ran"]
-    config = "off" if case == "no-cc" else "reused" if "Reusing configuration cache" in text else "stored"
-    if config == "stored" and "Configuration cache entry stored" not in text:
-        raise ValueError(f"Missing cache outcome in {log}")
-    if record and case not in ("key", "no-cc") and config != "reused":
-        raise ValueError(f"Unexpected configuration in {log}")
-    if record and case == "key" and index and config != "stored":
-        raise ValueError(f"Expected a DSL edit to invalidate configuration in {log}")
+    config = configuration(text, case, bool(index), record, log)
     validate_tasks(tasks, case, bool(index), record, log)
     check_output(project, case, step)
     return [elapsed, config, tasks.get(INDEX, "-"), tasks.get(VERIFY, "-"),
