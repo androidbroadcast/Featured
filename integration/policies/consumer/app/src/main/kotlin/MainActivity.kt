@@ -2,6 +2,7 @@ package probe.app
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Debug
 import android.widget.TextView
 import dev.androidbroadcast.featured.Featured
 import dev.androidbroadcast.featured.RemoteConfig
@@ -26,12 +27,21 @@ internal suspend fun deliveryLabel(enabled: Boolean): String {
     }
 }
 
+// This Android API call gives the DEX check an observable instruction in addition to the string.
+private fun heapDiagnostic(): String = "FT_DIAGNOSTIC_2194 " + Debug.getRuntimeStat("art.gc.gc-count")
+
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val enabled = intent.getBooleanExtra("enabled", false)
         val server = enabled.takeIf { intent.hasExtra("enabled") }
-        val description = runBlocking { selection(enabled) + "/" + deliveryLabel(enabled) + "/" + rolloutLabel(server) }
+        val description =
+            runBlocking {
+                val route = selection(enabled) + "/" + deliveryLabel(enabled) + "/" + rolloutLabel(server)
+                Featured.create().use { session ->
+                    if (session.configValues.isEntryEnabled()) route + "/" + heapDiagnostic() else route
+                }
+            }
         setContentView(TextView(this).apply { text = description })
     }
 }
