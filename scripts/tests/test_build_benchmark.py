@@ -1,5 +1,5 @@
 """Check the edit workload, cache expectations and order without running Gradle."""
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 import csv
 from io import StringIO
 from pathlib import Path
@@ -99,6 +99,53 @@ class BuildBenchmarkTest(unittest.TestCase):
         for i, outcome in ((19, "UP-TO-DATE"), (11, "ran")):
             with self.assertRaises(ValueError):
                 builds.validate_tasks({**status, builds.KOTLIN[i]: outcome}, "key", True, True, "unused")
+
+    def test_steal_counter_is_optional_and_excludes_duplicate_guest_ticks(self):
+        path = self.root / "stat"
+        self.assertIsNone(builds.host_cpu(path))
+        path.write_text("cpu  50 0 20 20 0 0 0 10 5 0\ncpu0 123\n")
+        start = builds.host_cpu(path)
+        self.assertEqual(start, (100, 10))
+        self.assertEqual(builds.steal_percent(start, (200, 30)), 20)
+        self.assertEqual(builds.steal_percent(start, (200, 10)), 0)
+        for end in (None, start, (90, 8), (120, 45)):
+            self.assertEqual(builds.steal_percent(start, end), "")
+
+    def test_each_edit_profile_uses_a_separate_warmed_daemon(self):
+        invocations = []
+
+        @contextmanager
+        def isolated(work, mode):
+            self.assertEqual(mode, fixture.MODES[len(invocations)])
+            self.assertEqual(work, self.root)
+            invocations.append([])
+            yield
+            invocations[-1].append("stopped")
+
+        def edit(project, n, run):
+            invocations[-1].append((project.name, run))
+            return [n]
+
+        with patch.object(diagnose, "isolated", isolated), patch.object(diagnose, "key_edit", edit):
+            with redirect_stdout(StringIO()):
+                self.assertEqual(list(diagnose.renames(self.root, 50, 0)), [])
+                rows = list(diagnose.renames(self.root, 50, 3))
+        self.assertEqual(invocations, [[(m, r) for r in range(1, 6)] + ["stopped"] for m in fixture.MODES])
+        self.assertEqual(rows, [[50, m, r, 50] for m in fixture.MODES for r in range(1, 4)])
+
+    def test_compiler_status_excludes_old_daemons_and_addresses(self):
+        log = self.root / "daemon-123.out.log"
+        with patch.object(builds.shutil, "which", return_value="/jdk/bin/jcmd"), \
+                patch.object(builds.subprocess, "run") as run:
+            run.return_value = SimpleNamespace(returncode=0, stdout=(
+                "123:\n bounds [0xab, 0xcd]\n compilation: enabled\n stopped_count=0, restarted_count=0\n full_count=0\n"))
+            builds.record_compiler(self.root, "ir", {log, self.root / "daemon-321.out.log"})
+            builds.record_compiler(self.root, "ir", set())
+            run.assert_not_called()
+            builds.record_compiler(self.root, "ir", {log})
+            self.assertEqual(run.call_args.args[0], ["/jdk/bin/jcmd", "123", "Compiler.codecache"])
+            self.assertEqual((self.root / "compiler-ir.txt").read_text(),
+                             "compilation: enabled\nstopped_count=0, restarted_count=0\nfull_count=0\n")
 
     def test_large_scan_requires_both_external_dependencies(self):
         project = self.root / "no-ir"

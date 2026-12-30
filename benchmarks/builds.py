@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import csv
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import time
 import zipfile
@@ -24,19 +25,39 @@ KEYS = "app/build/featured/release/keys.txt"
 APK = "app/build/outputs/apk/release/app-release.apk"
 CASES = ("clean", "noop", "no-cc", "restore", "body", "abi", "key")
 HEADER = ("n,case,mode,round,ms,configuration,index,verify,generated,compiled,cached,r8,executed,apk_bytes,dex_bytes,"
-          "daemon_started").split(",")
+          "host_steal_pct,daemon_started").split(",")
 
 
 def registry(work):
     return f"-Dorg.gradle.daemon.registry.base={work / '.daemons'}"
 
 
+def record_compiler(work, mode, logs):
+    # Probe only this batch's daemon, after the last measured build. Other JVMs may lack jcmd.
+    tool = shutil.which("jcmd")
+    if not tool or len(logs) != 1:
+        return
+    pid = re.fullmatch(r"daemon-([1-9][0-9]*)[.]out[.]log", next(iter(logs)).name)
+    if pid:
+        try:
+            result = subprocess.run([tool, pid[1], "Compiler.codecache"], text=True, capture_output=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        if result.returncode == 0:
+            lines = [line.strip() for line in result.stdout.splitlines()
+                     if line.strip().startswith(("CodeHeap ", "CodeCache:", "compilation:", "stopped_count=", "full_count="))]
+            (work / f"compiler-{mode}.txt").write_text("\n".join(lines) + "\n")
+
+
 @contextmanager
-def isolated(work):
+def isolated(work, mode=None):
     # Keep the wrapper distribution and artifact caches. The registry belongs to
     # this newly generated directory, so retiring a batch leaves IDE builds alone.
+    before = set((work / ".daemons").glob("*/daemon-*.out.log"))
     try:
         yield
+        if mode:
+            record_compiler(work, mode, set((work / ".daemons").glob("*/daemon-*.out.log")) - before)
     finally:
         if any((work / ".daemons").glob("*/daemon-*.out.log")):
             subprocess.run([*GRADLE, registry(work), "--stop"], cwd=work, check=True, stdout=subprocess.DEVNULL)
@@ -151,6 +172,25 @@ def validate_tasks(tasks, case, featured, record, log):
             check(task, "FROM-CACHE" if case == "restore" else "UP-TO-DATE")
 
 
+def host_cpu(path=Path("/proc/stat")):
+    # Each Linux CPU counter is cumulative. Guest time is already counted in user and nice.
+    try:
+        with path.open() as stream:
+            fields = stream.readline().split()
+        if len(fields) >= 9 and fields[0] == "cpu":
+            return sum(map(int, fields[1:9])), int(fields[8])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def steal_percent(start, end):
+    if start is None or end is None:
+        return ""
+    elapsed, stolen = end[0] - start[0], end[1] - start[1]
+    return round(100 * stolen / elapsed, 2) if elapsed > 0 and 0 <= stolen <= elapsed else ""
+
+
 def sample(project, n, case, step, record):
     edit(project, case, step)
     args = ["--offline", "--build-cache" if case == "restore" else "--no-build-cache",
@@ -159,7 +199,9 @@ def sample(project, n, case, step, record):
         args.append("clean")
     args.append(ASSEMBLE)
     log = project.parent / f"{case}-{step}-{project.name}.log"
+    cpu = host_cpu()
     elapsed, text = build(project, log, args)
+    stolen = steal_percent(cpu, host_cpu())
     index = keys(project, n)
     if case == "key" and index and f"rule.0.edit{step}" not in index:
         raise ValueError(f"Stale verification in {log}")
@@ -178,7 +220,7 @@ def sample(project, n, case, step, record):
             sum(":generateConfigParam" in p for p in ran),
             sum(p.endswith((":compileKotlin", ":compileReleaseKotlin")) for p in ran),
             list(tasks.values()).count("FROM-CACHE"), tasks[SHRINK],
-            len(ran), *sizes(project), int("Starting a Gradle Daemon" in text)]
+            len(ran), *sizes(project), stolen, int("Starting a Gradle Daemon" in text)]
 
 
 def schedule(case, count, order, modes):
@@ -244,7 +286,7 @@ def series(args, n, writer, stream):
     if args.order == "session":
         for block, mode in sessions(modes):
             directory = work / str(block)
-            with isolated(directory):
+            with isolated(directory, mode):
                 prime(directory / mode)
                 for case in args.cases:
                     for i in range(args.warmups + args.runs):

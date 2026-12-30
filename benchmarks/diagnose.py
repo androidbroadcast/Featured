@@ -70,6 +70,8 @@ def key_edit(project, n, run):
     log = project.parent / f"rename-{project.name}-{run}.log"
     edit(project, "key", run)
     _, text = build(project, log, ["--offline", "--no-build-cache", "--configuration-cache", "--profile", ASSEMBLE])
+    if run > 2 and "Starting a Gradle Daemon" in text:
+        raise ValueError(f"Daemon restarted during a timed key edit in {log}")
     report = keys(project, n)
     if report and f"rule.0.edit{run}" not in report:
         raise ValueError(f"Stale report in {log}")
@@ -81,6 +83,20 @@ def key_edit(project, n, run):
     return [times["Total Build Time"], times["Configuring Projects"], times["Task Execution"],
             len(compiled), sum(times[task] for task in compiled), times[SHRINK], times.get(INDEX, ""),
             times.get(VERIFY, ""), "reused" if "Reusing configuration cache" in text else "stored"]
+
+
+def renames(work, n, count):
+    # Alternating plugin classpaths in one R8 daemon exhausted HotSpot's code cache.
+    # Give each mode its own process and two discarded edits, as in the main series.
+    if not count:
+        return
+    for mode in MODES:
+        with isolated(work, mode):
+            for run in range(1, count + 3):
+                row = [n, mode, run - 2, *key_edit(work / mode, n, run)]
+                print("Rename", *row, flush=True)
+                if run > 2:
+                    yield row
 
 
 def profile(project, n, run):
@@ -155,15 +171,9 @@ def main():
                             if run > 0:
                                 sw.writerow(row)
                                 scans.flush()
-                if args.edits:
-                    for run in range(1, args.edits + 3):
-                        offset = (run - 1) % len(MODES)
-                        for mode in MODES[offset:] + MODES[:offset]:
-                            row = [n, mode, run - 2, *key_edit(work / mode, n, run)]
-                            print("Rename", *row, flush=True)
-                            if run > 2:
-                                ew.writerow(row)
-                                edits.flush()
+            for row in renames(work, n, args.edits):
+                ew.writerow(row)
+                edits.flush()
             # Retire the shared preparation daemon before sampling fresh processes.
             for run in range(1, args.profiles + 1):
                 offset = (run - 1) % len(MODES)

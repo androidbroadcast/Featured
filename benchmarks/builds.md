@@ -60,6 +60,12 @@ takes the median of the individual percentage changes instead. The corresponding
 `no_ir` columns isolate the IR switch. Treat profiling and artifact checks as
 separate experiments. Avoid concurrent builds or instrumentation during the timing series.
 
+On Linux, `host_steal_pct` records the fraction of aggregate CPU ticks the
+hypervisor withheld from the VM during a build. It uses two reads of
+`/proc/stat` outside the elapsed timer. The field is empty when unavailable
+and absent from earlier CSVs. It describes the whole VM and helps identify
+contention. Do not subtract it from elapsed time or drop slow iterations.
+
 The `--large` control adds AppCompat and Material with their transitive graphs.
 The two scan actions are timed separately. The edit profiles also record
 configuration, compilation, R8 and task execution. Compilation is a sum across
@@ -167,8 +173,14 @@ the diagnostic hooks. Class counts and uncompressed bytes are collected afterwar
 using the file types visited by the indexer. Two warmups precede six recorded
 scans per mode.
 
-Use `--edits 3` for two warmups followed by three instrumented key renames.
-These use the configuration cache and disable the task output cache. Compare
+Use `--edits 3` for two warmups followed by three instrumented key renames
+on a separate daemon per mode. Stop the preparation daemon first. A diagnostic
+run alternating all three projects on one daemon exhausted HotSpot's code
+cache and temporarily disabled JIT compilation. Check `jcmd <pid> Compiler.codecache`
+if a long-running experiment suddenly slows down. When available, the session
+and rename runners capture these counters in `compiler-<mode>.txt` after the
+last timed build on each daemon. Rename profiles use the
+configuration cache and disable the task output cache. Compare
 the resulting `rename.csv` with the uninstrumented `key` case. A Kotlin DSL
 edit can invalidate configuration even when the classpath index is small.
 
