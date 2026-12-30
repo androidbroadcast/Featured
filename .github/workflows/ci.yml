@@ -248,18 +248,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
-      - name: Check standalone Maven Local consumers
+      - name: Stage the complete 2.0 bundle
         run: |
           repo=$(mktemp -d)
           python3 -B scripts/stage-publications.py --repo "$repo"
-          ./gradlew -p gradle/android-api-compat checkPublishedApi -PfeaturedApiRepo="$repo"
-          python3 scripts/check-alpha01-regressions.py --repo "$repo"
-          python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility \
+          echo "FEATURED_STAGE=$repo" >> "$GITHUB_ENV"
+      - name: Check JVM and Apple API snapshots against the staged artifacts
+        run: ./gradlew -p gradle/android-api-compat checkPublishedApi -PfeaturedApiRepo="$FEATURED_STAGE"
+      - name: Check standalone consumers on the supported toolchains
+        run: |
+          python3 scripts/check-alpha01-regressions.py --repo "$FEATURED_STAGE"
+          python3 scripts/check-consumer.py --repo "$FEATURED_STAGE" --ios --compatibility \
             --minimum-xcode /Applications/Xcode_26.4.1.app/Contents/Developer
-          python3 scripts/verify-flag-removal.py --repo "$repo" --ios
-          python3 scripts/verify-flag-removal.py --repo "$repo" --ios --ir
-          python3 scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel
-          python3 scripts/verify-application-policies.py --repo "$repo" --ios --ir
+      - name: Check flag removal in linked applications
+        run: |
+          python3 scripts/verify-flag-removal.py --repo "$FEATURED_STAGE" --ios
+          python3 scripts/verify-flag-removal.py --repo "$FEATURED_STAGE" --ios --ir
+      - name: Check application policies and invalid bindings
+        run: python3 scripts/verify-application-policies.py --repo "$FEATURED_STAGE" --ios --negative --panel
+      - name: Check application policies with Kotlin IR
+        run: python3 scripts/verify-application-policies.py --repo "$FEATURED_STAGE" --ios --ir
 
   # Preserve the required status, including a failure in either parallel macOS job.
   build-ios:
