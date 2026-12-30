@@ -1,6 +1,6 @@
 # Featured 2.0 · Спецификация
 
-**[Featured 2.0.0-alpha03](../2.0-alpha03/README.md)** · [Подключение Android](../2.0-alpha03/integration.md) · [Миграция с alpha02](../2.0-alpha03/integration.md#миграция-с-alpha02) · [Профили приложения](dsl.md) · [Проверка удаления веток](removal.md)
+**[Featured 2.0.0-alpha04](../2.0-alpha04/README.md)** · [Подключение Android](../../../integration/version-catalog/README.md) · [Миграция с alpha02](../2.0-alpha03/integration.md#миграция-с-alpha02) · [Профили приложения](dsl.md) · [Проверка удаления веток](removal.md)
 
 В 2.0 владелец фичи объявляет параметр один раз. Продукт определяет, какие ветки
 должны остаться в конкретной поставке. В QA эти же параметры можно менять через
