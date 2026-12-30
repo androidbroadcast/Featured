@@ -1,5 +1,6 @@
 """A local test producer must never supply a release runtime, BOM or plugin marker."""
 from pathlib import Path
+import runpy
 import shutil
 import sys
 import tempfile
@@ -17,6 +18,15 @@ class CentralConsumerTest(unittest.TestCase):
         self.root = Path(folder.name)
         self.settings = self.root / "settings.gradle.kts"
         shutil.copy2(ROOT / "integration/policies/settings.gradle.kts", self.settings)
+
+    def test_android_diagnostic_requires_an_invoke_instruction(self):
+        pattern = runpy.run_path(str(ROOT / "scripts/verify-application-policies.py"))["RUNTIME_STAT"]
+        address = b"005846: 7110 6100 0000  |0007: "
+        call = b"invoke-static {v0}, Landroid/os/Debug;.getRuntimeStat:(Ljava/lang/String;)Ljava/lang/String;"
+        self.assertRegex(address + call, pattern)
+        self.assertRegex(address + call.replace(b"invoke-static", b"invoke-static/range"), pattern)
+        self.assertNotRegex(address + b'const-string v0, "' + address + call + b'"', pattern)
+        self.assertNotRegex(address + call.replace(b"getRuntimeStat:", b"getRuntimeStats:"), pattern)
 
     def test_only_the_test_feature_can_resolve_from_the_scratch_repo(self):
         use_central(self.root, GROUP + ".fixture")

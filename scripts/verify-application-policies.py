@@ -14,6 +14,8 @@ import tempfile
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+from android_dex import BUILD_TOOLS, dex_instructions, find_dexdump
+from android_r8 import OPCODE
 from candidate_version import GROUP, read_version
 from central_consumer import fixture_publication, use_central
 
@@ -21,6 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "integration/policies"
 PROBE = ROOT / "integration/removal"
 VERIFY = runpy.run_path(str(ROOT / "scripts/verify-flag-removal.py"))
+DIAGNOSTIC = b"FT_DIAGNOSTIC_2194"
+RUNTIME_STAT = re.compile(rb"^[0-9a-f]+: [0-9a-f .]+\|[0-9a-f]+: invoke-static(?:/range)? \{[^}]*\}, Landroid/os/Debug;\.getRuntimeStat:"
+                          rb"\(Ljava/lang/String;\)Ljava/lang/String;")
 PRODUCTS = {"alpha": "false", "beta": "true", "control": "dynamic"}
 EXPECTED = {"false": "OFF force(false)", "true": "ON force(true)", "dynamic": "DYNAMIC remote(express,"}
 
@@ -120,22 +125,26 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
             code = b"".join(archive.read(f) for f in archive.namelist() if f.endswith(".dex"))
             for banned in (b"featured/inspector/", b"featured/testing/", b"featured/overrides/", b"featured/rules/"):
                 require(banned not in code, f"Unexpected {banned!r} in {source}")
-    shutil.copytree(android / f"outputs/mapping/{name}Release", output / "mapping")
-    VERIFY["verify_dex"](output, decision)
-    for ext in ("apk", "aab"):
-        instructions = (output / f"{ext}.asm").read_bytes()
-        loads = [line for line in instructions.splitlines() if b"const-string" in line]
-        # app.entry is fixed on only for beta. Verify both the side effect and its literal
-        # through all DEX files, independent of method inlining and class renaming.
-        marker_loaded = any(b"FT_DIAGNOSTIC_2194" in line for line in loads)
-        api_call = any(b"invoke-static" in line and b"Landroid/os/Debug;.getRuntimeStat" in line
-                       for line in instructions.splitlines())
-        require(marker_loaded == api_call == (name == "beta"), f"{name} {ext} unexpected Android diagnostic")
+        # Parse method instructions with the same completeness checks as the standalone R8 recipe.
+        # A string-pool entry alone cannot prove a call, nor can a renamed method prove removal.
+        entries = list(dex_instructions(target, find_dexdump(), lambda row: OPCODE.match(row) or RUNTIME_STAT.match(row)))
+        loads = [line for _, lines in entries for line in lines if OPCODE.match(line)]
+        calls = [line for _, lines in entries for line in lines if RUNTIME_STAT.match(line)]
+        VERIFY["check_markers"](target, b"".join(loads), decision)
+        marker_loaded = any(DIAGNOSTIC in line for line in loads)
+        require((DIAGNOSTIC in code) == marker_loaded == bool(calls) == (name == "beta"),
+                f"{name} {ext} unexpected Android diagnostic")
+        relevant = [line for line in loads if b"FT_" in line]
+        (output / f"{ext}-guards.txt").write_bytes(b"".join([*relevant, *calls]))
+        markers = sorted({match.decode() for line in relevant for match in re.findall(rb"FT_[A-Z]+_[0-9]+", line)})
+        stats = {"dex": [path for path, _ in entries], "runtimeStatCalls": len(calls), "markers": markers}
+        (output / f"{ext}-guards.json").write_text(json.dumps(stats, indent=2) + "\n")
         for marker, wanted in ((b"FT_PRIORITY_8410", decision != "false"), (b"FT_ECONOMY_3512", decision != "true")):
             require(any(marker in line for line in loads) == wanted, f"{name} {ext} facade expected {marker}={wanted}")
         require(any(b"FT_PREVIOUS_1749" in line for line in loads), f"{name} {ext} lost the remote fallback")
         require(any(b"FT_ROLLOUT_9926" in line for line in loads) == (name != "alpha"),
                 f"{name} {ext} has the wrong short-circuit branch")
+    shutil.copytree(android / f"outputs/mapping/{name}Release", output / "mapping")
     programs = (f"{name}-jvm.jar", "bridge-jvm.jar", "feature-jvm-1.0.jar")
     runtime = sorted(jar.name for jar in (launcher / "build/desktop").glob("*.jar"))
     require(all(jar in runtime for jar in programs), f"Missing program JARs in {runtime}")
@@ -372,6 +381,7 @@ def save_results(work, args, before, after, android_tests):
     versions = dict(re.findall(r'^(agp|kotlin|proguard) = "([^"]+)"', catalog, re.M))
     wrapper = (ROOT / "gradle/wrapper/gradle-wrapper.properties").read_text()
     versions["gradle"] = re.search(r"gradle-([\d.]+)-(?:bin|all)\.zip", wrapper).group(1)
+    versions["buildTools"] = BUILD_TOOLS
     if args.ios:
         versions["xcode"] = subprocess.check_output(["xcodebuild", "-version"], text=True).splitlines()[0]
     versions["java"] = subprocess.check_output([Path(os.environ["JAVA_HOME"]) / "bin/java", "--version"],
@@ -388,14 +398,9 @@ def save_results(work, args, before, after, android_tests):
         outputs[product] = {"express": decision, "gift": "dynamic", "sha256": artifacts}
         for extension in ("apk", "aab"):
             folder = evidence / product
-            assembly = (folder / f"{extension}.asm").read_bytes().splitlines()
-            relevant = [line for line in assembly if (b"const-string" in line and b"FT_" in line)
-                        or (b"invoke-static" in line and b"Landroid/os/Debug;.getRuntimeStat" in line)]
-            (folder / f"{extension}-guards.txt").write_bytes(b"\n".join(relevant) + b"\n")
-            markers = sorted({match.decode() for line in relevant for match in re.findall(rb"FT_[A-Z]+_[0-9]+", line)})
-            calls = sum(b"Landroid/os/Debug;.getRuntimeStat" in line for line in relevant)
-            outputs[product][extension] = {"runtimeStatCalls": calls, "markers": markers}
-            print(f"{product} {extension} calls={calls} {markers} sha256={artifacts['app.' + extension]}", flush=True)
+            stats = json.loads((folder / f"{extension}-guards.json").read_text())
+            outputs[product][extension] = stats
+            print(f"{product} {extension} {stats} sha256={artifacts['app.' + extension]}", flush=True)
     checks = {"tools": versions, "ir": args.ir, "producerBefore": before, "producerAfter": after,
               "version": read_version(ROOT), "source": "Maven Central" if args.central else "isolated stage",
               "verified": outputs, "configurationCacheReused": True, "negativeCases": args.negative,
