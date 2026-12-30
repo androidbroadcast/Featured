@@ -101,6 +101,26 @@ Keep these observations separate from the release timing series. The
 uses a fresh process for each mode's rename profile. The main timing series
 already used that isolation for all 252 builds.
 
+### Repeat with isolated processes
+
+After two warmups per project, [three profiled edits](alpha04-rename.csv)
+per mode ran with [JIT still enabled](alpha04-rename-jit.txt) and zero code
+cache stops in all three processes. Reproduce this control with
+`python3 -B benchmarks/diagnose.py --offline --version 2.0.0-alpha04 --sizes 50 --scans 0 --profiles 0 --edits 3 --out "$work/edits"`
+after caching the published artifacts.
+
+| Mode | Median total, s | Configuration, s | Kotlin tasks | Kotlin sum, s | R8, s | Index task, ms | Key check, ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Plain | 26.67 | Reused | 1 | 2.08 | 19.79 | — | — |
+| IR off | 35.99 | 3.99 | 9 | 4.36 | 16.92 | 223 | 15 |
+| IR on | 31.40 | 2.79 | 9 | 2.62 | 17.29 | 154 | 8 |
+
+A DSL edit reconfigured the project in every run. Compilation task times
+overlap. The Gradle profile includes instrumentation, and separate column
+medians cannot be added to reconstruct a build. The index and key tasks
+cost much less than reconfiguration in this control. Neither diagnostic
+series contributes to the wall-time budget.
+
 ## Fresh process memory
 
 The [nine diagnostic clean builds](alpha04-profile.csv) each started a new
