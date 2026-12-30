@@ -58,8 +58,9 @@ gh() {
     echo "$*" >> "$fixture/actions-calls"
     [[ -d "$mock_artifact" ]] || return 1
     case "$1 $2" in
-      "api repos/example/Featured/actions/runs/42") echo '.github/workflows/prepare-swift-release.yml' ;;
-      'run view') [[ $3 == 42 ]] && echo "$source_sha" ;;
+      "api repos/example/Featured/actions/runs/42")
+        printf '%s\t%s\t%s\t%s\t%s\n' '.github/workflows/prepare-swift-release.yml' \
+          "${run_branch:-main}" "$source_sha" workflow_dispatch "${run_result:-success}" ;;
       'run download') [[ $3 == 42 && $5 == swift-release ]] && mkdir -p "$7" && cp "$mock_artifact/"* "$7/" ;;
       *) return 1 ;;
     esac
@@ -93,9 +94,20 @@ gh() {
 export fixture
 export -f gh check_release_flags
 publish=(bash "$root/.github/scripts/publish-swift-asset.sh")
-# Reject a preparation from another revision, then publish the correct bytes.
+# A bad preparation must never create a draft or reach the Central upload.
 if source_sha=wrong "${publish[@]}"; then exit 1; fi
-test ! -f "$mock_release/$asset"
+test ! -e "$mock_release"
+if source_sha=wrong "${publish[@]}" --verify-prepared; then exit 1; fi
+if run_result=failure "${publish[@]}" --verify-prepared; then exit 1; fi
+if run_branch=other "${publish[@]}" --verify-prepared; then exit 1; fi
+echo wrong >> "$mock_artifact/Package.swift"
+if "${publish[@]}" --verify-prepared; then exit 1; fi
+cp Package.swift "$mock_artifact/"
+echo corrupt >> "$mock_artifact/$asset"
+if "${publish[@]}" --verify-prepared; then exit 1; fi
+cp "$asset" "$mock_artifact/"
+"${publish[@]}" --verify-prepared
+test ! -e "$mock_release"
 "${publish[@]}"
 test "$(cat "$mock_release/draft")" = false
 

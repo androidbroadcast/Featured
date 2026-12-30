@@ -43,8 +43,14 @@ python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --ir
 - Commit only the prepared `Package.swift` as the child of the merge commit, with
   the `Swift-Release-Run` trailer. Check the asset URL, checksum, parent commit,
   preparation run and version before pushing the tag. Never move a published tag.
-- [Publish](../../../.github/workflows/publish.yml) checks the exact tag, actual
-  Gradle task graph, signed local stage, POMs, Gradle metadata and public key.
+- On the first RC tag push, [Publish](../../../.github/workflows/publish.yml)
+  downloads the preparation artifact **before uploading to Central**. The run must
+  be a successful manual preparation on `main` at the tag commit's parent. The
+  manifest must match byte for byte and SwiftPM must accept the archive checksum.
+  To repeat just this read-only check on a Mac with the local tag checked out, run
+  `GITHUB_REPOSITORY=androidbroadcast/Featured TAG=v2.0.0-rc01 bash .github/scripts/publish-swift-asset.sh --verify-prepared`.
+- The Central job checks the exact tag, actual Gradle task graph, signed local
+  stage, POMs, Gradle metadata and public key.
   The public verification key is exported into runner-local temporary storage.
   A bare `--publish` command for this RC is rejected before Gradle starts.
   The [Central guard](../../../scripts/central_release.py) reads all POMs before
@@ -102,5 +108,6 @@ bash .github/scripts/test-swift-release.sh
 
 The Python tests simulate complete, absent and split deployments, transport errors,
 delayed or missing files and rejected signatures. The Swift tests use local Git
-fixtures and a fake GitHub CLI. They exercise prerelease flags, a wrong source
-revision, expired artifacts, corrupt assets and draft retries.
+fixtures and a fake GitHub CLI. They exercise prerelease flags, failed runs, a
+wrong source revision or branch, modified manifests, expired artifacts, corrupt
+assets and draft retries. A rejected preparation must leave no new draft.
