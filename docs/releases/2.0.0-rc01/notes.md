@@ -7,6 +7,9 @@ iOS and JVM/Desktop are preview targets.
 
 ### Try it
 
+[Run the quick start](https://github.com/androidbroadcast/Featured/blob/develop/docs/getting-started.md)
+or check the [published Android, JVM and iOS results](https://github.com/androidbroadcast/Featured/blob/develop/docs/releases/2.0.0-rc01/consumers.md).
+
 1. Add `mavenCentral()` to both plugin and dependency repositories. Use
    `dev.androidbroadcast.featured` for producers and
    `dev.androidbroadcast.featured.application` for final outputs. Set both to
