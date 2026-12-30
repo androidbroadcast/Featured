@@ -97,6 +97,9 @@ jobs:
             :sample:android-app:testReleaseUnitTest :sample:desktop:jvmTest \
             :sample:desktop:testDistribution :sample:desktop:packageReleaseUberJarForCurrentOS
           python3 scripts/verify-sample-policies.py
+      - name: Run checkout and offline Firebase tests on API 35
+        timeout-minutes: 20
+        run: bash .github/scripts/test-android-device.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

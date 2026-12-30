@@ -3,6 +3,7 @@
 package dev.androidbroadcast.featured
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -261,15 +262,23 @@ public class ConfigValues internal constructor(
     }
 }
 
+private class SessionClosed : CancellationException("Featured session closed")
+
 private fun <T> Flow<T>.untilClosed(closed: StateFlow<Boolean>): Flow<T> =
     channelFlow {
         if (closed.value) return@channelFlow
-        val collector = launch { collect { send(it) } }
+        val collector = async { collect { send(it) } }
         val watcher =
             launch {
                 closed.first { it }
-                collector.cancel()
+                collector.cancel(SessionClosed())
             }
-        collector.join()
-        watcher.cancel()
+        try {
+            // Await the upstream result. Joining alone loses provider cancellation.
+            collector.await()
+        } catch (_: SessionClosed) {
+            // Only our watcher can terminate a subscription successfully this way.
+        } finally {
+            watcher.cancel()
+        }
     }.buffer(0)
