@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 import builds
 import fixture
+import summarize_builds
 
 
 class BuildBenchmarkTest(unittest.TestCase):
@@ -77,3 +78,28 @@ class BuildBenchmarkTest(unittest.TestCase):
         builds.validate_tasks(status, "abi", True, True, "unused")
         with self.assertRaises(ValueError):
             builds.validate_tasks(status, "key", True, True, "unused")
+
+
+    def test_summary_separates_ratio_of_medians_from_paired_changes(self):
+        path = self.root / "builds.csv"
+        with path.open("w", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(("n", "case", "round", "mode", "ms", "daemon_started"))
+            for i, times in enumerate(((10, 20, 33), (20, 22, 30), (80, 96, 95)), 1):
+                for mode, ms in zip(fixture.MODES, times):
+                    writer.writerow((50, "key", i, mode, ms, 0))
+
+        def summary():
+            stream = StringIO()
+            with patch.object(sys, "argv", ["summary", str(path)]), redirect_stdout(stream):
+                summarize_builds.main()
+            return {r["mode"]: r for r in csv.DictReader(StringIO(stream.getvalue()))}
+
+        result = summary()
+        self.assertEqual(float(result["no-ir"]["median_delta_plain_pct"]), 10)
+        self.assertEqual(float(result["no-ir"]["paired_delta_plain_pct"]), 20)
+        self.assertEqual(float(result["ir"]["median_delta_no_ir_pct"]), 50)
+        self.assertEqual(result["plain"]["paired_delta_no_ir_pct"], "")
+        path.write_text("\n".join(path.read_text().splitlines()[:-1]))
+        with self.assertRaisesRegex(ValueError, "Incomplete rounds"):
+            summary()

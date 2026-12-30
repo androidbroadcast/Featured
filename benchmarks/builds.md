@@ -54,8 +54,11 @@ measurement command. In that case the Featured consumers resolve the two plugins
 and libraries exclusively from the specified repository. The plain consumer
 never resolves Featured. The summary records median, min, max and paired changes
 in milliseconds and percent. Pair by block and iteration within the same case.
-Compare medians on the same host. Treat profiling and artifact checks as separate
-experiments. Avoid concurrent builds or instrumentation during the timing series.
+Use `median_delta_plain_pct` for the percentage change in the median relative
+to the plain application on the same host. The `paired_delta_plain_pct` column
+takes the median of the individual percentage changes instead. The corresponding
+`no_ir` columns isolate the IR switch. Treat profiling and artifact checks as
+separate experiments. Avoid concurrent builds or instrumentation during the timing series.
 
 The `--large` control adds AppCompat and Material with their transitive graphs.
 The two scan actions are timed separately. The edit profiles also record
@@ -92,7 +95,7 @@ for one case consecutively before switching projects. This avoids paying for swi
 between consumers with different plugin classpaths in every iteration. It is also more
 exposed to host drift. The two schedules are reported separately.
 
-For the main 50-flag comparison, `--order isolated` runs each mode on its own
+For the historical per-case comparison, `--order isolated` runs each mode on its own
 fresh daemon. After each batch the private daemon stops. The order rotates across
 three blocks so every mode runs first, second and third once per case. With the
 settings below each batch has four warmups and four measurements. CSV rounds
@@ -135,8 +138,12 @@ Gradle's configuration cache and UP-TO-DATE tasks are distinct from FROM-CACHE
 restoration. A real DSL edit also changes a Kotlin build script. Its cost includes
 reconfiguration and possible Kotlin DSL compilation. The baseline edits a Kotlin source
 file. Each verification report must contain exactly N unique keys including the four app
-gates. The runner also checks that a renamed key reaches the report and that verification
-is restored from cache in the restore case.
+gates. For every body and ABI edit the runner disassembles the changed JAR and
+checks the new bytecode. A renamed key must reach both the JAR and the key
+report. On a Featured build an ordinary source edit reruns indexing, while the
+normalized key report stays up to date. A key change reruns generation and
+verification. The restore check requires compilation and R8 to load from the
+cache, along with generation, indexing and verification when Featured is enabled.
 
 ## Verification cost and memory
 
@@ -145,13 +152,20 @@ python3 -B benchmarks/diagnose.py --sizes 50 --scans 6 --profiles 3 --out "$work
 python3 -B benchmarks/diagnose.py --sizes 10 100 1000 --scans 6 --profiles 0 --out "$work/scaling"
 ```
 
-These are separate diagnostic runs. Both caches are disabled. The [init script](scan.gradle)
-records the resolved classpath and times the real verification action in a prepared graph.
-`--rerun` targets only `:app:verifyFeaturedKeysRelease`. The timer includes archive
-traversal, ASM annotation reads, duplicate checks, sorting and writing the report.
-The Gradle profile reports the wider task time, including task bookkeeping and the
-diagnostic hooks. Class counts and uncompressed bytes are collected afterwards using
-the file types visited by the task. Two warmups precede six measured scans per mode.
+These are separate diagnostic runs. Both caches are disabled for scans and
+clean profiles. The [init script](scan.gradle) records the classpath and times
+the two real actions in a prepared graph. Gradle's `--rerun` selects
+`:app:indexFeaturedClasspathRelease` for archive traversal, ASM annotation reads
+and writing the normalized index, then `:app:verifyFeaturedKeysRelease` for key
+checks and report generation. The Gradle profile includes task bookkeeping and
+the diagnostic hooks. Class counts and uncompressed bytes are collected afterwards
+using the file types visited by the indexer. Two warmups precede six recorded
+scans per mode.
+
+Use `--edits 3` for two warmups followed by three instrumented key renames.
+These use the configuration cache and disable the task output cache. Compare
+the resulting `rename.csv` with the uninstrumented `key` case. A Kotlin DSL
+edit can invalidate configuration even when the classpath index is small.
 
 The clean profiles use a new single-use Gradle daemon per run. The script samples that
 daemon's RSS via `ps` about every 100 ms from the first observed PID until completion.
