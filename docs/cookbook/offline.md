@@ -11,6 +11,7 @@ in the base profile. An absent value keeps the feature off. A production profile
 ## Pick a launch policy
 
 The application decides which server response it can trust for **one context**.
+For multiple logins, follow the [account change recipe](sessions.md) before sharing a store.
 The storage adapter atomically replaces a record containing a nullable Boolean and
 its validity bound. In a real adapter validate the schema, source and validity bound
 before returning a record. Report an unreadable or corrupt record as an error.
