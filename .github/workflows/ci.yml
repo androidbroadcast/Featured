@@ -131,11 +131,13 @@ jobs:
       - name: Check Android public API
         run: ./gradlew checkAndroidApi :android-api-compat:test
 
-  build-ios:
+  apple-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
-    name: Build iOS
-    runs-on: macos-latest
+    name: Native tests, Swift and iOS sample
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
@@ -192,13 +194,40 @@ jobs:
       - name: Test the sample inspector, Combine bridge and optimized iOS apps
         run: bash .github/scripts/test-sample-ios.sh
 
+  consumers:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
+    name: Independent consumers and toolchain matrix
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
       - name: Check standalone Maven Local consumers
         run: |
           repo=$(mktemp -d)
           python3 -B scripts/stage-publications.py --repo "$repo"
           python3 scripts/check-alpha01-regressions.py --repo "$repo"
-          python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility
+          python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility \
+            --minimum-xcode /Applications/Xcode_26.4.1.app/Contents/Developer
           python3 scripts/verify-flag-removal.py --repo "$repo" --ios
           python3 scripts/verify-flag-removal.py --repo "$repo" --ios --ir
           python3 scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel
           python3 scripts/verify-application-policies.py --repo "$repo" --ios --ir
+
+  # Preserve the required status, including a failure in either parallel macOS job.
+  build-ios:
+    needs: [changes, apple-tests, consumers]
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
+    name: Build iOS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both Apple and independent consumer checks
+        env:
+          APPLE: ${{ needs.apple-tests.result }}
+          CONSUMERS: ${{ needs.consumers.result }}
+        run: |
+          echo "Native tests and sample $APPLE, independent consumers $CONSUMERS"
+          test "$APPLE" = success
+          test "$CONSUMERS" = success

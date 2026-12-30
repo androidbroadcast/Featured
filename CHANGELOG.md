@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Document and test the [minimum and recommended toolchains](docs/toolchains.md), including Xcode, the Inspector SDK requirement and the exact diagnostic for IR fallback. [#413](https://github.com/androidbroadcast/Featured/issues/413)
+
 ### Fixed
 
 - Restrict the Central workflow to the [32 supported 2.0 publications](CONTRIBUTING.md#check-the-20-publication-bundle). Check the task graph, staged artifacts, plugin markers and transitive dependencies before upload. [#410](https://github.com/androidbroadcast/Featured/issues/410)
