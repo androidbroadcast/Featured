@@ -1,14 +1,34 @@
 # Featured 2.0.0-alpha04
 
-При обновлении с [alpha03](../2.0-alpha03/integration.md) обновите обе версии плагинов, BOM и все производители AAR, JAR и KLIB вместе. [Рабочий пример](../../../integration/version-catalog/README.md) хранит одну версию в `gradle/libs.versions.toml` для основного проекта и включённой сборки.
+[BOM в Maven Central](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha04/featured-bom-2.0.0-alpha04.pom) · [Исходники релиза](https://github.com/androidbroadcast/Featured/tree/c6815c8c0fd49c9ce30982e618bcf498daafa6bc) · [Проверка публикации](verification.md#после-публикации)
+
+При переходе с [alpha03](../2.0-alpha03/integration.md) укажите `2.0.0-alpha04` для обоих плагинов и BOM. Пересоберите все модули, которые выпускают или используют AAR, JAR и KLIB. В [примере для Android](../../../integration/version-catalog/README.md) основной проект и включённая сборка читают одну версию из `gradle/libs.versions.toml`.
+
+## Где искать настройки флага
+
+Если в библиотеке есть только `config`, откройте модуль приложения. Профиль выбирается для конкретной сборки. Проследим путь `demo.banner` в примере.
+
+| Что проверить | Где посмотреть |
+| --- | --- |
+| Кому принадлежит ключ и какое значение он получает по умолчанию | В [`:flags`](../../../integration/version-catalog/flags/build.gradle.kts) блок `flags` объявляет `demo.banner` со значением `false`. |
+| Когда флаг можно менять | Там же `config` задаёт базовый режим `local()`. Для `profile("production")` он заменяется на `force(false)`. Правила могут жить и в другом модуле, как для `demo.rollout` в [`:rollouts`](../../../integration/version-catalog/rollouts/build.gradle.kts). |
+| Какое правило получит приложение | В [`:app`](../../../integration/version-catalog/app/build.gradle.kts) блок `profiles` связывает `debug` с `development`, а `release` с `production`. В debug действует базовый режим. В release флаг всегда выключен. |
+| Что увидит тест библиотеки без сборки приложения | [Конвенция](../../../integration/version-catalog/build-logic/src/main/java/demo/FeaturedReader.java) подключает плагин в [`:reader`](../../../integration/version-catalog/reader/build.gradle.kts) и выбирает `development` через `testProfile`. Без выбора действует базовый режим. |
+| Где изменить значение на устройстве | В debug [редактор](../../../integration/version-catalog/app/src/debug/kotlin/demo/app/Editor.kt) включает флаг и отменяет запись. [Тест](../../../integration/version-catalog/app/src/testDebug/kotlin/demo/app/EditorTest.kt) показывает, как подключить хранилище к сессии. |
+
+После сборки сравните [отчёты двух выходов](#сравнение-двух-выходов). Для `demo.banner` изменится режим, а `demo.rollout` останется под удалённым управлением.
 
 ## Инструменты QA
 
-Для собственного интерфейса включите `overrideEditor()` в профиле QA и создайте
-`session.configValues.overrideEditor()` из сгенерированного каталога. В
-[примере без Compose](../../../featured-overrides/README.md#build-your-own-override-ui)
-показаны поток строк, проверка ввода, предварительный просмотр и отмена последней записи.
-В production оставьте профиль без инструментов QA.
+Для своего экрана включите `overrideEditor()` в профиле QA. Создайте один
+[`FeaturedOverrides` на хранилище](../../../featured-overrides/README.md#persistent-qa-overrides)
+и передайте его через `overrides(shared)` при создании каждой сессии. Затем вызовите
+`session.configValues.overrideEditor()` в коде QA. При смене аккаунта создайте редактор заново.
+
+В [примере без Compose](../../../featured-overrides/README.md#build-your-own-override-ui)
+показаны наблюдение за строками, проверка ввода, предварительный просмотр и отмена последней
+записи. `Off` сохраняет явное значение `false`. `Auto` снимает подмену и возвращает актуальное
+значение по правилам флага. В production оставьте профиль без инструментов QA.
 
 Готовый [Inspector](../../../featured-inspector/README.md) поддерживает прежний вызов
 с `configValues`. Через `InspectorHost` можно разрешить команды провайдера, включить

@@ -1,6 +1,6 @@
 # Featured 2.0 · Распределённый каталог
 
-[Профили и проверка каталога в alpha04](../2.0-alpha04/README.md) · [Интеграция Android](../2.0-alpha03/integration.md) · [Миграция с alpha02](../2.0-alpha03/integration.md#миграция-с-alpha02) · [Проверка бинарников](removal.md)
+[Профили и проверка каталога в alpha04](../2.0-alpha04/README.md) · [Интеграция Android](../../../integration/version-catalog/README.md) · [Миграция с alpha02](../2.0-alpha03/integration.md#миграция-с-alpha02) · [Проверка бинарников](removal.md)
 
 ## Декларация
 

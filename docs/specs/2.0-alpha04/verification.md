@@ -65,7 +65,21 @@ Kotlin/Native, Swift и [Checkout lab](../../../sample/README.md#verify-the-samp
 
 ## После публикации
 
-Скопируйте [проект с каталогом версий](../../../integration/version-catalog/README.md)
+30 декабря 2026 года [задача публикации](https://github.com/androidbroadcast/Featured/actions/runs/52658148870) завершилась с ошибкой. Gradle
+ждал подтверждения от Central 900 секунд, последним статусом был `PUBLISHING`.
+Обе загрузки Central принял в автоматическом режиме. Повторная загрузка не потребовалась.
+
+В Maven Central доступны все 32 публикации, в том числе [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha04/featured-bom-2.0.0-alpha04.pom),
+[маркер библиотеки](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/dev.androidbroadcast.featured.gradle.plugin/2.0.0-alpha04/dev.androidbroadcast.featured.gradle.plugin-2.0.0-alpha04.pom)
+и [маркер приложения](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/application/dev.androidbroadcast.featured.application.gradle.plugin/2.0.0-alpha04/dev.androidbroadcast.featured.application.gradle.plugin-2.0.0-alpha04.pom).
+Для 29 бинарных файлов проверены размер и SHA-512 из метаданных Gradle.
+В отдельном Android-проекте с чистым кэшем Gradle прошли тесты `:reader` и `:app`.
+В DEX debug присутствует редактор без Compose и Inspector. В DEX release отсутствует
+пакет `dev.androidbroadcast.featured.overrides`.
+
+### Как повторить проверку
+
+Возьмите [исходники релиза](https://github.com/androidbroadcast/Featured/tree/c6815c8c0fd49c9ce30982e618bcf498daafa6bc). Скопируйте [проект с каталогом версий](../../../integration/version-catalog/README.md)
 в чистый каталог вне репозитория. Добавьте wrapper, используйте новый `GRADLE_USER_HOME`
 и не задавайте `maven.repo.local`. Выполните команды из README с
 `--refresh-dependencies --info`. Проверьте, что Maven Central отдаёт оба маркера,

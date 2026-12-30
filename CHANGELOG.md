@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.0.0-alpha04](docs/specs/2.0-alpha04/README.md)
+## [2.0.0-alpha04](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha04/featured-bom-2.0.0-alpha04.pom) - 2026-12-30
+
+All 32 publications are available on Maven Central, including both Gradle plugin markers. The [upload job](https://github.com/androidbroadcast/Featured/actions/runs/52658148870) timed out waiting for Central. We [verified the published artifacts](docs/specs/2.0-alpha04/verification.md#после-публикации) with a [standalone Android project](integration/version-catalog/README.md).
 
 ### Added
 
 - Require catalog entries by default per producer and validate effective modes per application profile, including transitive flags and exact-key exceptions. Compare two existing builds with `compareFeaturedPolicies`. [#400](https://github.com/androidbroadcast/Featured/issues/400) · [#401](https://github.com/androidbroadcast/Featured/issues/401) · [#388](https://github.com/androidbroadcast/Featured/issues/388)
 - Use [one Featured version](integration/version-catalog/README.md) for plugin aliases, the BOM and a convention plugin in an included build. [#402](https://github.com/androidbroadcast/Featured/issues/402)
-- Build a custom QA screen with the Compose-free `OverrideEditor`. Opt in to generated group discovery with `overrideEditor()`. Review typed updates, reset groups and undo the last edit across shared sessions. [#385](https://github.com/androidbroadcast/Featured/issues/385)
+- Build a custom QA screen with the Compose-free `OverrideEditor`. Opt in to generated group discovery with `overrideEditor()`. Review typed updates, reset groups and undo the last edit across shared sessions. [#385](https://github.com/androidbroadcast/Featured/issues/385) · [#403](https://github.com/androidbroadcast/Featured/issues/403)
 - Explain the selected build policy and masked remote candidate. Edit Boolean overrides with Auto, On and Off, filter by candidate problems or build defaults, pin favorites and follow a shared remote key. [#379](https://github.com/androidbroadcast/Featured/issues/379) · [#380](https://github.com/androidbroadcast/Featured/issues/380) · [#382](https://github.com/androidbroadcast/Featured/issues/382) · [#387](https://github.com/androidbroadcast/Featured/issues/387)
 - Opt in to host-authorized provider commands and bounded session history, compare two captures, copy redacted reports and review named JSON overrides. [#381](https://github.com/androidbroadcast/Featured/issues/381) · [#383](https://github.com/androidbroadcast/Featured/issues/383) · [#384](https://github.com/androidbroadcast/Featured/issues/384) · [#386](https://github.com/androidbroadcast/Featured/issues/386)
 - Reproduce offline provider failures in Checkout lab and measure explicit getter call sites in the QA benchmark. [#389](https://github.com/androidbroadcast/Featured/issues/389) · [#390](https://github.com/androidbroadcast/Featured/issues/390)
