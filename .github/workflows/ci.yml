@@ -252,6 +252,7 @@ jobs:
         run: |
           repo=$(mktemp -d)
           python3 -B scripts/stage-publications.py --repo "$repo"
+          ./gradlew -p gradle/android-api-compat checkPublishedApi -PfeaturedApiRepo="$repo"
           python3 scripts/check-alpha01-regressions.py --repo "$repo"
           python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility \
             --minimum-xcode /Applications/Xcode_26.4.1.app/Contents/Developer
