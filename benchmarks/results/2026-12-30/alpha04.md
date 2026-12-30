@@ -73,6 +73,53 @@ entire task graph Gradle reported 70 restored tasks in plain and 123 in each
 Featured mode. The edit checks inspect the changed library bytecode and the
 normalized key report. Repeating a path to one producer is valid.
 
+## Classpath and JVM diagnostics
+
+The [six scans per mode](alpha04-scan.csv) counted 3,854 class files across 79
+classpath entries (3,621 external classes, 15,024,490 uncompressed class bytes
+in total). With IR off and on respectively, the median index action took 178
+and 141 ms. The key check itself took 4 and 6 ms. These are measurements of
+the two actions on prepared inputs. They exclude Kotlin compilation and R8.
+
+[Adding AppCompat 1.8.0 and Material 1.14.0](alpha04-large-scan.csv)
+raised the totals to 105 entries, 6,717 classes, 6,484 external classes and
+26,861,305 uncompressed class bytes. The two median index actions took 256
+and 264 ms. Checking the resulting keys took 6 and 3 ms. In both graphs the
+scan was much smaller than the observed change in median build time after a
+DSL edit. This does not establish a bound for a different dependency graph.
+
+A separate instrumented diagnostic switched between three plugin classpaths
+on **one** daemon, first preparing the builds, then scanning and profiling
+edits. This produced [anomalously slow R8 work](alpha04-mixed-rename.csv)
+even in the handwritten app. Its median R8 task alone took 71.31 seconds.
+After the first measured IR edit, [HotSpot's code cache](alpha04-mixed-jit.txt)
+had filled three times, with only 14 KiB free for non-profiled methods.
+`jcmd <pid> Compiler.codecache` reported that JIT compilation was disabled.
+This was a shared-daemon stress case. It does not isolate a cost of Featured.
+Keep these observations separate from the release timing series. The
+[diagnostic runner](../../diagnose.py) now stops the preparation daemon and
+uses a fresh process for each mode's rename profile. The main timing series
+already used that isolation for all 252 builds.
+
+## Fresh process memory
+
+The [nine diagnostic clean builds](alpha04-profile.csv) each started a new
+single-use daemon. Both Gradle caches were disabled. Kotlin ran in process.
+RSS is the median sampled peak (minimum–maximum) across three processes.
+It excludes the wrapper, child processes and the OS page cache outside
+the process. Polling can miss a short-lived peak. The time columns are
+medians from Gradle's profiler with a cold process. Compare them only
+within this diagnostic, separately from the warmed builds above.
+
+| Mode | Peak daemon RSS, MiB | Total, s | R8, s | Index task, ms | Key check, ms |
+|---|---:|---:|---:|---:|---:|
+| plain | 2851 (2720–2950) | 185.96 | 49.61 | — | — |
+| no-ir | 2522 (2455–2572) | 194.63 | 58.50 | 457 | 19 |
+| ir | 2526 (2442–2870) | 209.57 | 69.87 | 616 | 14 |
+
+With three observations per mode these peaks do not establish a memory
+saving from enabling either plugin. The IR range overlaps the control.
+
 ## Binary controls
 
 The [independent proof run](alpha04-proof.csv) used the same 50-key generator.

@@ -1,0 +1,6 @@
+CodeHeap 'non-profiled nmethods': size=120032Kb used=120017Kb max_used=120032Kb free=14Kb
+CodeHeap 'profiled nmethods': size=120028Kb used=108622Kb max_used=120027Kb free=11406Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2262Kb max_used=2358Kb free=3437Kb
+compilation: disabled (not enough contiguous free space left)
+stopped_count=3, restarted_count=2
+full_count=3
