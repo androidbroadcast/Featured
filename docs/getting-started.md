@@ -130,7 +130,10 @@ The build generates the getter in `example.checkout`. Import
 `example.checkout.isNewCheckoutEnabled` when calling it from another package.
 `Featured.create` suspends while preparing the session. A synchronous read
 consults memory. Keep the session open for the account's lifetime in an app.
-Use `checkout(session.configValues.snapshot())` to hold one decision across an order.
+If an order must keep the same decisions, take one snapshot in a coroutine and
+pass it to `checkout` throughout the order. The snapshot stays readable after
+the session closes. A provider must publish immutable `StableValues` for this
+operation. The `activeValues(map)` helper copies the map for you.
 
 ## 3. Exercise all three variants
 
@@ -140,6 +143,7 @@ Put the test in `src/test/kotlin/example/checkout/CheckoutTest.kt`.
 package example.checkout
 
 import dev.androidbroadcast.featured.Featured
+import dev.androidbroadcast.featured.UpdateResult
 import dev.androidbroadcast.featured.testing.TestRemoteConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -160,11 +164,13 @@ class CheckoutTest {
             val values = session.configValues
             assertEquals(expected[0], checkout(values))
             remote.respondWith(mapOf("checkout_enabled" to "true"))
-            session.refresh()
+            assertEquals(UpdateResult.Success, session.refresh())
             assertEquals(expected[1], checkout(values))
+            val order = values.snapshot()
             remote.respondWith(mapOf("checkout_enabled" to "false"))
-            session.refresh()
+            assertEquals(UpdateResult.Success, session.refresh())
             assertEquals(expected[2], checkout(values))
+            assertEquals(expected[1], checkout(order))
         }
     }
 }
