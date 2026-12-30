@@ -145,6 +145,11 @@ normalized key report stays up to date. A key change reruns generation and
 verification. The restore check requires compilation and R8 to load from the
 cache, along with generation, indexing and verification when Featured is enabled.
 
+The runner checks every Kotlin task against the fixture graph. A private edit
+recompiles feature0 only. A public ABI change also reaches the app and seven
+libraries that consume feature0. A generated key rename has the same reach in
+this fixture, while the handwritten lookup changes only a function body.
+
 ## Verification cost and memory
 
 ```sh

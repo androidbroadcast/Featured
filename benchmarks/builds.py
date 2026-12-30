@@ -130,11 +130,15 @@ def validate_tasks(tasks, case, featured, record, log):
             raise ValueError(f"Expected {task} {status}, got {tasks[task]} in {log}")
 
     if case in ("body", "abi", "key", "clean"):
-        check(COMPILE, "ran")
         check(SHRINK, "ran")
-        if case in ("body", "clean"):
-            for task in KOTLIN[1:]:
-                check(task, "ran" if case == "clean" else "UP-TO-DATE")
+        affected = {COMPILE}
+        if case == "abi" or (case == "key" and featured):
+            # The app and libraries whose dependencies include feature0 see a new ABI.
+            # A handwritten key, unlike the generated descriptor, is a private body edit.
+            affected.add(":app:compileReleaseKotlin")
+            affected.update(KOTLIN[i] for i in range(10, LIBS) if i % 10 in (0, 9))
+        for task in KOTLIN:
+            check(task, "ran" if case == "clean" or task in affected else "UP-TO-DATE")
         if featured:
             check(INDEX, "ran")
             for task in (VERIFY, POLICY):

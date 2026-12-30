@@ -82,10 +82,20 @@ class BuildBenchmarkTest(unittest.TestCase):
             builds.validate_tasks({**cached, builds.KOTLIN[37]: "UP-TO-DATE"}, "restore", True, True, "unused")
         status[builds.INDEX] = status[builds.COMPILE] = status[builds.SHRINK] = "ran"
         builds.validate_tasks(status, "body", True, True, "unused")
+        builds.validate_tasks(status, "key", False, True, "unused")
+        for case in ("abi", "key"):
+            with self.assertRaises(ValueError):
+                builds.validate_tasks(status, case, True, True, "unused")
+        for i in (10, 19, 20, 29, 30, 39, 40, -1):
+            status[builds.KOTLIN[i]] = "ran"
         builds.validate_tasks(status, "abi", True, True, "unused")
         with self.assertRaises(ValueError):
             builds.validate_tasks(status, "key", True, True, "unused")
-
+        status[builds.GENERATORS[0]] = status[builds.POLICY] = status[builds.VERIFY] = "ran"
+        builds.validate_tasks(status, "key", True, True, "unused")
+        for i, outcome in ((19, "UP-TO-DATE"), (11, "ran")):
+            with self.assertRaises(ValueError):
+                builds.validate_tasks({**status, builds.KOTLIN[i]: outcome}, "key", True, True, "unused")
 
     def test_summary_separates_ratio_of_medians_from_paired_changes(self):
         path = self.root / "builds.csv"
