@@ -52,3 +52,18 @@ class CentralConsumerTest(unittest.TestCase):
             self.settings.write_text(original + "\n" + unexpected)
             with self.assertRaises(ValueError):
                 use_central(self.root)
+
+    def test_clean_consumers_remove_all_local_lookups_and_use_only_a_test_aar(self):
+        from central_consumer import prepare_consumer
+        for name in ("android-quick-start", "version-fallback", "maven-local", "version-catalog"):
+            project = self.root / name
+            shutil.copytree(ROOT / "integration" / name, project,
+                            ignore=shutil.ignore_patterns("build", ".gradle", ".kotlin", "local.properties"))
+            prepare_consumer(project, name)
+            scripts = "\n".join(f.read_text() for f in project.rglob("*.kts"))
+            self.assertNotIn("mavenLocal", scripts)
+            self.assertNotIn("maven.repo.local", scripts)
+            self.assertEqual(scripts.count("includeBuild"), int(name == "version-catalog"))
+            self.assertEqual('includeBuild("build-logic")' in scripts, name == "version-catalog")
+            self.assertEqual('includeGroup("local.featured.qa")' in scripts, name == "maven-local")
+            self.assertGreaterEqual(scripts.count("mavenCentral()"), 2)

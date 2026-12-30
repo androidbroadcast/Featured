@@ -12,7 +12,8 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 
-from candidate_version import check_featured_pins, read_version
+from candidate_version import GROUP, check_featured_pins, read_version
+from central_consumer import prepare_consumer
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -20,7 +21,9 @@ parser.add_argument("--offline", action="store_true")
 parser.add_argument("--catalog-only", action="store_true", help="run the standalone build-logic and profile checks only")
 parser.add_argument("--compatibility", action="store_true", help="include the minimum and recommended toolchains")
 parser.add_argument("--compatibility-only", action="store_true", help="run just the toolchain checks")
-parser.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
+source = parser.add_mutually_exclusive_group()
+source.add_argument("--repo", type=Path, help="custom Maven Local path used during publication")
+source.add_argument("--central", action="store_true", help="resolve Featured only through Maven Central")
 parser.add_argument("--ios", action="store_true", help="also run the Kotlin/Native simulator suite")
 parser.add_argument("--minimum-xcode", type=Path, help="Xcode 26.4.1 Developer directory for an additional simulator run")
 args = parser.parse_args()
@@ -30,7 +33,11 @@ if args.ios and (sys.platform != "darwin" or platform.machine() != "arm64"):
     parser.error("--ios needs Apple Silicon macOS")
 if args.catalog_only and (args.compatibility_only or args.compatibility):
     parser.error("--catalog-only cannot run the compatibility matrix")
+if args.central and args.offline:
+    parser.error("Use --central without --offline to verify the publication")
 VERSION = read_version(ROOT)
+if args.central:
+    print("Maven Central only: Featured", VERSION, flush=True)
 WORK = Path(tempfile.mkdtemp(prefix="featured-independent-"))
 print("Consumer and logs:", WORK, flush=True)
 LOGS = WORK / "logs"
@@ -57,6 +64,8 @@ def prepare(name, destination=None, gradle=None):
             text = text.replace('includeBuild("build-logic")', "")
         assert "includeBuild" not in text and "dependencySubstitution" not in text and str(ROOT) not in text
     check_featured_pins(target, VERSION)
+    if args.central:
+        prepare_consumer(target, name)
     return target
 
 
@@ -103,7 +112,7 @@ def bytecode(mode):
 
 def verify_catalog():
     def build(label, *tasks, failure=False):
-        local = [] if args.repo else [f"-Dmaven.repo.local={Path.home() / '.m2/repository'}"]
+        local = [] if args.repo or args.central else [f"-Dmaven.repo.local={Path.home() / '.m2/repository'}"]
         return run("catalog-" + label, *tasks, *local, cwd=catalog, failure=failure)
 
     reader = build("reader", ":reader:testDebugUnitTest")
@@ -112,7 +121,11 @@ def verify_catalog():
     graph = build("debug-graph", ":app:dependencies", "--configuration", "debugRuntimeClasspath")
     assert ":featured-overrides" in graph and ":featured-inspector" not in graph and "androidx.compose" not in graph
     production = build("release-graph", ":app:dependencies", "--configuration", "releaseRuntimeClasspath")
-    assert ":featured-overrides" not in production and ":featured-inspector" not in production
+    for artifact in ("featured-bom", "featured-core"):
+        assert f"{GROUP}:{artifact}:{VERSION}" in production, production[-2000:]
+    assert not any(name in production for name in (":featured-overrides", ":featured-inspector",
+                                                    ":featured-testing", ":featured-legacy-core", " FAILED"))
+    print(f"PASS production BOM and core {VERSION}, no QA or testing artifacts", flush=True)
     comparison = [":app:compareFeaturedPolicies", "-Pfeatured.before=build/featured/debug/policy.json",
                   "-Pfeatured.after=build/featured/release/policy.json"]
     build("compare", *comparison)
@@ -212,7 +225,15 @@ if not args.compatibility:
     out = run("quick-start", "assembleDebug", "assembleRelease", "testDebugUnitTest", cwd=quick)
     assert "generateFeaturedInspector" not in out
 
-run("binary", ":binary:publishToMavenLocal")
+if args.central:
+    markers = run("plugin-markers", ":buildSrc:dependencies", "--configuration", "runtimeClasspath")
+    for group in (GROUP, GROUP + ".application"):
+        assert f"{group}:{group}.gradle.plugin:{VERSION}" in markers, markers[-2300:]
+    assert f"{GROUP}:featured-gradle-plugin:{VERSION}" in markers and " FAILED" not in markers
+    print(f"PASS both plugin markers and implementation {VERSION}", flush=True)
+    run("binary", ":binary:publishAllPublicationsToProbeRepository")
+else:
+    run("binary", ":binary:publishToMavenLocal")
 reader_tasks = [":reader:testDebugUnitTest", ":reader:testReleaseUnitTest"]
 out = run("isolated-reader", *reader_tasks)
 assert "> Task :app:" not in out
@@ -230,6 +251,12 @@ if args.ios:
     matrix.append(":shared:iosSimulatorArm64Test")
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
 bytecode("on")
+if args.central:
+    runtime = run("jvm-production", ":client:dependencies", "--configuration", "runtimeClasspath")
+    assert f"{GROUP}:featured-core" in runtime
+    assert not any(name in runtime for name in (":featured-overrides", ":featured-inspector",
+                                                ":featured-testing", ":featured-legacy-core", " FAILED"))
+    print(f"PASS standalone JVM execution and production classpath {VERSION}", flush=True)
 
 # Switching only the test profile must invalidate the test bindings and leave both
 # the shared producer and the application's linked policy byte-for-byte unchanged.

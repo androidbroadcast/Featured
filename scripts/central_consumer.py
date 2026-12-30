@@ -42,3 +42,44 @@ publishing.repositories.maven {{
     url = uri("{relative_path}")
 }}
 ''')
+
+
+def prepare_consumer(project, name):
+    """Prepare a fresh copy. The only unpublished dependency is our own Android test AAR."""
+    settings = project / "settings.gradle.kts"
+    if name == "version-catalog":
+        for directory in (project, project / "build-logic"):
+            path = directory / "settings.gradle.kts"
+            source = path.read_text()
+            choice = 'if (providers.systemProperty("maven.repo.local").isPresent) mavenLocal() else mavenCentral()'
+            count = 2 if directory == project else 1
+            if source.count(choice) != count or source.count(f'includeGroupAndSubgroups("{GROUP}")') != count:
+                raise ValueError(f"{path}: expected exclusive Featured repositories")
+            path.write_text(source.replace(choice, "mavenCentral()")
+                            + '\nbuildCache { local { directory = rootDir.resolve(".task-cache") } }\n')
+    elif name == "maven-local":
+        aar = '''mavenLocal {
+            content {
+                includeGroupAndSubgroups("dev.androidbroadcast.featured")
+                includeGroup("local.featured.qa")
+            }
+        }'''
+        if settings.read_text().count(aar) != 1:
+            raise ValueError(f"{settings}: expected one consumer AAR repository")
+        settings.write_text(settings.read_text().replace(aar, LOCAL))
+        use_central(project, "local.featured.qa")
+        fixture_publication(project / "binary", "../../repo")
+        build = project / "buildSrc/build.gradle.kts"
+        if build.read_text().count(LOCAL) != 1:
+            raise ValueError(f"{build}: unexpected marker repository")
+        build.write_text(build.read_text().replace(LOCAL, CENTRAL))
+    else:
+        use_central(project)
+    for path in project.rglob("*.kts"):
+        content = path.read_text()
+        if path == settings and name == "version-catalog":
+            # The consumer's own convention plugin depends on the public Gradle implementation.
+            content = content.replace('includeBuild("build-logic")', "", 1)
+        for forbidden in ("mavenLocal", "maven.repo.local", "includeBuild", "dependencySubstitution"):
+            if forbidden in content:
+                raise ValueError(f"{path}: unexpected {forbidden} in a Central consumer")

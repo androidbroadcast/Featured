@@ -81,13 +81,13 @@ def inventory(repo, ios):
     return result
 
 
-def launch_simulator(framework, decision, address, panel=False):
+def launch_simulator(framework, decision, simulator, panel=False):
     exe = framework.parent / "smoke"
     flags = ["-D", "FEATURED_QA"] if panel else []
     subprocess.run(["xcrun", "--sdk", "iphonesimulator", "swiftc", "-target", "arm64-apple-ios16.0-simulator",
                     *flags, "-F", framework.parent, "-framework", "Removal", "-Xlinker", "-rpath", "-Xlinker",
                     "@executable_path", FIXTURE / "Smoke.swift", "-o", exe], check=True)
-    result = subprocess.check_output(["simlock", "simctl", "spawn", address, exe], text=True)
+    result = subprocess.check_output([*simulator, exe], text=True)
     expected = []
     for enabled in (False, True):
         route = decision == "true" or (decision == "dynamic" and enabled)
@@ -95,6 +95,7 @@ def launch_simulator(framework, decision, address, panel=False):
                         (VERIFY["GIFT"] if enabled else VERIFY["REGULAR"]))
     (exe.parent / "runtime.txt").write_text(result)
     require(result.strip().splitlines() == expected, f"Unexpected simulator output in {framework}: {result}")
+    print(f"PASS Swift caller on simulator: {framework} {expected}", flush=True)
 
 
 def check_report(source, destination, origin):
@@ -159,16 +160,16 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
             header = (framework / "Headers/Removal.h").read_text()
             require(not re.search(r"featured\.link|FlagCatalog[0-9a-f]{64}|FeatureFlagsDebugScreen", header),
                     f"Policy implementation or inspector exported from {framework}")
-            if args.simlock_udid and target == "iosSimulatorArm64":
-                launch_simulator(framework, decision, args.simlock_udid)
+            if args.simulator and target == "iosSimulatorArm64":
+                launch_simulator(framework, decision, args.simulator)
         # Native partial linkage can produce a runnable binary that fails on the first flag read.
         source = launcher / "build/bin/iosSimulatorArm64/debugFramework/Removal.framework"
         debug = shutil.copytree(source, output / "debug" / source.name)
         assembly = subprocess.check_output(["otool", "-tvV", debug / "Removal"], text=True)
         calls = set(re.findall(r"\sbl\s+.*_kfun:dev\.androidbroadcast\.featured\.link\.v1#(FlagCatalog[0-9a-f]{64})", assembly))
         require(len(calls) == 3, f"Missing linked debug functions for {name}, got {calls}")
-        if args.simlock_udid:
-            launch_simulator(debug, "dynamic", args.simlock_udid)
+        if args.simulator:
+            launch_simulator(debug, "dynamic", args.simulator)
     print(f"PASS {name} ({decision}) · APK, AAB, JVM" + (", iOS device + simulator, debug linkage" if args.ios else ""), flush=True)
 
 
@@ -367,9 +368,9 @@ def check_read_only_panel(consumer, build, args):
             output = consumer / "alpha/build"
             source, = (output / "generated/featuredInspectorScreen").glob("iosSimulatorArm64*/FeaturedInspectorScreen.kt")
             require("allowOverrides = false" in source.read_text(), "Writable iOS inspector")
-            if args.simlock_udid:
+            if args.simulator:
                 root = output / "bin/iosSimulatorArm64/debugFramework/Removal.framework"
-                launch_simulator(root, "dynamic", args.simlock_udid, panel=True)
+                launch_simulator(root, "dynamic", args.simulator, panel=True)
     finally:
         for path in sources:
             shutil.copy2(FIXTURE / "Panel.kt", path)
@@ -404,7 +405,7 @@ def save_results(work, args, before, after, android_tests):
     checks = {"tools": versions, "ir": args.ir, "producerBefore": before, "producerAfter": after,
               "version": read_version(ROOT), "source": "Maven Central" if args.central else "isolated stage",
               "verified": outputs, "configurationCacheReused": True, "negativeCases": args.negative,
-              "panel": args.panel, "simulatorExecuted": bool(args.simlock_udid),
+              "panel": args.panel, "simulatorExecuted": bool(args.simulator),
               "androidUnitTests": android_tests, "androidDeviceExecuted": False}
     (evidence / "results.json").write_text(json.dumps(checks, indent=2) + "\n")
 
@@ -415,14 +416,20 @@ def main():
     source.add_argument("--repo", type=Path, help="directory with current local Featured artifacts")
     source.add_argument("--central", action="store_true", help="resolve Featured exclusively from Maven Central")
     parser.add_argument("--ios", action="store_true")
-    parser.add_argument("--simlock-udid", help="run Swift smoke tests on this already leased iOS simulator")
+    device = parser.add_mutually_exclusive_group()
+    device.add_argument("--simlock-udid", help="run Swift smoke tests on this already leased iOS simulator")
+    device.add_argument("--simulator-udid", help="run with xcrun simctl on this already booted standard simulator")
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--ir", action="store_true")
     parser.add_argument("--negative", action="store_true", help="also check invalid rules and incremental rebuilds")
     parser.add_argument("--panel", action="store_true", help="exercise the desktop and optional iOS debug inspector catalog")
     args = parser.parse_args()
     require(not (args.central and args.offline), "Use --central without --offline to check the publication")
-    require(not args.simlock_udid or args.ios, "--simlock-udid requires --ios")
+    args.simulator = None
+    if args.simlock_udid or args.simulator_udid:
+        require(args.ios, "The simulator option requires --ios")
+        args.simulator = ["simlock" if args.simlock_udid else "xcrun", "simctl", "spawn",
+                          args.simlock_udid or args.simulator_udid]
     require("JAVA_HOME" in os.environ, "Set JAVA_HOME to JDK 17")
     work = Path(tempfile.mkdtemp(prefix="featured-policies-"))
     print("Project and results", work, flush=True)
@@ -464,9 +471,9 @@ def main():
     if args.ios:
         producer_tasks.append("linkDebugTestIosSimulatorArm64")
     build("producer", producer_tasks, producer)
-    if args.simlock_udid:
+    if args.simulator:
         test = producer / "build/bin/iosSimulatorArm64/debugTest/test.kexe"
-        subprocess.run(["simlock", "simctl", "spawn", args.simlock_udid, test], check=True)
+        subprocess.run([*args.simulator, test], check=True)
     before = inventory(repo, args.ios)
     (work / "producer-sha256.json").write_text(json.dumps(before, indent=2) + "\n")
     # Detached build. The producer's sources and tasks are unavailable to every consumer.
@@ -480,9 +487,9 @@ def main():
         tasks += [":bridge:linkDebugTestIosSimulatorArm64", "linkReleaseFrameworkIosArm64", "linkReleaseFrameworkIosSimulatorArm64",
                   "linkDebugFrameworkIosSimulatorArm64"]
     output = build("matrix", tasks)
-    if args.simlock_udid:
+    if args.simulator:
         test = consumer / "bridge/build/bin/iosSimulatorArm64/debugTest/test.kexe"
-        subprocess.run(["simlock", "simctl", "spawn", args.simlock_udid, test], check=True)
+        subprocess.run([*args.simulator, test], check=True)
     for result in ("FT_EXPRESS_8392/FT_GIFT_1945", "FT_STANDARD_6321/FT_REGULAR_2076"):
         require(result in output, f"Missing local runtime result {result}")
     variants = {"AlphaDebug": "PolicyTest", "BetaDebug": "PolicyTest"}
@@ -517,9 +524,9 @@ def main():
             report = (output / "featured/iosSimulatorArm64DebugFramework/policy.txt").read_text()
             require("checkout.express] DYNAMIC" in report and "checkout.gift] DYNAMIC" in report,
                     "iOS QA lost a dependency from commonMain")
-        if args.simlock_udid:
+        if args.simulator:
             framework = consumer / "alpha/build/bin/iosSimulatorArm64/debugFramework/Removal.framework"
-            launch_simulator(framework, "dynamic", args.simlock_udid, panel=True)
+            launch_simulator(framework, "dynamic", args.simulator, panel=True)
         if args.ios and args.negative:
             check_native_visibility(consumer, build)
         if args.negative:
