@@ -24,12 +24,16 @@ def durations(project):
     return result
 
 
-def classpath(project):
+def classpath(project, large):
     entries = (project / "app/build/scan-paths.txt").read_text().splitlines()
     files = set(map(Path, entries))
     local = [path for path in files if project in path.parents]
     if len(files) != len(entries) or len(local) != LIBS or not any("activity-" in f.name for f in files):
         raise ValueError(f"Unexpected classpath in {project}")
+    if large:
+        for dependency in ("appcompat", "material"):
+            if not any(re.search(rf"{dependency}-[0-9]", path.name) for path in files):
+                raise ValueError(f"Missing {dependency} on the large classpath in {project}")
     classes = []
     external = 0
     for path in files:
@@ -46,7 +50,7 @@ def classpath(project):
     return len(files), len(classes), external, sum(classes)
 
 
-def scan(project, n, run):
+def scan(project, n, run, large):
     log = project.parent / f"scan-{project.name}-{run}.log"
     # --rerun applies to the two selected tasks only. The real input graph and
     # duplicate detection are unchanged, and no APK is built in this measurement.
@@ -58,7 +62,7 @@ def scan(project, n, run):
     keys(project, n)
     times = durations(project)
     return [round(int(indexes[0]) / 1e6, 3), times[INDEX],
-            round(int(samples[0]) / 1e6, 3), times[VERIFY], *classpath(project)]
+            round(int(samples[0]) / 1e6, 3), times[VERIFY], *classpath(project, large)]
 
 
 def key_edit(project, n, run):
@@ -146,7 +150,7 @@ def main():
                 if args.scans:
                     for run in range(-1, args.scans + 1):
                         for mode in (MODES[1:] if run % 2 else MODES[:0:-1]):
-                            row = [n, mode, run, *scan(work / mode, n, run)]
+                            row = [n, mode, run, *scan(work / mode, n, run, args.large)]
                             print("Scan", *row, flush=True)
                             if run > 0:
                                 sw.writerow(row)
@@ -160,13 +164,14 @@ def main():
                             if run > 2:
                                 ew.writerow(row)
                                 edits.flush()
-                for run in range(1, args.profiles + 1):
-                    offset = (run - 1) % len(MODES)
-                    for mode in MODES[offset:] + MODES[:offset]:
-                        row = [n, mode, run, *profile(work / mode, n, run)]
-                        print("Profile", *row, flush=True)
-                        pw.writerow(row)
-                        profiles.flush()
+            # Retire the shared preparation daemon before sampling fresh processes.
+            for run in range(1, args.profiles + 1):
+                offset = (run - 1) % len(MODES)
+                for mode in MODES[offset:] + MODES[:offset]:
+                    row = [n, mode, run, *profile(work / mode, n, run)]
+                    print("Profile", *row, flush=True)
+                    pw.writerow(row)
+                    profiles.flush()
 
 
 if __name__ == "__main__":

@@ -7,11 +7,14 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+import zipfile
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 import builds
+import diagnose
 import fixture
+import proof
 import summarize_builds
 
 
@@ -96,6 +99,38 @@ class BuildBenchmarkTest(unittest.TestCase):
         for i, outcome in ((19, "UP-TO-DATE"), (11, "ran")):
             with self.assertRaises(ValueError):
                 builds.validate_tasks({**status, builds.KOTLIN[i]: outcome}, "key", True, True, "unused")
+
+    def test_large_scan_requires_both_external_dependencies(self):
+        project = self.root / "no-ir"
+        paths = project / "app/build/scan-paths.txt"
+        paths.parent.mkdir(parents=True)
+        jars = [project / f"feature{i}.jar" for i in range(fixture.LIBS)]
+        jars += [self.root / (name + "-1.0-api.jar") for name in ("activity", "appcompat", "material")]
+        for jar in jars:
+            with zipfile.ZipFile(jar, "w") as archive:
+                archive.writestr("a.class", b"abcd")
+                archive.writestr("ignore.txt", b"abc")
+        paths.write_text("\n".join(map(str, jars)))
+        self.assertEqual(diagnose.classpath(project, True), (52, 52, 3, 208))
+        for missing in ("appcompat", "material"):
+            paths.write_text("\n".join(str(path) for path in jars if missing not in path.name))
+            with self.assertRaisesRegex(ValueError, "Missing " + missing):
+                diagnose.classpath(project, True)
+
+    def test_proof_matches_exact_operands_across_dex_entries(self):
+        def instruction(value):
+            return f'001000: 1a00 0200  |0000: const-string v0, "{value}" // string@0002\n'.encode()
+        entries = [("classes.dex", [instruction(proof.ALWAYS), instruction("decoy " + proof.GUARDED)]),
+                   ("classes2.dex", [instruction(proof.DYNAMIC)])]
+        evidence = self.root / "proof.txt"
+        with patch.object(proof, "dex_instructions", return_value=entries), patch.object(proof, "find_dexdump"):
+            self.assertEqual(proof.markers("test.apk", evidence), {proof.ALWAYS, proof.DYNAMIC})
+            entries[1][1].append(instruction(proof.GUARDED))
+            with self.assertRaisesRegex(ValueError, "still reachable"):
+                proof.require_removed(proof.markers("test.apk", evidence))
+            entries.pop()
+            with self.assertRaisesRegex(ValueError, "Missing positive controls"):
+                proof.markers("test.apk", evidence)
 
     def test_summary_separates_ratio_of_medians_from_paired_changes(self):
         path = self.root / "builds.csv"

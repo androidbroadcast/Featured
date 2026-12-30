@@ -214,8 +214,9 @@ declaration may still exist before R8. R8 must also remove the fixed-off branch 
 This release has no Featured assume-values
 rules for ordinary defaults. The key report is `app/build/featured/release/keys.txt`.
 
-The proof checks `javap -c -p` before shrinking and `const-string` instructions from
-**every** DEX after shrinking. APK bytes are the size of the signed ZIP. DEX bytes
+The proof checks `javap -c -p` before shrinking and exact `const-string` operands from
+**every** DEX after shrinking. The [shared DEX reader](../scripts/android_dex.py) checks for
+incomplete disassembly, malformed instructions and duplicate entries. APK bytes are the size of the signed ZIP. DEX bytes
 are the sum of uncompressed DEX sizes. Class bytes cover the app and 49 project JARs
 before shrinking. The unique markers make the observable side effect detectable
 after inlining. A name missing from `mapping.txt` alone cannot distinguish inlining,
