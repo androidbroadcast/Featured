@@ -1,6 +1,6 @@
 # DataStore Provider
 
-> Earlier Featured contract. For 2.0.0-alpha03 use the [integration guide](../../docs/specs/2.0-alpha03/integration.md) and [current API](../../docs/specs/2.0/dsl.md).
+> Этот адаптер использует `legacy-core`. В Featured 2.0 применяйте [хранилище QA-переопределений](../../featured-overrides/README.md) или [кэш ответов сервера](../../docs/cookbook/offline.md) в зависимости от задачи.
 
 KMP модуль для реализации `LocalConfigValueProvider` на основе Jetpack DataStore.
 

@@ -1,6 +1,6 @@
 # featured-debug-ui
 
-> Earlier Featured contract. Use [Featured Inspector](../featured-inspector/README.md) for the debug screen in 2.0.0-alpha03.
+> This screen requires `legacy-core`. For Featured 2.0 use [Featured Inspector](../featured-inspector/README.md) in a debug build.
 
 Ready-made Compose screen for runtime flag inspection and override. Intended for debug builds only.
 

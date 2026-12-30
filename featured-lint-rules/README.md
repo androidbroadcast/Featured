@@ -1,6 +1,6 @@
 # featured-lint-rules
 
-> Legacy tooling outside the [2.0.0-alpha03 release](../docs/specs/2.0-alpha03/README.md).
+> These rules target the legacy API. See the [Featured 2.0 publication list](../CONTRIBUTING.md#check-the-20-publication-bundle) for supported artifacts.
 
 Android Lint rule set that mirrors `featured-detekt-rules` for teams using Lint.
 

@@ -18,6 +18,10 @@ This is a release candidate. Keep both plugins, the BOM and all libraries at `2.
 
 ## 1. Add Featured
 
+For a new project, follow the [runnable three-profile guide](docs/getting-started.md).
+The snippets below adapt an existing app with two variants. Its debug build uses a
+remote decision and its release build always shows classic checkout.
+
 In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#repositories), include `mavenCentral()` in both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`. Merge **one** snippet into your module’s `build.gradle.kts`.
 
 **Android app** · minSdk 23+ · compileSdk 36+
