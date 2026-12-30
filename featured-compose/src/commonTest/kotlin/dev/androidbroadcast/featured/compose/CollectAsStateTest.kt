@@ -50,6 +50,9 @@ internal class CollectAsStateTest {
             val limit = generatedParam("limit", 20, remote = "size")
             val other = generatedParam("other", 7)
             val group = object : ConfigGroup<Int>({ it[limit] }, { listOf(limit) }) {}
+            val fixed = generatedParam("fixedLimit", 30, remote = "size", fixed = 50)
+            val fixedGroup = object : ConfigGroup<Int>({ it[fixed] }, { listOf(fixed) }) {}
+            val selectedGroup = mutableStateOf<ConfigGroup<Int>>(group)
             val alice = TestSession.create { remote { put("size", "42") } }
             val bob = TestSession.create { set(limit, 6) }
             val user = mutableStateOf(alice.featured.configValues)
@@ -73,8 +76,8 @@ internal class CollectAsStateTest {
                     CompositionLocalProvider(LocalConfigValues provides user.value) {
                         val values = LocalConfigValues.current
                         val value = values.collectAsState(selected.value).value
-                        val nullable = values.collectAsState(group).value
-                        val seeded = values.collectAsState(group, -1).value
+                        val nullable = values.collectAsState(selectedGroup.value).value
+                        val seeded = values.collectAsState(selectedGroup.value, -1).value
                         SideEffect { frames += Triple(value, nullable, seeded) }
                     }
                 }
@@ -93,6 +96,19 @@ internal class CollectAsStateTest {
                 bob.set(limit, 9)
                 repeat(2) { frame() }
                 assertEquals(Triple(7, 9, 9), frames.last())
+                frames.clear()
+                selected.value = fixed
+                selectedGroup.value = fixedGroup
+                repeat(3) { frame() }
+                assertEquals(Triple(50, null, -1), frames.first())
+                assertEquals(Triple(50, 50, 50), frames.last())
+                frames.clear()
+                alice.set(limit, 92)
+                selected.value = limit
+                selectedGroup.value = group
+                repeat(3) { frame() }
+                assertEquals(Triple(9, null, -1), frames.first())
+                assertEquals(Triple(9, 9, 9), frames.last())
                 assertEquals(0, alice.remote.fetchCount + alice.remote.refreshCount + bob.remote.refreshCount)
             } finally {
                 composition.dispose()
