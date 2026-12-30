@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ $# == 0 ]]; then
+  bash "$0" v9.8.7
+  bash "$0" v9.8.7-rc01
+  exit 0
+fi
 root=$(git rev-parse --show-toplevel)
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
@@ -21,7 +26,7 @@ git checkout -q main
 git merge -q --no-ff develop -m 'Merge develop for release'
 source_sha=$(git rev-parse HEAD)
 export source_sha
-export TAG=v9.8.7 GITHUB_REPOSITORY=example/Featured
+export TAG=$1 GITHUB_REPOSITORY=example/Featured
 asset=FeaturedCore.xcframework.zip
 echo fixture > binary
 zip -q "$asset" binary
@@ -38,6 +43,13 @@ export mock_release="$fixture/mock-release" mock_artifact="$fixture/artifact"
 mkdir -p "$mock_artifact" backup
 cp "$asset" Package.swift "$mock_artifact/"
 cp "$asset" backup/
+check_release_flags() {
+  if [[ "$TAG" == *-* ]]; then
+    [[ " $* " == *' --prerelease '* && " $* " == *' --latest=false '* ]]
+  else
+    [[ " $* " != *' --prerelease '* && " $* " != *' --latest='* ]]
+  fi
+}
 gh() {
   if [[ $1 == api || $1 == run ]]; then
     echo "$*" >> "$fixture/actions-calls"
@@ -57,16 +69,26 @@ gh() {
       case "${5:-}" in
         assets) if [[ -f "$mock_release/FeaturedCore.xcframework.zip" ]]; then echo FeaturedCore.xcframework.zip; fi ;;
         isDraft) cat "$mock_release/draft" ;;
+        isPrerelease) cat "$mock_release/prerelease" ;;
       esac ;;
-    create) [[ "$4 $5" == '--verify-tag --draft' ]] && mkdir "$mock_release" && echo true > "$mock_release/draft" ;;
+    create)
+      [[ "$4 $5" == '--verify-tag --draft' ]] || return 1
+      check_release_flags "$@" || return 1
+      mkdir "$mock_release" && echo true > "$mock_release/draft"
+      ;;
     upload) [[ ! -e "$mock_release/${4##*/}" ]] && cp "$4" "$mock_release/" ;;
     download) cp "$mock_release/$5" "$7/" ;;
-    edit) [[ "$4" == '--draft=false' ]] && echo false > "$mock_release/draft" ;;
+    edit)
+      [[ "$4" == '--draft=false' ]] || return 1
+      check_release_flags "$@" || return 1
+      echo false > "$mock_release/draft"
+      [[ "$TAG" == *-* ]] && echo true > "$mock_release/prerelease" || echo false > "$mock_release/prerelease"
+      ;;
     *) return 1 ;;
   esac
 }
 export fixture
-export -f gh
+export -f gh check_release_flags
 publish=(bash "$root/.github/scripts/publish-swift-asset.sh")
 # Reject a preparation from another revision, then publish the correct bytes.
 if source_sha=wrong "${publish[@]}"; then exit 1; fi

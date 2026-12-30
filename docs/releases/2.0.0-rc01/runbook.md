@@ -1,0 +1,105 @@
+# Featured 2.0.0-rc01 release rehearsal
+
+This procedure covers the prerelease `v2.0.0-rc01`. Stable promotion requires a
+separate release decision. Preserve the existing GitHub Latest release.
+
+## Before publication
+
+1. Merge each prerequisite into `develop` through a reviewed diff and successful CI.
+   Check the [toolchains](../../toolchains.md), [API checkpoint](../../specs/2.0/public-api.md),
+   [build measurements](../../../benchmarks/builds.md) and the agreed budget. Keep the
+   physical-device runtime experiment in [#377](https://github.com/androidbroadcast/Featured/issues/377)
+   tracked separately.
+2. Update the version, standalone pins and release notes together. Use JDK 17 and
+   the repository wrapper. CI stages a complete unsigned set before exercising
+   consumers. The [publication contract](../../../CONTRIBUTING.md#check-the-20-publication-bundle)
+   describes the ten projects, 32 coordinates and two plugin markers.
+3. Check current tags, GitHub releases and both Central Portal deployments before
+   any retry. The root build owns 29 publications. The included plugin build owns
+   the plugin implementation and two marker POMs. A missing public POM alone cannot
+   establish that an upload failed.
+4. Follow [the branch procedure](../../../CONTRIBUTING.md#releasing-a-new-version).
+   Merge the verified `develop` commit into `main` with a real merge commit.
+   Dispatch [Prepare Swift release](../../../.github/workflows/prepare-swift-release.yml)
+   on that exact commit. The job computes the archive checksum, updates the
+   SwiftPM manifest and typechecks `import FeaturedCore` against the simulator slice.
+   Save the successful run's `swift-release` artifact with its run ID and hashes.
+
+```sh
+version=2.0.0-rc01
+tag=v$version
+grep -Fx "VERSION_NAME=$version" gradle.properties
+repo=$(mktemp -d)
+python3 -B scripts/stage-publications.py --repo "$repo"
+./gradlew -p gradle/android-api-compat checkPublishedApi -PfeaturedApiRepo="$repo"
+python3 -B scripts/check-consumer.py --repo "$repo" --ios --compatibility \
+  --minimum-xcode /Applications/Xcode_26.4.1.app/Contents/Developer
+python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel
+python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --ir
+```
+
+## Tag and verify
+
+- Commit only the prepared `Package.swift` as the child of the merge commit, with
+  the `Swift-Release-Run` trailer. Check the asset URL, checksum, parent commit,
+  preparation run and version before pushing the tag. Never move a published tag.
+- [Publish](../../../.github/workflows/publish.yml) checks the exact tag, actual
+  Gradle task graph, signed local stage, POMs, Gradle metadata and public key.
+  The public verification key is exported into runner-local temporary storage.
+  The [Central guard](../../../scripts/central_release.py) reads all POMs before
+  upload. Only the first tag-push attempt with all 32 absent can upload this RC.
+  The workflow requests automatic promotion of both deployments and waits for
+  `PUBLISHED`. It re-downloads every file and detached signature into an empty
+  directory, verifies the signatures and runs the same bundle checks again.
+- The [Plugin Portal job](../../../.github/workflows/publish-plugin-portal.yml)
+  checks the tag commit and version before calling `publishPlugins`. Record the
+  actual status of the [library](https://plugins.gradle.org/plugin/dev.androidbroadcast.featured)
+  and [application](https://plugins.gradle.org/plugin/dev.androidbroadcast.featured.application)
+  listings separately. New IDs can await approval after a successful submission.
+  Both marker POMs and their implementation must resolve from Maven Central.
+- Once the Central job succeeds, the [asset job](../../../.github/scripts/publish-swift-asset.sh)
+  reuses the saved zip, re-downloads the release asset and verifies its checksum before
+  publishing the draft with `--prerelease --latest=false`. A [fresh SwiftPM consumer](../../../.github/scripts/test-swift-consumer.sh)
+  requests the exact semantic version, verifies its resolved revision against
+  the tag and typechecks a Swift import using the downloaded XCFramework.
+- Complete the independent consumer checks in [#409](https://github.com/androidbroadcast/Featured/issues/409)
+  and the R8 controls in [#408](https://github.com/androidbroadcast/Featured/issues/408).
+  Retain the job URLs, toolchains, exact tag SHA, deployment status, checksums and
+  remaining human actions in the release record. Carry the tagged manifest back
+  to `develop` via a squash PR.
+
+## Recover without duplicating an upload
+
+| Observation | Action |
+|---|---|
+| Central timeout or connection loss | Retain both deployment IDs from the original logs. Check each in the Portal. Allow `VALIDATING` or `PUBLISHING` to finish. Inspect validation errors on `FAILED`. If a deployment was staged for manual approval, inspect the exact contents before promoting the existing deployment. |
+| 32 POMs public but the job timed out | Rerun the failed job. It skips both uploads, verifies the public files and signatures and allows the dependent Swift job to continue. Missing files are retried for up to one hour. |
+| 3 or 29 POMs public, or any other partial result | Stop and compare the missing coordinates with the original deployments. Allow for CDN propagation. Recover or promote only the missing deployment after inspection. For missing marker POMs alone, first check both are absent and their implementation is already public, then review the dedicated [marker recovery workflow](../../../.github/workflows/publish-plugin-markers.yml). Never send the whole bundle again. |
+| No public POMs on retry | A retry refuses to upload. Inspect the original attempts, including pending and failed deployments, before selecting a recovery path. If nothing was published and an input must change, prepare a separately approved candidate. |
+| Invalid signature or unexpected public file | Halt promotion. Compare the public key, artifact digests and Portal inventory. Published Central versions are immutable. Resolve discrepancies before any subsequent candidate. |
+| Portal job interrupted | Check the version pages and pending submissions first. Dispatch the Portal workflow only for a confirmed missing submission, using `ref=v2.0.0-rc01` and `version=2.0.0-rc01`. Do not repeat Central publication. |
+| Asset or SwiftPM check interrupted | Rerun the failed Swift job. It verifies an existing asset before using it. If the draft has no asset, it retrieves the original preparation artifact. If that artifact expired, use the saved archive and the restore command below. A checksum mismatch stops the job. |
+
+From a checkout of the exact tag, with `archive_dir` pointing to the saved preparation output:
+
+```sh
+cmp Package.swift "$archive_dir/Package.swift"
+python3 .github/scripts/swift-release.py verify v2.0.0-rc01 "$archive_dir/FeaturedCore.xcframework.zip"
+TAG=v2.0.0-rc01 bash .github/scripts/publish-swift-asset.sh --restore "$archive_dir/FeaturedCore.xcframework.zip"
+```
+
+The restore operation leaves the draft unpublished. Rerun the Swift job to verify and
+publish it. Keep the original archive. Rebuilding can change its digest even from the
+same source commit.
+
+## Exercise recovery without publication
+
+```sh
+python3 -B -m unittest discover -s scripts/tests -p 'test_central_release.py'
+bash .github/scripts/test-swift-release.sh
+```
+
+The Python tests simulate complete, absent and split deployments, transport errors,
+delayed or missing files and rejected signatures. The Swift tests use local Git
+fixtures and a fake GitHub CLI. They exercise prerelease flags, a wrong source
+revision, expired artifacts, corrupt assets and draft retries.

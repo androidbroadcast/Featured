@@ -180,7 +180,7 @@ because it selects legacy projects, standalone rules, the old debug UI and platf
 
 ## Releasing a New Version
 
-Releases are driven by a four-step process. The [publish workflow](.github/workflows/publish.yml) is triggered by a version tag push.
+Follow the [2.0 RC rehearsal and recovery runbook](docs/releases/2.0.0-rc01/runbook.md) for the approved candidate. Releases are driven by a four-step process. The [publish workflow](.github/workflows/publish.yml) is triggered by a version tag push.
 
 ### Step 1 — Prepare the release on `develop`
 
@@ -240,9 +240,9 @@ Pushing a `v*` tag triggers the following automated pipeline:
 
 | Step | Description |
 |------|-------------|
-| **Publish to Maven Central** | Runs on `macos-latest`, checks the [staged 2.0 bundle](#check-the-20-publication-bundle), signs the selected artifacts with GPG and uploads the deployment bundle to Sonatype Central Portal as `USER_MANAGED` — the deployment must be promoted to release manually in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Those markers are what make `plugins { id("dev.androidbroadcast.featured") version "…" }` resolve: the Plugin Portal redirects marker lookups to Maven Central and does not serve a plugin until Gradle approves the plugin id. |
+| **Publish to Maven Central** | Runs on `macos-latest`, checks the [staged 2.0 bundle](#check-the-20-publication-bundle), signs the selected artifacts with GPG and uploads the deployments to Sonatype Central Portal. Only the exact `v2.0.0-rc01` tag uses automatic promotion and verifies every public signature after promotion. For other release tags use manual promotion of the validated deployments in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Those markers are what make `plugins { id("dev.androidbroadcast.featured") version "…" }` resolve: the Plugin Portal redirects marker lookups to Maven Central and does not serve a plugin until Gradle approves the plugin id. |
 | **Publish plugin to the Plugin Portal** | Runs `publishPlugins` so the plugin can appear in the Portal catalog after approval. This does not replace the Maven Central markers. A green Portal job does not mean `plugins {}` resolves. |
-| **Verify and publish XCFramework** | Checks the prepared archive against the tagged manifest, verifies the downloaded GitHub Release asset before publishing the draft, and resolves the exact version in a fresh SwiftPM consumer. Existing assets must match the manifest checksum. |
+| **Verify and publish XCFramework** | Checks the prepared archive against the tagged manifest, verifies the downloaded GitHub Release asset before publishing the draft, and imports the exact version in a fresh SwiftPM consumer. Existing assets must match the manifest checksum. Prerelease tags create a GitHub prerelease and preserve the current Latest release. |
 
 SNAPSHOT versions can be published manually via `workflow_dispatch` on the Actions tab (branch-push SNAPSHOT publishing is disabled — the Central Portal namespace does not have SNAPSHOT deployment enabled).
 

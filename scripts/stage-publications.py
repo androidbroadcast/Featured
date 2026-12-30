@@ -5,8 +5,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 from candidate_version import read_version
+from central_release import needs_upload, signatures, verify_public
 from publication import PROJECTS, check, verify_graph
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,9 +18,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True, help="empty staging directory")
     parser.add_argument("--publish", action="store_true", help="sign and upload in the release workflow")
+    parser.add_argument("--promote-rc", type=Path, metavar="PUBLIC_KEYRING",
+                        help="promote and verify the approved RC using this public signing key")
     args = parser.parse_args()
     version = read_version(ROOT)
     snapshot = version.endswith("-SNAPSHOT")
+    if args.promote_rc:
+        check(args.publish and version == "2.0.0-rc01", "Automatic promotion is limited to 2.0.0-rc01")
     if args.publish:
         ref = os.environ.get("GITHUB_REF", "")
         if snapshot:
@@ -47,7 +53,16 @@ def main():
     if args.publish and not snapshot:
         verify.append("--signed")
     subprocess.run(verify, cwd=ROOT, check=True)
-    if args.publish:
+    if args.promote_rc:
+        signatures(repo, args.promote_rc)
+        if needs_upload(version, int(os.environ["GITHUB_RUN_ATTEMPT"]), os.environ["GITHUB_EVENT_NAME"]):
+            # Apply the same promotion policy to the root and included Gradle plugin builds.
+            subprocess.run([*gradle, "-PmavenCentralAutomaticPublishing=true",
+                            "-PmavenCentralDeploymentValidation=PUBLISHED", "-PSONATYPE_CLOSE_TIMEOUT_SECONDS=3600",
+                            *central], cwd=ROOT, check=True)
+        with TemporaryDirectory(prefix="featured-central-") as directory:
+            verify_public(ROOT, repo, Path(directory), args.promote_rc)
+    elif args.publish:
         subprocess.run([*gradle, *central], cwd=ROOT, check=True)
 
 

@@ -18,8 +18,15 @@ if [[ $# -ne 0 ]]; then
   python3 .github/scripts/swift-release.py verify "$TAG" "$2"
 fi
 
+# Pass the prerelease flags on both operations, including retries against an existing draft.
+create_flags=(--verify-tag --draft --title "$TAG" --generate-notes)
+edit_flags=(--draft=false)
+if [[ "$TAG" == *-* ]]; then
+  create_flags+=(--prerelease --latest=false)
+  edit_flags+=(--prerelease --latest=false)
+fi
 if ! gh release view "$TAG" >/dev/null 2>&1; then
-  gh release create "$TAG" --verify-tag --draft --title "$TAG" --generate-notes
+  gh release create "$TAG" "${create_flags[@]}"
 fi
 assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
 if ! grep -Fxq "$asset" <<< "$assets"; then
@@ -39,5 +46,8 @@ fi
 gh release download "$TAG" --pattern "$asset" --dir "$work"
 python3 .github/scripts/swift-release.py verify "$TAG" "$work/$asset"
 if [[ "$restore" = false && "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]]; then
-  gh release edit "$TAG" --draft=false
+  gh release edit "$TAG" "${edit_flags[@]}"
+fi
+if [[ "$restore" = false && "$TAG" == *-* ]]; then
+  test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
 fi
