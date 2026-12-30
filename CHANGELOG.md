@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Stage the Android sample’s instrumented SDKs through Gradle so the Robolectric test processes work offline. [#421](https://github.com/androidbroadcast/Featured/issues/421)
 - Propagate provider cancellation to pending-update subscribers. Keep normal completion on session close. See the [runtime review and regression tests](docs/specs/2.0/runtime-audit.md). [#411](https://github.com/androidbroadcast/Featured/issues/411)
 - Restrict the Central workflow to the [32 supported 2.0 publications](CONTRIBUTING.md#check-the-20-publication-bundle). Check the task graph, staged artifacts, plugin markers and transitive dependencies before upload. [#410](https://github.com/androidbroadcast/Featured/issues/410)
 
