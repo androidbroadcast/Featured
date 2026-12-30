@@ -33,12 +33,13 @@ class PublicationTest(unittest.TestCase):
             bundle.check_inventory(self.root, VERSION)
 
     def test_rejects_missing_project_or_extra_publication_task(self):
-        graph = "".join(f":{project}:publishItem{i}PublicationToMavenCentralRepository SKIPPED\n"
-                        for project, count in bundle.PROJECTS.items() for i in range(count))
+        graph = "".join(f":{project}:publish{name}PublicationToMavenCentralRepository SKIPPED\n"
+                        for project, publications in bundle.PROJECTS.items() for name in publications)
         bundle.verify_graph(graph)
         for invalid in [graph.replace(":core:", ":legacy-core:"), graph[graph.index("\n"):],
+                        graph.replace("FeaturedPluginMarkerMaven", "UnknownPluginMarkerMaven"),
                         graph + ":providers:configcat:publishJvmPublicationToMavenCentralRepository SKIPPED\n"]:
-            with self.assertRaisesRegex(ValueError, "Unexpected Central publication tasks"):
+            with self.assertRaisesRegex(ValueError, "Unexpected Central tasks"):
                 bundle.verify_graph(invalid)
 
     def test_rejects_legacy_pom_dependency_in_a_transitive_library(self):

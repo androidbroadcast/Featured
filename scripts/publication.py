@@ -24,17 +24,18 @@ BINARIES = {
 COORDINATES = {(GROUP, name) for name in [BOM, *BINARIES]} | MARKERS
 
 # Only these projects may contribute publications. Do not select a root aggregate task.
+KMP_PUBLICATIONS = ("Android", "IosArm64", "IosSimulatorArm64", "Jvm", "KotlinMultiplatform")
 PROJECTS = {
-    "core": 5,
-    "featured-bom": 1,
-    "featured-compiler-plugin": 1,
-    "featured-compose": 5,
-    "featured-gradle-plugin": 3,
-    "featured-inspector": 5,
-    "featured-overrides": 5,
-    "featured-testing": 5,
-    "featured-testing-junit4": 1,
-    "providers:firebase": 1,
+    "core": KMP_PUBLICATIONS,
+    "featured-bom": ("Maven",),
+    "featured-compiler-plugin": ("Maven",),
+    "featured-compose": KMP_PUBLICATIONS,
+    "featured-gradle-plugin": ("PluginMaven", "FeaturedPluginMarkerMaven", "FeaturedApplicationPluginMarkerMaven"),
+    "featured-inspector": KMP_PUBLICATIONS,
+    "featured-overrides": KMP_PUBLICATIONS,
+    "featured-testing": KMP_PUBLICATIONS,
+    "featured-testing-junit4": ("Maven",),
+    "providers:firebase": ("Maven",),
 }
 
 
@@ -44,12 +45,13 @@ def check(condition, message):
 
 
 def verify_graph(output):
-    """Count actual Central leaf tasks, including the included plugin build."""
-    tasks = re.findall(r"^:([^\s]+):publish\w+PublicationToMavenCentralRepository\s+SKIPPED\s*$",
-                       output, flags=re.MULTILINE)
-    counts = Counter(tasks)
-    check(counts == PROJECTS, f"Unexpected Central publication tasks: {counts}, expected {PROJECTS}")
-    print(f"PASS Central task graph: {len(tasks)} publications from {len(counts)} projects")
+    """Check actual Central leaf tasks, including the included plugin build."""
+    tasks = Counter(re.findall(r"^(:\S*:publish\w+PublicationToMavenCentralRepository)[ \t]+SKIPPED[ \t]*$",
+                               output, flags=re.MULTILINE))
+    expected = Counter(f":{project}:publish{name}PublicationToMavenCentralRepository"
+                       for project, publications in PROJECTS.items() for name in publications)
+    check(tasks == expected, f"Unexpected Central tasks: {tasks - expected}, missing: {expected - tasks}")
+    print(f"PASS Central task graph: {len(tasks)} publications from {len(PROJECTS)} projects", flush=True)
 
 
 def check_inventory(repo, version):
