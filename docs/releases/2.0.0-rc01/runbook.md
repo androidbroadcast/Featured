@@ -30,7 +30,11 @@ tagged instructions stay on the release commit.
    Merge the verified `develop` commit into `main` with a real merge commit.
    Dispatch [Prepare Swift release](../../../.github/workflows/prepare-swift-release.yml)
    on that exact commit. The job computes the archive checksum, updates the
-   SwiftPM manifest and typechecks `import FeaturedCore` against the simulator slice.
+   SwiftPM manifest and resolves a temporary local Git package at the exact
+   candidate version. Only the binary target location changes in that copy.
+   The check uses the archive SwiftPM extracts and typechecks
+   `import FeaturedCore` against the simulator slice. The local commit ID
+   belongs to the fixture. The public check below verifies the real tag.
    Save the successful run's `swift-release` artifact with its run ID and hashes.
 
 ```sh

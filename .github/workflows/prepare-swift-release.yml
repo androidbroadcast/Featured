@@ -33,7 +33,7 @@ jobs:
           archive=core/build/xcframeworks/FeaturedCore.xcframework.zip
           python3 .github/scripts/swift-release.py prepare "v$VERSION_NAME" "$archive"
           python3 .github/scripts/swift-release.py verify "v$VERSION_NAME" "$archive"
-          bash .github/scripts/test-swift-consumer.sh "$archive"
+          TAG="v$VERSION_NAME" bash .github/scripts/test-swift-consumer.sh "$archive"
           shasum -a 256 Package.swift "$archive"
           cat Package.swift
           mkdir swift-release
