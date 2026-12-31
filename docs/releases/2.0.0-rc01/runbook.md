@@ -54,6 +54,22 @@ went live at 17:21:19 UTC on 31 December 2026. Latest stayed at `v1.2.0`.
 A fresh SwiftPM consumer resolved the exact tag revision and successfully
 typechecked `import FeaturedCore` against the downloaded simulator library.
 
+## Documentation checks
+
+On 31 December 2026 the [guide check](../../../scripts/check-getting-started.py)
+built the six files in the [quick start](../../getting-started.md) verbatim
+against Maven Central. All 115 tasks ran. The three unit tests and generated
+policies agreed on local debug, remote staging and forced-off release. The
+minified release APK built successfully.
+
+The [README examples](../../../README.md) passed Android debug, Android
+release and JVM tests. The KMP library also compiled for Android. Across
+six APKs, the Compose Inspector appeared only in its debug build. The custom
+editor added overrides only to debug. The plain pair and all three release
+APKs excluded Inspector, overrides and testing helpers. The guide and
+README builds together resolved 38 Featured files across 16 coordinates.
+All matched the signed Central inventory.
+
 ## Before publication
 
 1. Merge each prerequisite into `develop` through a reviewed diff and successful CI.

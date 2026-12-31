@@ -4,7 +4,7 @@ Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flag
 
 **[Get started with Featured 2.0.0-rc01](docs/getting-started.md)** · [API](docs/specs/2.0/public-api.md) · [Tested toolchains](docs/toolchains.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Release notes](docs/releases/2.0.0-rc01/notes.md)
 
-The [quick start](docs/getting-started.md) tests one generated getter with a local default, a remote rollout and a fixed release decision. A feature owns the key. An application chooses the behavior for each output. The same compiled producer works in all three builds.
+The [quick start](docs/getting-started.md) tests one generated getter with a local default, a remote rollout and a fixed release decision. In a multi-module project, a feature owns the key. Each application can choose a different profile for the same compiled library.
 
 | Start from | Where to go |
 |---|---|
