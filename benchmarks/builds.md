@@ -93,6 +93,12 @@ the process. A nonzero stop count means HotSpot suspended compilation at least
 once. This final snapshot cannot identify the affected builds. Report the two
 series separately, even if the original exceeded the time budget.
 
+With `--order rotating`, each case shares one daemon across all three projects.
+Look for `compiler-clean.txt`, `compiler-noop.txt` and the corresponding files
+for the other requested cases in the size directory. These report the JVM's
+state after the last observation of each case. The rotation is diagnostic.
+Keep the time budget on the separate project sessions.
+
 The `--large` control adds AppCompat and Material with their transitive graphs.
 The two scan actions are timed separately. The edit profiles also record
 configuration, compilation, R8 and task execution. Compilation is a sum across

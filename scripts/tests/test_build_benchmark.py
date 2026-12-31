@@ -83,6 +83,29 @@ class BuildBenchmarkTest(unittest.TestCase):
             for mode in modes:
                 self.assertEqual([int(r[3]) for r in rows if r[1:3] == [case, mode]], list(range(1, 13)))
 
+    def test_rotating_compiler_probe_runs_after_the_last_observation_per_case(self):
+        self.args.order = "rotating"
+        self.args.warmups = 3
+        self.args.cases = ("clean", "noop")
+        stream = StringIO()
+        snapshots = []
+
+        def capture(work, case, logs):
+            self.assertEqual(work, self.root / "50")
+            snapshots.append((case, len(stream.getvalue().splitlines())))
+
+        with patch.object(builds, "prepare"), patch.object(builds, "build"), \
+                patch.object(builds, "keys"), patch.object(builds, "sample", return_value=[100, 0]), \
+                patch.object(builds, "record_compiler", side_effect=capture), redirect_stdout(StringIO()):
+            builds.series(self.args, 50, csv.writer(stream), stream)
+        self.assertEqual(snapshots, [("clean", 12), ("noop", 24)])
+        rows = list(csv.reader(StringIO(stream.getvalue())))
+        for case in self.args.cases:
+            for i in range(4):
+                position = i % len(fixture.MODES)
+                order = fixture.MODES[position:] + fixture.MODES[:position]
+                self.assertEqual([r[2] for r in rows if r[1] == case and r[3] == str(i + 1)], list(order))
+
     def test_restore_cannot_pass_as_noop_and_edits_require_new_outputs(self):
         status = dict.fromkeys([builds.ASSEMBLE, builds.SHRINK, builds.INDEX, builds.VERIFY, builds.POLICY,
                                 *builds.KOTLIN, *builds.GENERATORS], "UP-TO-DATE")

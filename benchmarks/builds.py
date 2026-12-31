@@ -336,7 +336,9 @@ def series(args, n, writer, stream):
             prime(work / mode)
     for case in args.cases:
         for block, batch in batches(case, args, modes):
-            with isolated(work):
+            # A rotating batch shares one daemon across projects. Inspect it only
+            # after all of the case's observations have been recorded.
+            with isolated(work, case if args.order == "rotating" else None):
                 for i, mode in batch:
                     measure(work / mode, case, block, i)
 
