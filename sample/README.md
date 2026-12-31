@@ -78,6 +78,21 @@ Run these commands at the repository root. The artifact checker needs Android SD
 python3 scripts/verify-sample-policies.py
 ```
 
+Both Android unit test suites run on Robolectric SDK 34. On JDK 17 the test
+process also needs the SDK 35 system resources. Gradle stages these two
+instrumented JARs in `sample/android-app/build/robolectric/`. They stay off the
+app classpaths. When updating Robolectric, check the SDK versions and the
+instrumentation suffix in its `DefaultSdkProvider` against the version catalog.
+
+After the first successful build, repeat both suites offline. The `--rerun`
+options force the test methods to execute again. Gradle can restore the SDK
+directory from its dependency cache even after a clean.
+
+```sh
+./gradlew --offline -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+  :sample:android-app:testDebugUnitTest --rerun :sample:android-app:testReleaseUnitTest --rerun
+```
+
 The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
 
 For a single Android flag without application profiles, follow the [R8 recipe](../docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8). It checks a guarded implementation in the final APK and AAB with IR on and off, and shows how to check your own artifacts.
