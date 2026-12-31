@@ -61,3 +61,20 @@ abstract class AbiToolsArgumentProvider : CommandLineArgumentProvider {
 
     override fun asArguments(): Iterable<String> = listOf("-Dandroid.api.compat.tools=${files.asPath}")
 }
+
+// Inspect actual staged binaries, separately from the Android source-compilation gate.
+val publishedApiTools = configurations.named("abiTools")
+val publishedApiClasspath = sourceSets.main.get().runtimeClasspath
+val featuredApiRepo = providers.gradleProperty("featuredApiRepo").orElse("")
+val repositoryRoot = rootDir.parentFile.parentFile
+val publishedApiOutput = layout.buildDirectory.dir("published-api")
+for (mode in listOf("dump", "check")) {
+    tasks.register<JavaExec>("${mode}PublishedApi") {
+        group = "verification"
+        description = "Read the staged JVM, Kotlin/Native and plugin ABI into build/published-api ($mode)."
+        mainClass.set("dev.androidbroadcast.featured.apicompat.PublishedApi")
+        classpath = publishedApiClasspath
+        jvmArgumentProviders.add(toolsClasspathArgument(publishedApiTools))
+        args(mode, repositoryRoot.absolutePath, featuredApiRepo.get(), publishedApiOutput.get().asFile.absolutePath)
+    }
+}

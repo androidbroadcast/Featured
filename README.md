@@ -4,7 +4,7 @@ Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flag
 
 **[Featured 2.0.0-alpha04](docs/specs/2.0-alpha04/README.md)** · [Android integration](integration/version-catalog/README.md) · [Custom QA UI](featured-overrides/README.md#build-your-own-override-ui) · [Inspector](featured-inspector/README.md)
 
-[Documentation](docs/specs/2.0-alpha04/README.md) · [Tested toolchains](docs/toolchains.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
+[Documentation](docs/specs/2.0-alpha04/README.md) · [Tested toolchains](docs/toolchains.md) · [2.0 public API and compatibility](docs/specs/2.0/public-api.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
 
 A feature declares a flag once. A catalog in the feature or a separate module selects its behavior. Each application maps its outputs to profiles. The same compiled library can use a remote flag in debug and a fixed value in release.
 

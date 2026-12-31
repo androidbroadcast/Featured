@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Define the [supported 2.0 entry points and diagnostics](docs/specs/2.0/public-api.md) and check 12 staged JVM, plugin and Kotlin/Native ABI snapshots alongside the Android gate. [#406](https://github.com/androidbroadcast/Featured/issues/406)
 - Exercise a [fail-closed rollout](docs/cookbook/confirmed-rollout.md) with a fixed build gate, an explicit server decision, a positive SDK fallback and a comparison with legacy strategies. [#366](https://github.com/androidbroadcast/Featured/issues/366)
 - Show how to [expose one decision across modules](docs/cookbook/export-a-decision.md) while keeping the generated group and sibling accessors internal. [#364](https://github.com/androidbroadcast/Featured/issues/364)
 - Test [account changes and stale remote work](docs/cookbook/sessions.md), including logout during an in-flight write and restart after a failed clear. [#365](https://github.com/androidbroadcast/Featured/issues/365)
