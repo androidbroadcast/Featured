@@ -28,11 +28,24 @@ class RolloutTest {
                     resume.await()
                     checkNotNull(reply) { "Offline" }
                 }
+            val initializing = CompletableDeferred<Unit>()
+            val ready = CompletableDeferred<Unit>()
+            val delayed =
+                object : RemoteConfig by remote {
+                    override suspend fun initialize() {
+                        initializing.complete(Unit)
+                        ready.await()
+                    }
+                }
+            val opening = async { Featured.create { provider(delayed) } }
+            initializing.await()
+            check(!opening.isCompleted)
             Featured.create().use { bootstrap ->
                 check(!bootstrap.configValues.canUseRollout())
                 check(!bootstrap.configValues.rolloutWithResolver())
             }
-            Featured.create { provider(remote) }.use { session ->
+            ready.complete(Unit)
+            opening.await().use { session ->
                 val live = session.configValues
 
                 fun assertGate(positive: Boolean) {

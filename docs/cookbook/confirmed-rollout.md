@@ -35,6 +35,11 @@ a one-flag comparison. Independent unpaired flags work as before.
 
 ## Startup and refresh
 
+While the provider initializes, keep the UI on the existing path. If it needs a
+reader during that interval, a separate `Featured.create()` without a provider
+has no confirmation. Close that temporary session after switching to the prepared
+reader. Initialization and the first remote request are separate events.
+
 Start with empty active values. Supply a provider that knows the origin of each value.
 The [sample adapter](../../integration/policies/consumer/app/src/main/kotlin/Rollout.kt)
 publishes a positive value only for an explicit server decision. An SDK can return
@@ -43,7 +48,7 @@ from server confirmation. If the origin is unknown, omit the key. Firebase's Fea
 adapter filters SDK defaults. Use a provider with equivalent provenance guarantees.
 
 ```kotlin
-val session = Featured.create { provider(remote) }
+val session = Featured.create { provider(remote) } // Awaits provider initialization.
 val live = session.configValues
 if (live.canUseRollout()) showPreview()
 val result = session.refresh() // Explicit request, check Failure in the host.
@@ -95,8 +100,9 @@ python3 -B scripts/verify-application-policies.py --repo "$repo" --ir
 ```
 
 [Release tests](../../integration/policies/consumer/app/src/testRelease/kotlin/RolloutTest.kt)
-pause the first request, inject failure, omit the key, return a positive SDK default
-and then deliver real true and false decisions. They count candidate lookups.
+pause initialization and the first request separately. They inject failure, omit the key,
+return a positive SDK default and deliver real true and false decisions. They also
+count candidate lookups.
 [Debug tests](../../integration/policies/consumer/app/src/testDebug/kotlin/PolicyTest.kt)
 exercise shared overrides. The [R8 check](../../scripts/verify-application-policies.py)
 inspects all DEX string loads in the APK and AAB in both IR modes.
