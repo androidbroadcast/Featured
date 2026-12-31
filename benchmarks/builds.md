@@ -126,8 +126,11 @@ times. Keep all measurements and report the full range.
 python3 -B benchmarks/summarize_builds.py --check-budget "$work/session/builds.csv" > "$work/summary.csv"
 ```
 
-This checks all 14 limits on one 50-flag, 50-module series. Missing cases,
-missing rounds, a daemon restart or a median above any limit fail the command.
+This checks all 14 limits on one 50-flag, 50-module series. Pass the original
+CSV from `--order session --runs 4`. Its row order distinguishes nine project
+sessions from a diagnostic that rotates projects within the same daemon.
+Reordered rows, missing cases, missing rounds, a daemon restart or a median
+above any limit fail the command.
 Investigate any failure before publication. Keep the original result visible
 when repeating an experiment. These limits apply to this fixture and schedule.
 

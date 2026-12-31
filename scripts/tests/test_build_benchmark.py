@@ -319,8 +319,9 @@ class BuildBenchmarkTest(unittest.TestCase):
     def test_budget_compares_all_modes_at_full_precision_and_rejects_missing_runs(self):
         path = self.root / "builds.csv"
         header = "n,case,round,mode,ms,daemon_started"
-        rows = [f"50,{case},{r},{m},{100 if m == 'plain' else 100 + limit},0"
-                for case, limit in summarize_builds.BUDGET.items() for r in range(1, 13) for m in fixture.MODES]
+        rows = [f"50,{case},{block * 4 + r},{m},{100 if m == 'plain' else 100 + limit},0"
+                for block, m in builds.sessions(fixture.MODES)
+                for case, limit in summarize_builds.BUDGET.items() for r in range(1, 5)]
 
         def check(data):
             path.write_text("\n".join([header, *data]))
@@ -331,6 +332,9 @@ class BuildBenchmarkTest(unittest.TestCase):
             return log.getvalue()
 
         self.assertEqual(check(rows).count("PASS"), 14)
+        round_robin = sorted(rows, key=lambda row: row.split(",")[1:3])
+        with self.assertRaisesRegex(ValueError, "order session"):
+            check(round_robin)
         for mode in ("no-ir", "ir"):
             over = [s.replace(f",{mode},120,", f",{mode},120.001,") for s in rows]
             with self.assertRaisesRegex(SystemExit, f"clean/{mode}"):

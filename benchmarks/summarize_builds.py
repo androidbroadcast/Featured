@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 import sys
 
-from builds import CASES
+from builds import CASES, sessions
 from fixture import MODES
 
 
@@ -17,9 +17,15 @@ from fixture import MODES
 BUDGET = {"clean": 20, "noop": 30, "no-cc": 30, "restore": 30, "body": 25, "abi": 25, "key": 70}
 
 
-def check_budget(groups):
+def check_budget(groups, sequence):
     if set(groups) != {(50, case) for case in CASES}:
         raise ValueError("The RC budget requires all seven cases at 50 flags")
+    # Diagnostic orders can have exactly the same number of observations. They
+    # switch projects in the same daemon and do not match the baseline schedule.
+    expected = [(mode, case, block * 4 + run) for block, mode in sessions(MODES)
+                for case in CASES for run in range(1, 5)]
+    if sequence != expected:
+        raise ValueError("The RC budget requires the original CSV from --order session --runs 4")
     failed = []
     for case in CASES:
         rounds = groups[50, case]
@@ -48,6 +54,7 @@ def main():
         parser.error("Use a single three-mode series to check the RC budget")
     modes = MODES[1:] if args.ir_pair else MODES
     groups = defaultdict(lambda: defaultdict(dict))
+    sequence = []
     for path in args.files:
         with path.open() as stream:
             for row in csv.DictReader(stream):
@@ -56,6 +63,8 @@ def main():
                 if mode in group or mode not in MODES or not 0 < float(row["ms"]) < math.inf:
                     raise ValueError(f"Bad or repeated row in {path}: {row}")
                 group[mode] = row
+                if args.check_budget:
+                    sequence.append((mode, row["case"], int(row["round"])))
     if not groups:
         raise ValueError("No complete rounds")
     writer = csv.writer(sys.stdout, lineterminator="\n")
@@ -89,7 +98,7 @@ def main():
                              "" if args.ir_pair else median_percent("plain"),
                              median_percent("no-ir") if mode == "ir" else ""])
     if args.check_budget:
-        check_budget(groups)
+        check_budget(groups, sequence)
 
 
 if __name__ == "__main__":
