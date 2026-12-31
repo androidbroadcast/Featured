@@ -21,7 +21,9 @@ The verified archive SHA-256 is
 Use the [tagged source](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01)
 for the original publication commands. For independent verification from Central,
 use the revisions in the [binary report](r8.md) and [consumer report](consumers.md).
-The development branch advances to a snapshot after the release.
+[Issue #439](https://github.com/androidbroadcast/Featured/issues/439)
+tracks the tagged Swift manifest and the switch to `2.0.0-SNAPSHOT` on
+`develop`. Keep public installation examples at `2.0.0-rc01`.
 
 ## Publication results
 

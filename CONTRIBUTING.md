@@ -296,14 +296,24 @@ SNAPSHOT versions can be published manually via `workflow_dispatch` on the Actio
 
 ### Step 4 — Back-merge `main` into `develop`
 
-After the tag is pushed and the Swift release job has passed, open a PR from `main` into `develop`. This PR should:
+After the tag is pushed and the Swift release job has passed, bring the changes
+from `main` back through a dedicated PR into `develop`. Use a temporary branch
+for the development version bump. Keep `main` on the release revision.
 
 - Bump `VERSION_NAME` in `gradle.properties` to the next development version (e.g., `1.1.0-SNAPSHOT`).
-- Include the `Package.swift` update from the tagged commit.
+- Update the matching plugin, BOM and library pins in the standalone fixtures
+  under `integration/`. Run `python3 -B -m unittest discover -s scripts/tests -p test_candidate_version.py`
+  and the [isolated publication checks](#check-the-20-publication-bundle).
+- Copy the exact `Package.swift` from the tagged commit and verify its checksum
+  against the public archive. Leave the README, getting started guide and
+  release notes pinned to the published version.
 
 Merge this PR as a **squash merge** to keep `develop` linear.
 
-This back-merge does not introduce history divergence: because Step 2 used a real merge commit, all `develop` commits are already ancestors of `main`. The back-merge PR only carries the version bump and the prepared `Package.swift` change — it is not "returning" lost history.
+Step 2 already made the reviewed release commit an ancestor of `main`.
+Check that the PR diff against the current `develop` contains only the
+development version changes and the tagged `Package.swift`. Preserve any
+commits that landed on `develop` after the release merge.
 
 ### Required GitHub Secrets
 

@@ -1,6 +1,6 @@
 # Одна версия Featured в Android-проекте и build-logic
 
-Для проверки из Maven Central возьмите [пример из тега 2.0.0-rc01](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog). Ветка `develop` использует версию разработки. Для неё сначала [соберите локальный репозиторий](../../CONTRIBUTING.md#check-the-20-publication-bundle).
+Для проверки из Maven Central возьмите [пример из тега 2.0.0-rc01](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog). Если в каталоге версий из `develop` указан `-SNAPSHOT`, сначала [соберите локальный репозиторий](../../CONTRIBUTING.md#check-the-20-publication-bundle).
 
 Скопируйте каталог примера за пределы исходников Featured. Используйте JDK 17, Gradle 9.4.1 и Android SDK 37. Добавьте Gradle Wrapper из корня репозитория или запускайте его по абсолютному пути. По умолчанию координаты Featured разрешаются только из Maven Central. Для локальной проверки передайте `-Dmaven.repo.local=/путь/к/публикациям` всем запускам.
 
