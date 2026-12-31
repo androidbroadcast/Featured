@@ -97,6 +97,20 @@ jobs:
             :sample:android-app:testReleaseUnitTest :sample:desktop:jvmTest \
             :sample:desktop:testDistribution :sample:desktop:packageReleaseUberJarForCurrentOS
           python3 scripts/verify-sample-policies.py
+      - name: Run the release checkout test again with both resolvers offline
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.offline=true
+        run: |
+          ./gradlew --offline -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+            :sample:android-app:testReleaseUnitTest --rerun
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          reports = Path('sample/android-app/build/test-results/testReleaseUnitTest')
+          report, = reports.glob('TEST-*.ReleaseCheckoutTest.xml')
+          tests = [t for t in ET.parse(report).iter('testcase') if t.find('skipped') is None]
+          assert any(t.get('name', '').startswith('onlyTheRolloutStaysDynamic') for t in tests)
+          PY
       - name: Run checkout and offline Firebase tests on API 35
         timeout-minutes: 20
         run: bash .github/scripts/test-android-device.sh
