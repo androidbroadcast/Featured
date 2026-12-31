@@ -3,6 +3,11 @@
 This procedure covers the prerelease `v2.0.0-rc01`. Stable promotion requires a
 separate release decision. Preserve the existing GitHub Latest release.
 
+Use the [RC01 release record](https://github.com/androidbroadcast/Featured/wiki/V2-RC01-Release)
+for the verified revisions, workflow runs, artifact checks, recovery attempts
+and outstanding manual steps. Update the record after each operation. The
+tagged instructions stay on the release commit.
+
 ## Before publication
 
 1. Merge each prerequisite into `develop` through a reviewed diff and successful CI.
