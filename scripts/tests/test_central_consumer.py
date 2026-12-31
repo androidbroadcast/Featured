@@ -1,4 +1,5 @@
 """A local test producer must never supply a release runtime, BOM or plugin marker."""
+import hashlib
 from pathlib import Path
 import runpy
 import shutil
@@ -124,3 +125,49 @@ class CentralConsumerTest(unittest.TestCase):
         shared.unlink()
         with self.assertRaises(FileNotFoundError):
             verify_consumer_tests(self.root)
+
+    def test_inventory_requires_raw_binary_digests_in_the_correct_public_coordinates(self):
+        from publication import BINARIES, COORDINATES, MARKERS
+
+        verify = runpy.run_path(str(ROOT / "scripts/check-central-cache.py"))["verify"]
+        version = "2.0.0-rc01"
+        cache = self.root / "caches/modules-2/files-2.1"
+        manifest = self.root / "central.sha256"
+        records = []
+        downloads = {}
+        for group, module in COORDINATES:
+            filename = f"{module}-{version}." + BINARIES.get(module, "pom")
+            raw = filename.encode()
+            digest = hashlib.sha256(raw).hexdigest()
+            records.append(f"{digest}  {group.replace('.', '/')}/{module}/{version}/{filename}\n")
+            alias = "core.aar" if module == "featured-core-android" else filename
+            path = cache / group / module / version / "key" / alias
+            path.parent.mkdir(parents=True)
+            path.write_bytes(raw)
+            downloads[module] = path
+
+        manifest.write_text("".join(records))
+        with patch("builtins.print"):
+            verify(self.root, manifest, version, True)
+            device = downloads["featured-core-iosarm64"]
+            device.unlink()
+            verify(self.root, manifest, version, False)
+            with self.assertRaisesRegex(ValueError, "Missing consumer downloads"):
+                verify(self.root, manifest, version, True)
+            device.write_bytes(downloads["featured-core-iossimulatorarm64"].read_bytes())
+            with self.assertRaisesRegex(ValueError, "Unknown SHA-256"):
+                verify(self.root, manifest, version, True)
+            device.write_bytes(device.name.encode())
+            for _, marker in MARKERS:
+                downloads[marker].unlink()
+                with self.assertRaisesRegex(ValueError, "Missing consumer downloads"):
+                    verify(self.root, manifest, version, False)
+                downloads[marker].write_bytes(downloads[marker].name.encode())
+            aar = downloads["featured-core-android"]
+            aar.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Unknown SHA-256"):
+                verify(self.root, manifest, version, False)
+            aar.write_bytes(b"featured-core-android-2.0.0-rc01.aar")
+            aar.parent.parent.rename(aar.parent.parent.with_name("another-version"))
+            with self.assertRaisesRegex(ValueError, "fresh Gradle home"):
+                verify(self.root, manifest, version, False)

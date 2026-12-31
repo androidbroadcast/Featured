@@ -31,3 +31,4 @@ xcrun simctl bootstatus "$device" -b
 echo "Testing $model on $runtime"
 python3 -B scripts/verify-application-policies.py --central --ios --simulator-udid "$device"
 python3 -B scripts/verify-application-policies.py --central --ios --simulator-udid "$device" --ir
+python3 -B scripts/check-central-cache.py --gradle-home "$GRADLE_USER_HOME" --ios
