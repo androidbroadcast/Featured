@@ -6,6 +6,7 @@ plugins {
 }
 
 apply(from = "../local-artifacts.gradle.kts")
+apply(from = "../../gradle/robolectric.gradle.kts")
 
 android {
     namespace = "dev.androidbroadcast.featured.sample.app"
@@ -77,41 +78,4 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test)
     androidTestImplementation(libs.androidx.espresso.core)
-}
-
-// Robolectric uses SDK 34 for these tests and the newest SDK supported by the JDK for
-// system resources. Resolve them separately so Gradle does not select just one version.
-val runtimeSdk = configurations.detachedConfiguration(libs.robolectricSdk34.get()).apply { isTransitive = false }
-val resourceSdk =
-    configurations
-        .detachedConfiguration(
-            if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
-                libs.robolectricSdk36.get()
-            } else {
-                libs.robolectricSdk35.get()
-            },
-        ).apply { isTransitive = false }
-
-abstract class RobolectricSdkArguments : CommandLineArgumentProvider {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val directory: DirectoryProperty
-
-    override fun asArguments(): Iterable<String> =
-        listOf(
-            "-Drobolectric.offline=true",
-            "-Drobolectric.dependency.dir=${directory.get().asFile.absolutePath}",
-        )
-}
-
-val sdkArguments = objects.newInstance<RobolectricSdkArguments>()
-sdkArguments.directory.set(layout.buildDirectory.dir("robolectric"))
-val prepareRobolectricSdk by tasks.registering(Sync::class) {
-    from(runtimeSdk, resourceSdk)
-    into(sdkArguments.directory)
-}
-
-tasks.withType<Test>().configureEach {
-    dependsOn(prepareRobolectricSdk)
-    jvmArgumentProviders.add(sdkArguments)
 }

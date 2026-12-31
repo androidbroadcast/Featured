@@ -46,6 +46,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
+      - name: Stage shared Robolectric SDKs
+        run: |
+          python3 -B -m unittest discover -s .github/scripts -p test_prepare_robolectric.py
+          python3 -B .github/scripts/prepare-robolectric.py
       - run: >-
           ./gradlew test jvmTest
           :featured-shrinker-tests:test
@@ -59,6 +63,27 @@ jobs:
           :providers:appmetrica:koverVerify
           :featured-compose:koverVerify
           :featured-testing:koverVerify
+      - name: Require offline Android provider and sample tests
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.offline=true
+        run: |
+          ./gradlew --offline :providers:appmetrica:testDebugUnitTest --rerun \
+            :providers:sharedpreferences:testDebugUnitTest --rerun :sample:android-app:testDebugUnitTest --rerun
+          python3 - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for module, name in (
+              ("providers/appmetrica", "AppMetricaConfigValueProviderTest"),
+              ("providers/sharedpreferences", "SharedPreferencesProviderConfigTest"),
+              ("sample/android-app", "InspectorEditingTest"),
+          ):
+              reports = Path(module, "build/test-results/testDebugUnitTest")
+              report, = reports.glob(f"TEST-*.{name}.xml")
+              cases = list(ET.parse(report).iter("testcase"))
+              if not cases or any(case.find(tag) is not None for case in cases for tag in ("skipped", "failure", "error")):
+                  raise SystemExit(f"Missing, skipped or failed tests in {name}")
+              print(f"PASS offline {name} ({len(cases)} tests)")
+          PYTHON
       - name: Check IR folding and preserve application policy lookups
         run: bash scripts/verify-ir.sh
       - uses: actions/upload-artifact@v7
@@ -82,6 +107,8 @@ jobs:
           printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nstage=start\n' \
             "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > build/r8-evidence/manifest.txt
       - uses: ./.github/actions/setup-build-env
+      - name: Stage Robolectric SDKs for the release checkout test
+        run: python3 -B .github/scripts/prepare-robolectric.py
       - name: Verify the Android R8 removal recipe
         run: |
           bash scripts/probe-android-r8-setup.sh build/r8-evidence
