@@ -116,9 +116,28 @@ library and the application's linked policy unchanged.
 ### Apple Silicon
 
 The [published consumer workflow](../../../.github/workflows/check-published.yml)
-runs the standalone projects with Xcode 26.4.1 and 26.6. For each IR mode,
-a [Swift caller](../../../integration/policies/Smoke.swift) passes both remote
-values to each linked framework on a booted simulator. The checks require
-the expected pair of results for fixed-off, fixed-on and dynamic profiles.
-The build also links the device framework. See the [release record](https://github.com/androidbroadcast/Featured/wiki/V2-RC01-Release#standalone-consumer-checks)
-for the run status.
+[passed on 31 December 2026](https://github.com/androidbroadcast/Featured/actions/runs/53030145161/job/164204283714)
+on macOS 26.7.3 arm64 with Temurin 17.0.21.1. It used a fresh Gradle home.
+All 62 downloaded Featured files across 23 coordinates matched the inventory,
+including the `iosArm64` and `iosSimulatorArm64` core KLIBs.
+
+- Xcode 26.4.1 (17E202) and 26.6 (17F113) each compiled the device target
+  and passed the Kotlin/Native simulator test.
+- With Xcode 26.6 the consumer linked release frameworks for both targets
+  and debug frameworks for the simulator. The [Swift caller](../../../integration/policies/Smoke.swift)
+  ran on an iPhone 17 Pro simulator with iOS 26.2. It passed `false` and
+  `true` to each framework in turn.
+- Three products, two build configurations and two IR modes produced 12
+  Swift runs. All 24 results matched the table. The first value in each
+  cell is the express route. The second is the gift decision.
+
+| Product and build | Remote `false` | Remote `true` |
+|---|---|---|
+| `alpha` release | Standard, regular | Standard, gift |
+| `beta` release | Express, regular | Express, gift |
+| `control` release | Standard, regular | Express, gift |
+| All three debug builds | Standard, regular | Express, gift |
+
+The same job ran the Android and JVM checks from the published release.
+The [SwiftPM check](https://github.com/androidbroadcast/Featured/wiki/V2-RC01-Release)
+uses the separately packaged XCFramework.
