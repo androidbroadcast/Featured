@@ -23,6 +23,25 @@ for the original publication commands. For independent verification from Central
 use the revisions in the [binary report](r8.md) and [consumer report](consumers.md).
 The development branch advances to a snapshot after the release.
 
+## Publication results
+
+The [tagged manifest](https://github.com/androidbroadcast/Featured/commit/a52bec85ae0bff279695d73122c6c7be62c94572)
+passed [CI](https://github.com/androidbroadcast/Featured/actions/runs/52987571728).
+On 31 December 2026 the [Central job](https://github.com/androidbroadcast/Featured/actions/runs/52995472974/job/164088376483)
+verified 168 detached signatures before upload and again after downloading
+the public files. Both automatic deployments reached `PUBLISHED` on their
+first attempt. The three Gradle plugin POMs became visible before the
+29 root POMs. No recovery upload was needed. The [inventory](central.sha256)
+covers all 168 public payloads.
+
+The [Portal submission](https://github.com/androidbroadcast/Featured/actions/runs/52995472960/job/164088376391)
+acknowledged a request for approval of `dev.androidbroadcast.featured`.
+The log gave no separate approval status for the application ID. At the
+first check, both public listings were absent and both Portal marker URLs
+returned 404. The [release record](https://github.com/androidbroadcast/Featured/wiki/V2-RC01-Release)
+tracks subsequent observations. Maintain both marker POMs in Central and
+check the existing submission before considering any Portal retry.
+
 ## Before publication
 
 1. Merge each prerequisite into `develop` through a reviewed diff and successful CI.

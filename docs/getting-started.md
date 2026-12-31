@@ -22,6 +22,8 @@ There is no backend, Android device or Firebase configuration to set up.
 
 Create `settings.gradle.kts`. Both repository lists include Maven Central because
 Gradle resolves plugin markers before it builds your dependency graph.
+The two marker POMs are on Maven Central. A missing Plugin Portal listing
+does not prevent installation with these settings.
 
 ```kotlin
 pluginManagement {
@@ -241,5 +243,5 @@ Compare the [paired RC binaries](releases/2.0.0-rc01/r8.md) from
 | Missing binding | Confirm the final-output plugin is applied. Use the exact enabled Android variant or KMP target and output. Check `requireConfig()` against the effective dependency graph. |
 | Duplicate key | Find both owners in the build error. Keep one declaration and depend on that producer from both paths. Identical declarations in two artifacts still conflict. |
 | Unexpected value | Inspect the policy report, QA override and active provider version. A fetched update needs activation. For a consistent group, take one snapshot. |
-| Plugin resolution fails | Check both repository lists and use the same release for the two markers, convention build, BOM and libraries. Rebuild all producers after upgrading. |
+| Plugin resolution fails | Add `mavenCentral()` inside `pluginManagement.repositories`, including in convention builds. For group filters, allow `dev.androidbroadcast.featured` and `dev.androidbroadcast.featured.application`. Align both plugin versions, the BOM and the libraries. |
 | IR disabled or Inspector rejected | Use the [tested combinations](toolchains.md). IR is optional and requires Kotlin 2.4.21. Inspector needs compileSdk 37. |

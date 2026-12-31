@@ -15,6 +15,7 @@ or check the [published Android, JVM and iOS results](https://github.com/android
    `dev.androidbroadcast.featured.application` for final outputs. Set both to
    **2.0.0-rc01**. Import the [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-rc01/featured-bom-2.0.0-rc01.pom)
    at the same version. Both plugin markers are available from Maven Central.
+   Keep Central in `pluginManagement.repositories` even if you use the Gradle Plugin Portal.
 2. Follow the [Android example](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog)
    or the [multiplatform sample](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/sample).
    Rebuild every producer and consumer when upgrading. Keep 1.x artifacts out of this graph.
