@@ -145,6 +145,29 @@ class BuildBenchmarkTest(unittest.TestCase):
         for end in (None, start, (90, 8), (120, 45)):
             self.assertEqual(builds.steal_percent(start, end), "")
 
+    def test_daemon_cpu_requires_the_same_live_process(self):
+        registry = self.root / ".daemons/9.4.1"
+        registry.mkdir(parents=True)
+        self.assertIsNone(builds.daemon_cpu(self.root, self.root))
+        (registry / "daemon-42.out.log").touch()
+        path = self.root / "42/stat"
+        path.parent.mkdir()
+        self.assertIsNone(builds.daemon_cpu(self.root, self.root))
+
+        def read(user, system, start, state="S"):
+            fields = [state, *([0] * 10), user, system, *([0] * 6), start]
+            path.write_text("42 (java ) worker) " + " ".join(map(str, fields)))
+            return builds.daemon_cpu(self.root, self.root)
+
+        before = read(100, 25, 80)
+        with patch.object(builds.os, "sysconf", return_value=100, create=True):
+            self.assertEqual(builds.daemon_cpu_ms(before, read(147, 30, 80)), 520)
+            self.assertEqual(builds.daemon_cpu_ms(before, read(150, 30, 81)), "")
+            self.assertEqual(builds.daemon_cpu_ms(before, read(60, 25, 80)), "")
+            self.assertEqual(builds.daemon_cpu_ms(before, read(130, 25, 80, "Z")), "")
+        path.write_text("bad stat")
+        self.assertIsNone(builds.daemon_cpu(self.root, self.root))
+
     def test_unchanged_profiles_require_cache_reuse_and_skip_two_warmups(self):
         titles = ["Total Build Time", "Startup", "Task Execution"]
         common = [builds.ASSEMBLE, builds.SHRINK, *builds.KOTLIN]

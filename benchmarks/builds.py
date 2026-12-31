@@ -3,6 +3,7 @@
 import argparse
 from contextlib import contextmanager
 import csv
+import os
 from pathlib import Path
 import re
 import shutil
@@ -25,7 +26,7 @@ KEYS = "app/build/featured/release/keys.txt"
 APK = "app/build/outputs/apk/release/app-release.apk"
 CASES = ("clean", "noop", "no-cc", "restore", "body", "abi", "key")
 HEADER = ("n,case,mode,round,ms,configuration,index,verify,generated,compiled,cached,r8,executed,apk_bytes,dex_bytes,"
-          "host_steal_pct,daemon_started").split(",")
+          "host_steal_pct,daemon_cpu_ms,daemon_started").split(",")
 
 
 def registry(work):
@@ -196,6 +197,28 @@ def steal_percent(start, end):
     return round(100 * stolen / elapsed, 2) if elapsed > 0 and 0 <= stolen <= elapsed else ""
 
 
+def daemon_cpu(work, proc=Path("/proc")):
+    # Each registry is private to this experiment. Use the latest log after a warmup.
+    try:
+        log = max((work / ".daemons").glob("*/daemon-*.out.log"), key=lambda f: f.stat().st_mtime_ns)
+        pid = re.fullmatch(r"daemon-([1-9][0-9]*)[.]out[.]log", log.name)
+        if pid:
+            # In /proc/PID/stat the process name may contain whitespace and parentheses.
+            # Fields 14, 15 and 22 are user CPU, system CPU and the process start tick.
+            fields = (proc / pid[1] / "stat").read_bytes().rpartition(b")")[2].split()
+            if fields[0] != b"Z":
+                return (pid[1], int(fields[19])), int(fields[11]) + int(fields[12])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def daemon_cpu_ms(start, end):
+    if start is None or end is None or start[0] != end[0] or end[1] < start[1]:
+        return ""
+    return round(1000 * (end[1] - start[1]) / os.sysconf("SC_CLK_TCK"), 2)
+
+
 def configuration(text, case, featured, record, log):
     reused = "Reusing configuration cache" in text
     stored = "Configuration cache entry stored" in text
@@ -219,9 +242,11 @@ def sample(project, n, case, step, record):
         args.append("clean")
     args.append(ASSEMBLE)
     log = project.parent / f"{case}-{step}-{project.name}.log"
+    daemon = daemon_cpu(project.parent)
     cpu = host_cpu()
     elapsed, text = build(project, log, args)
     stolen = steal_percent(cpu, host_cpu())
+    used = daemon_cpu_ms(daemon, daemon_cpu(project.parent))
     index = keys(project, n)
     if case == "key" and index and f"rule.0.edit{step}" not in index:
         raise ValueError(f"Stale verification in {log}")
@@ -234,7 +259,7 @@ def sample(project, n, case, step, record):
             sum(":generateConfigParam" in p for p in ran),
             sum(p.endswith((":compileKotlin", ":compileReleaseKotlin")) for p in ran),
             list(tasks.values()).count("FROM-CACHE"), tasks[SHRINK],
-            len(ran), *sizes(project), stolen, int("Starting a Gradle Daemon" in text)]
+            len(ran), *sizes(project), stolen, used, int("Starting a Gradle Daemon" in text)]
 
 
 def schedule(case, count, order, modes):

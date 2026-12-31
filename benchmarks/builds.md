@@ -1,5 +1,7 @@
 # Gradle, Kotlin IR and Android shrinker measurements
 
+[RC results and budget](results/2026-12-30/rc01.md) · [Published alpha04](results/2026-12-30/alpha04.md)
+
 [Historical alpha01 results and raw data](results/2026-12-22/builds.md) · [Runtime benchmarks](README.md)
 
 Use the [benchmark prerequisites](README.md) with JDK 17. The tools run through the
@@ -73,6 +75,14 @@ hypervisor withheld from the VM during a build. It uses two reads of
 `/proc/stat` outside the elapsed timer. The field is empty when unavailable
 and absent from earlier CSVs. It describes the whole VM and helps identify
 contention. Do not subtract it from elapsed time or drop slow iterations.
+
+On Linux, `daemon_cpu_ms` samples user and system CPU time for the Gradle
+daemon from `/proc/PID/stat` outside the elapsed timer. The private daemon
+registry identifies the active JVM. A missing process, reset or changed PID or
+start tick leaves the field empty. This sums work across JVM threads, including
+in-process Kotlin compilation and R8. It excludes the wrapper and other processes.
+The value can exceed elapsed time. Only the rotating RC diagnostic included this
+field. Avoid using it to adjust a budget comparison.
 
 For a JIT diagnostic repeat the entire session series in a new directory with
 `--large-code-cache`. This passes `-XX:ReservedCodeCacheSize=512m` to **all**

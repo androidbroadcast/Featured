@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Measure build time, classpath scans, memory and R8 output on a 50-module graph. Compare the [release candidate](benchmarks/results/2026-12-30/rc01.md) with a handwritten app and the published alpha04 baseline. [#378](https://github.com/androidbroadcast/Featured/issues/378)
 - Define the [supported 2.0 entry points and diagnostics](docs/specs/2.0/public-api.md) and check 12 staged JVM, plugin and Kotlin/Native ABI snapshots alongside the Android gate. [#406](https://github.com/androidbroadcast/Featured/issues/406)
 - Exercise a [fail-closed rollout](docs/cookbook/confirmed-rollout.md) with a fixed build gate, an explicit server decision, a positive SDK fallback and a comparison with legacy strategies. [#366](https://github.com/androidbroadcast/Featured/issues/366)
 - Show how to [expose one decision across modules](docs/cookbook/export-a-decision.md) while keeping the generated group and sibling accessors internal. [#364](https://github.com/androidbroadcast/Featured/issues/364)
