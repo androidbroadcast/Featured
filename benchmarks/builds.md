@@ -6,7 +6,7 @@
 
 Use the [benchmark prerequisites](README.md) with JDK 17. The tools run through the
 repository wrapper in fresh standalone directories. The build fixture targets published
-**2.0.0-alpha04** by default and Kotlin 2.4.21. Give each command a new output directory outside
+**2.0.0-rc01** by default and Kotlin 2.4.21. Give each command a new output directory outside
 the checkout. Keep other builds idle. Use `--offline` once the required inputs are cached.
 Build Tools 37.0.0 supplies `dexdump` for the artifact checks.
 

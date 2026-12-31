@@ -1,6 +1,6 @@
 # Featured tests
 
-For alpha04, use `dev.androidbroadcast.featured:featured-testing:2.0.0-alpha04` in `commonTest` or the relevant test configuration and `dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-alpha04` for JUnit 4 on Android or JVM. Neither belongs on a production runtime classpath.
+For 2.0.0-rc01, use `dev.androidbroadcast.featured:featured-testing:2.0.0-rc01` in `commonTest` or the relevant test configuration and `dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-rc01` for JUnit 4 on Android or JVM. Neither belongs on a production runtime classpath.
 
 ## One decision
 
@@ -23,7 +23,7 @@ To exercise both branches, run the test in a build where the flag is dynamic.
 Apply `dev.androidbroadcast.featured` to a library running isolated tests, even when it only reads
 another library's flags. Tests use the base mode of each available catalog entry by default.
 See the [alpha03 example](../docs/specs/2.0-alpha03/integration.md#изолированные-тесты-в-alpha03).
-In alpha04, use [`testProfile("development")`](../featured-gradle-plugin/README.md#isolated-library-tests-alpha04)
+Since alpha04, use [`testProfile("development")`](../featured-gradle-plugin/README.md#isolated-library-tests-alpha04)
 to select a dynamic rule while keeping a forced base for other outputs.
 
 ## A changing provider

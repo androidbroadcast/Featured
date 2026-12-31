@@ -6,9 +6,9 @@ or runs isolated tests that read flags from dependencies. Apply
 marker applies the same generator and enables application wiring even when the app
 has zero groups. Use `api` for a library exposing parameters.
 
-## Maven Central · 2.0.0-alpha04
+## Maven Central · 2.0.0-rc01
 
-Use `2.0.0-alpha04` for both plugin IDs, the BOM and all Featured libraries.
+Use `2.0.0-rc01` for both plugin IDs, the BOM and all Featured libraries.
 See the [version catalog example](../integration/version-catalog/README.md) and [alpha04 profile checks](../docs/specs/2.0-alpha04/README.md).
 The following module uses local variant rules.
 
@@ -95,9 +95,9 @@ See the [alpha03 workaround](../docs/specs/2.0-alpha03/integration.md#изоли
 
 ### Checking shared build logic
 
-The alpha04 plugin provides an optional check for conventions shared by multiple modules.
+The plugin provides an optional check for conventions shared by multiple modules.
 An AAR or JAR alone cannot register Gradle tasks on the consumer. Put the Featured plugin on the convention
-classpath (e.g. `implementation("dev.androidbroadcast.featured:featured-gradle-plugin:2.0.0-alpha04")`
+classpath (e.g. `implementation("dev.androidbroadcast.featured:featured-gradle-plugin:2.0.0-rc01")`
 in your build logic) and apply the check to each project covered by the convention.
 
 ```kotlin

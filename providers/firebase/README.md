@@ -1,6 +1,6 @@
 # Firebase Remote Config for Android
 
-For alpha04, add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-alpha04` to an Android app with an existing Firebase configuration. Use the same adapter instance for all sessions that share an SDK instance.
+For 2.0.0-rc01, add `dev.androidbroadcast.featured:featured-firebase-provider:2.0.0-rc01` to an Android app with an existing Firebase configuration. Use the same adapter instance for all sessions that share an SDK instance.
 
 ```kotlin
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig

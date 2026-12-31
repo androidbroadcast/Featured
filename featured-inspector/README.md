@@ -1,6 +1,6 @@
 # Featured Inspector
 
-> [Upgrade to 2.0.0-alpha04](../docs/specs/2.0-alpha04/README.md). Use the same version for both plugins and all libraries. Rebuild every module after upgrading.
+> [Upgrade to 2.0.0-rc01](../docs/toolchains.md). Use the same version for both plugins and all libraries. Rebuild every module after upgrading.
 
 Featured Inspector is a Compose Multiplatform screen for Android, iOS and JVM/Desktop.
 In [Checkout lab](../sample/README.md), open **Inspect feature flags** in a debug build.

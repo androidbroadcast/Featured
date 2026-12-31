@@ -35,6 +35,7 @@ jobs:
           # On workflow_dispatch: check out the explicit ref input so develop-HEAD
           # (1.1.0-SNAPSHOT) is never published in place of the release tag.
           ref: ${{ inputs.ref || github.ref }}
+          fetch-tags: true
 
       - uses: ./.github/actions/setup-build-env
 
@@ -42,6 +43,7 @@ jobs:
         id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_REF: ${{ inputs.ref }}
         run: |
           if [[ -n "${INPUT_VERSION}" ]]; then
             # Manual dispatch: use the explicitly supplied version.
@@ -50,6 +52,10 @@ jobs:
             # Tag push: strip the leading "v" from the tag (e.g. v1.0.0 -> 1.0.0).
             VERSION="${GITHUB_REF_NAME#v}"
           fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ && "$VERSION" != *-SNAPSHOT ]]
+          [[ -z "$INPUT_REF" || "$INPUT_REF" == "v$VERSION" || "$INPUT_REF" == "refs/tags/v$VERSION" ]]
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/v$VERSION^{commit}")"
+          grep -Fxq "VERSION_NAME=$VERSION" gradle.properties
           echo "VERSION_NAME=${VERSION}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Publish plugin to Gradle Plugin Portal

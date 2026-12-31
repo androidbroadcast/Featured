@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-rc01](docs/releases/2.0.0-rc01/notes.md)
+
+Release candidate for Android, iOS and JVM/Desktop. Keep both plugins, the BOM and
+consumer libraries at `2.0.0-rc01`. Rebuild all modules when upgrading.
+
 ### Added
 
+- Verify signed Central artifacts, protect prerelease status and check the prepared Swift package in a fresh consumer. Follow the [release and recovery runbook](docs/releases/2.0.0-rc01/runbook.md). [#412](https://github.com/androidbroadcast/Featured/issues/412)
 - Measure build time, classpath scans, memory and R8 output on a 50-module graph. Compare the [release candidate](benchmarks/results/2026-12-30/rc01.md) with a handwritten app and the published alpha04 baseline. [#378](https://github.com/androidbroadcast/Featured/issues/378)
 - Define the [supported 2.0 entry points and diagnostics](docs/specs/2.0/public-api.md) and check 12 staged JVM, plugin and Kotlin/Native ABI snapshots alongside the Android gate. [#406](https://github.com/androidbroadcast/Featured/issues/406)
 - Exercise a [fail-closed rollout](docs/cookbook/confirmed-rollout.md) with a fixed build gate, an explicit server decision, a positive SDK fallback and a comparison with legacy strategies. [#366](https://github.com/androidbroadcast/Featured/issues/366)
