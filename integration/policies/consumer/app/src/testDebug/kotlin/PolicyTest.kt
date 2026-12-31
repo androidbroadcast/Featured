@@ -14,6 +14,7 @@ import dev.androidbroadcast.featured.parameters
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import probe.canUseExpressCheckout
 import probe.selection
 
 private class Store : OverrideStorage {
@@ -42,6 +43,7 @@ class PolicyTest {
             val groups = inspectorGroups()
             assertEquals(setOf("LocalFlags", "BridgeFlags", "CheckoutFlags"), groups.keys)
             val fields = groups.values.flatMap { it.parameters() }
+            check(fields.any { it.key == "checkout.gift" })
 
             @Suppress("UNCHECKED_CAST")
             val express = fields.single { it.key == "checkout.express" } as ConfigParam<Boolean>
@@ -57,6 +59,7 @@ class PolicyTest {
                     assertEquals(locked, first.isEntryEnabled())
                     assertEquals(locked, first.snapshot(LocalFlags).isEntryEnabled())
                     assertEquals(locked, before[express])
+                    assertEquals(locked, before.canUseExpressCheckout())
                     assertEquals(expected, first.inspect(entry).source)
                     assertEquals(expected, second.inspect(express).source)
                     if (locked) {
@@ -66,6 +69,7 @@ class PolicyTest {
                         first.override(LocalFlags.entry, true)
                         first.override(express, true)
                         check(second.isEntryEnabled() && second[express])
+                        check(second.canUseExpressCheckout())
                         check(!before.isEntryEnabled() && !before[express])
                         first.resetOverride(express)
                         first.resetOverride(LocalFlags.entry)

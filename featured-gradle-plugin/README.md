@@ -41,6 +41,9 @@ Rules can reference exact variant names even when a build disables those variant
 
 ### Generated flag API
 
+To [export just one decision](../docs/cookbook/export-a-decision.md), keep the group internal
+and expose a feature-owned function on `ConfigReader`.
+
 Use `if (values.isEntryEnabled())` in the feature. Both `values.snapshot()` and
 `values.snapshot(CheckoutFlags)` support the same getter. The reference
 `CheckoutFlags.entry` is an opaque `FeatureFlag` for overrides and test inputs.

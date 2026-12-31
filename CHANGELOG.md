@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Show how to [expose one decision across modules](docs/cookbook/export-a-decision.md) while keeping the generated group and sibling accessors internal. [#364](https://github.com/androidbroadcast/Featured/issues/364)
 - Test [account changes and stale remote work](docs/cookbook/sessions.md), including logout during an in-flight write and restart after a failed clear. [#365](https://github.com/androidbroadcast/Featured/issues/365)
 - Test [offline startup and persistent server confirmation](docs/cookbook/offline.md) with both fresh-only and reusable launch policies. [#367](https://github.com/androidbroadcast/Featured/issues/367)
 - Document and test the [minimum and recommended toolchains](docs/toolchains.md), including Xcode, the Inspector SDK requirement and the exact diagnostic for IR fallback. [#413](https://github.com/androidbroadcast/Featured/issues/413)
