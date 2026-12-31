@@ -158,7 +158,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
-      - run: ./gradlew spotlessCheck
+      - run: python3 -B -m unittest discover -s .github/scripts -p test_check_spotless.py
+      - name: Check formatting with Spotless
+        run: python3 -B .github/scripts/check_spotless.py
 
   android-api-compat:
     needs: changes

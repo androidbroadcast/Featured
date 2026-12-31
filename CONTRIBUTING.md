@@ -90,6 +90,14 @@ Update `robolectricNative` and both SHA-256 pins if it changes.
 
 ### Pull request checks
 
+Run `./gradlew spotlessCheck` to reproduce the CI formatting check.
+The [Lint job](.github/workflows/ci.yml) can restore a Gradle home after
+GitHub has evicted its dependency archive. Pushes to `develop` can rebuild
+the Lint cache. PRs only read it. If Maven Central returns HTTP 429 for
+every failed plugin classpath download before Gradle runs any task, the
+[CI script](.github/scripts/check_spotless.py) retries after 30 and 120
+seconds. Formatting violations and other failures stop the job immediately.
+
 The [selector](.github/scripts/pr_checks.py) compares the tested merge tree with its first parent.
 A documentation-only PR runs the selector and skips Gradle and Xcode. Keep the required
 `Build Android` and `Build iOS` job names in CI even when their jobs are skipped.
