@@ -34,9 +34,9 @@ val restrictedRelease =
     }
 
 dependencies {
-    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-rc01")
+    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-SNAPSHOT")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    testImplementation("dev.androidbroadcast.featured:featured-testing:2.0.0-rc01")
+    testImplementation("dev.androidbroadcast.featured:featured-testing:2.0.0-SNAPSHOT")
     testImplementation("junit:junit:4.13.2")
 }
 

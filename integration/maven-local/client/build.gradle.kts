@@ -7,8 +7,8 @@ kotlin { jvmToolchain(17) }
 application { mainClass.set("qa.client.MainKt") }
 dependencies {
     implementation(project(":shared"))
-    testImplementation("dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-rc01")
-    testImplementation("dev.androidbroadcast.featured:featured-overrides:2.0.0-rc01")
+    testImplementation("dev.androidbroadcast.featured:featured-testing-junit4:2.0.0-SNAPSHOT")
+    testImplementation("dev.androidbroadcast.featured:featured-overrides:2.0.0-SNAPSHOT")
 }
 
 featured {

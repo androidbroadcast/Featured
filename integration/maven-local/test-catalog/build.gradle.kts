@@ -8,7 +8,7 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
     sourceSets.commonMain.dependencies {
-        implementation("dev.androidbroadcast.featured:featured-core:2.0.0-rc01")
+        implementation("dev.androidbroadcast.featured:featured-core:2.0.0-SNAPSHOT")
     }
 }
 featured {
