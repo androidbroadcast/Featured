@@ -9,7 +9,10 @@ separate release decision. Preserve the existing GitHub Latest release.
    Check the [toolchains](../../toolchains.md), [API checkpoint](../../specs/2.0/public-api.md),
    [build measurements](../../../benchmarks/builds.md) and the agreed budget. Keep the
    physical-device runtime experiment in [#377](https://github.com/androidbroadcast/Featured/issues/377)
-   tracked separately.
+   tracked separately. Changes to Swift preparation or the core build script
+   run a packaging rehearsal on pull requests. Check the real simulator import
+   and manifest verification there. Only a manual run on `main` saves the
+   `swift-release` artifact for publication.
 2. Update the version, standalone pins and release notes together. Use JDK 17 and
    the repository wrapper. CI stages a complete unsigned set before exercising
    consumers. The [publication contract](../../../CONTRIBUTING.md#check-the-20-publication-bundle)

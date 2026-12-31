@@ -60,7 +60,7 @@ gh() {
     case "$1 $2" in
       "api repos/example/Featured/actions/runs/42")
         printf '%s\t%s\t%s\t%s\t%s\n' '.github/workflows/prepare-swift-release.yml' \
-          "${run_branch:-main}" "$source_sha" workflow_dispatch "${run_result:-success}" ;;
+          "${run_branch:-main}" "$source_sha" "${run_event:-workflow_dispatch}" "${run_result:-success}" ;;
       'run download') [[ $3 == 42 && $5 == swift-release ]] && mkdir -p "$7" && cp "$mock_artifact/"* "$7/" ;;
       *) return 1 ;;
     esac
@@ -99,6 +99,7 @@ if source_sha=wrong "${publish[@]}"; then exit 1; fi
 test ! -e "$mock_release"
 if source_sha=wrong "${publish[@]}" --verify-prepared; then exit 1; fi
 if run_result=failure "${publish[@]}" --verify-prepared; then exit 1; fi
+if run_event=pull_request "${publish[@]}" --verify-prepared; then exit 1; fi
 if run_branch=other "${publish[@]}" --verify-prepared; then exit 1; fi
 echo wrong >> "$mock_artifact/Package.swift"
 if "${publish[@]}" --verify-prepared; then exit 1; fi
