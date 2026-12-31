@@ -13,7 +13,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 from candidate_version import GROUP, check_featured_pins, read_version
-from central_consumer import prepare_consumer
+from central_consumer import ANDROID_VARIANTS, prepare_consumer, verify_consumer_tests
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -251,6 +251,7 @@ if args.ios:
     matrix.append(":shared:iosSimulatorArm64Test")
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("matrix", "clean", *matrix)
 bytecode("on")
+verify_consumer_tests(project)
 if args.central:
     runtime = run("jvm-production", ":client:dependencies", "--configuration", "runtimeClasspath")
     assert f"{GROUP}:featured-core" in runtime
@@ -289,7 +290,7 @@ assert groups.read_text().splitlines() == [
     "qa/library/LibraryFlags", "qa/rules/PolicyFlags", "qa/shared/SharedFlags",
 ]
 
-for variant in ["prodDebug", "prodRelease", "qaRelease", "qaDebug", "qaStaging", "prodStaging"]:
+for variant in ANDROID_VARIANTS:
     assert (app / f"build/featured/{variant}/inspector-groups.txt").exists() == (variant == "qaDebug")
     for kind in ["CompileClasspath", "RuntimeClasspath"]:
         config = variant + kind
@@ -477,4 +478,5 @@ assert "qa/bridge/BridgeFlags" in groups.read_text()
 assert '"bridge.badge"' in source.read_text()
 assert "JVM consumer: target=2, fixed=true, calls=1" in run("clean-repeat", "clean", *matrix, "--rerun-tasks")
 bytecode("on")
+verify_consumer_tests(project)
 print("PASS", WORK)

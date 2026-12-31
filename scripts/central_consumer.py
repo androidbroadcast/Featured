@@ -1,5 +1,9 @@
 """Restrict a copied consumer to the two Featured groups served by Maven Central."""
+from xml.etree import ElementTree
+
 from candidate_version import GROUP
+
+ANDROID_VARIANTS = ("prodDebug", "prodRelease", "qaRelease", "qaDebug", "qaStaging", "prodStaging")
 
 LOCAL = f'mavenLocal {{ content {{ includeGroupAndSubgroups("{GROUP}") }} }}'
 CENTRAL = f'''exclusiveContent {{
@@ -83,3 +87,27 @@ def prepare_consumer(project, name):
         for forbidden in ("mavenLocal", "maven.repo.local", "includeBuild", "dependencySubstitution"):
             if forbidden in content:
                 raise ValueError(f"{path}: unexpected {forbidden} in a Central consumer")
+
+
+def verify_consumer_tests(project):
+    """Gradle can succeed with NO-SOURCE. Require actual test results in each clean build."""
+    def passed(module, task, name):
+        path = project / module / "build/test-results" / task / f"TEST-{name}.xml"
+        suite = ElementTree.parse(path).getroot()
+        cases = suite.findall("testcase")
+        if (not cases or suite.get("tests") != str(len(cases)) or
+                any(suite.get(key) != "0" for key in ("errors", "failures", "skipped")) or
+                any(case.get("classname") != name or case.find("skipped") is not None or
+                    case.find("error") is not None or case.find("failure") is not None for case in cases)):
+            raise ValueError(f"Expected a complete passing suite in {path}")
+        return len(cases)
+
+    android = 0
+    for variant in ANDROID_VARIANTS:
+        task = f"test{variant[0].upper()}{variant[1:]}UnitTest"
+        required = ["ContractTest", "ResolverMatrixTest"]
+        if variant == "qaDebug":
+            required.extend(["MinSdkTest", "OverridesTest", "InspectorTest"])
+        android += sum(passed("app", task, f"qa.app.{name}") for name in required)
+    jvm = passed("client", "test", "qa.client.ClientTest") + passed("shared", "jvmTest", "qa.shared.SharedProfileTest")
+    print(f"PASS {android} Android tests across {len(ANDROID_VARIANTS)} variants and {jvm} JVM tests", flush=True)

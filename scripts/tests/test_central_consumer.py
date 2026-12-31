@@ -5,10 +5,11 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from central_consumer import GROUP, use_central
+from central_consumer import GROUP, use_central, verify_consumer_tests
 
 
 class CentralConsumerTest(unittest.TestCase):
@@ -67,3 +68,36 @@ class CentralConsumerTest(unittest.TestCase):
             self.assertEqual('includeBuild("build-logic")' in scripts, name == "version-catalog")
             self.assertEqual('includeGroup("local.featured.qa")' in scripts, name == "maven-local")
             self.assertGreaterEqual(scripts.count("mavenCentral()"), 2)
+
+    def test_require_executed_android_and_jvm_suites_instead_of_task_success(self):
+        def report(module, task, name):
+            path = self.root / module / "build/test-results" / task / f"TEST-{name}.xml"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('<testsuite tests="1" failures="0" errors="0" skipped="0">'
+                            f'<testcase classname="{name}"/></testsuite>')
+            return path
+
+        for variant in ("ProdDebug", "ProdStaging", "ProdRelease", "QaDebug", "QaStaging", "QaRelease"):
+            for name in ("ContractTest", "ResolverMatrixTest"):
+                report("app", f"test{variant}UnitTest", f"qa.app.{name}")
+        for name in ("InspectorTest", "OverridesTest"):
+            report("app", "testQaDebugUnitTest", f"qa.app.{name}")
+        report("client", "test", "qa.client.ClientTest")
+        shared = report("shared", "jvmTest", "qa.shared.SharedProfileTest")
+        with self.assertRaises(FileNotFoundError):
+            verify_consumer_tests(self.root)
+        minimum = report("app", "testQaDebugUnitTest", "qa.app.MinSdkTest")
+        with patch("builtins.print") as message:
+            verify_consumer_tests(self.root)
+        message.assert_called_once_with("PASS 15 Android tests across 6 variants and 2 JVM tests", flush=True)
+        original = minimum.read_text()
+        for invalid in ("<testsuite/>", original.replace('tests="1"', 'tests="2"'),
+                        original.replace('skipped="0"', 'skipped="1"'),
+                        original.replace("/>", "><failure/></testcase>")):
+            minimum.write_text(invalid)
+            with self.assertRaises(ValueError):
+                verify_consumer_tests(self.root)
+        minimum.write_text(original)
+        shared.unlink()
+        with self.assertRaises(FileNotFoundError):
+            verify_consumer_tests(self.root)
