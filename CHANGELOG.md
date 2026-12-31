@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cache only the verified Android 34 and 35 [Robolectric SDKs](CONTRIBUTING.md#robolectric-sdks) for both Linux CI jobs. [#431](https://github.com/androidbroadcast/Featured/issues/431)
 - Share the SDK stage for the [offline Robolectric tests](CONTRIBUTING.md#robolectric-sdks) in AppMetrica, SharedPreferences and the Android sample. [#427](https://github.com/androidbroadcast/Featured/issues/427)
 - Keep the hosted API 35 test display awake, run device suites sequentially and verify the checkout activity has focus before reading the clipboard. [#425](https://github.com/androidbroadcast/Featured/issues/425)
 - Wait for the Android clipboard after the report preview closes and verify the first readable clip has exactly one item matching the review. [#423](https://github.com/androidbroadcast/Featured/issues/423)

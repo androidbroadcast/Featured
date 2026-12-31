@@ -50,7 +50,16 @@ the staged directory. Gradle can restore it from its dependency cache.
   :providers:sharedpreferences:testDebugUnitTest --rerun :sample:android-app:testDebugUnitTest --rerun
 ```
 
-On hosted runners the [preparation step](.github/scripts/prepare-robolectric.py)
+The two Linux CI jobs [restore the JDK 17 pair](.github/actions/robolectric-sdks/action.yml)
+independently of Gradle's dependency cache. Only pushes to `develop` or `main`
+can save it. Each job checks the exact file names against the catalog and verifies
+both SHA-256 digests before pointing Gradle at the temporary directory through
+`FEATURED_ROBOLECTRIC_SDK_DIR`. A damaged entry fails the job. When upgrading
+Robolectric, check the new JARs against Maven Central and update
+[the checksums](.github/actions/robolectric-sdks/jdk17.sha256) in the same PR.
+Changing the checksums selects a new cache key.
+
+On a cache miss the [preparation step](.github/scripts/prepare-robolectric.py)
 can retry SDK preparation after 30 and 120 seconds when Maven Central returns
 HTTP 429. This includes a rate-limited plugin marker that disables the repository
 before the SDK request. Other HTTP errors, build failures and test failures
