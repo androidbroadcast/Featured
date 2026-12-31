@@ -1,0 +1,23 @@
+Rename plain
+CodeHeap 'non-profiled nmethods': size=120032Kb used=28435Kb max_used=28594Kb free=91596Kb
+CodeHeap 'profiled nmethods': size=120028Kb used=92010Kb max_used=92846Kb free=28017Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2156Kb max_used=2288Kb free=3543Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Rename no-ir
+CodeHeap 'non-profiled nmethods': size=120032Kb used=43270Kb max_used=43270Kb free=76761Kb
+CodeHeap 'profiled nmethods': size=120028Kb used=112086Kb max_used=113325Kb free=7941Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2208Kb max_used=2304Kb free=3491Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Rename ir
+CodeHeap 'non-profiled nmethods': size=120032Kb used=45433Kb max_used=45433Kb free=74598Kb
+CodeHeap 'profiled nmethods': size=120028Kb used=113991Kb max_used=115088Kb free=6036Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2204Kb max_used=2308Kb free=3495Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0

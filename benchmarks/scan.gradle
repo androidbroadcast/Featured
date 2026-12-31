@@ -1,7 +1,7 @@
-// Diagnostics only. Time the published verification action without altering its inputs.
+// Diagnostics only. Time the published indexer and verifier without replacing either action.
 gradle.projectsEvaluated {
     def app = rootProject.project(':app')
-    app.tasks.named("verifyFeaturedKeysRelease").configure { task ->
+    app.tasks.named("indexFeaturedClasspathRelease").configure { task ->
         long start
         task.doFirst {
             def files = task.classpath.files
@@ -9,7 +9,12 @@ gradle.projectsEvaluated {
             start = System.nanoTime()
         }
         task.doLast {
-            println("VERIFICATION_NS=" + (System.nanoTime() - start))
+            println("INDEX_NS=" + (System.nanoTime() - start))
         }
+    }
+    app.tasks.named("verifyFeaturedKeysRelease").configure { task ->
+        long start
+        task.doFirst { start = System.nanoTime() }
+        task.doLast { println("VERIFICATION_NS=" + (System.nanoTime() - start)) }
     }
 }

@@ -1,0 +1,10 @@
+n,mode,round,total_ms,configuration_ms,execution_ms,compiled,kotlin_sum_ms,r8_ms,index_ms,verify_ms,configuration
+50,plain,1,20393,0,27386,1,1801,15197,,,reused
+50,plain,2,30499,0,45321,1,2560,23715,,,reused
+50,plain,3,26669,0,32492,1,2082,19787,,,reused
+50,no-ir,1,40001,3193,44565,9,4756,21980,223,12,stored
+50,no-ir,2,35987,5810,35509,9,4357,16921,171,22,stored
+50,no-ir,3,29882,3993,30852,9,3349,16187,272,15,stored
+50,ir,1,31402,2919,28677,9,2618,17294,196,13,stored
+50,ir,2,25438,2478,24824,9,1510,14911,111,8,stored
+50,ir,3,33015,2791,34148,9,3174,19384,154,6,stored
