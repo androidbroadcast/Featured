@@ -66,10 +66,33 @@ with `requireConfig()` or for all catalog Booleans in a producer with
 `featured { requireConfigByDefault() }`. Inline producer rules and a catalog entry cannot
 configure the same key. Use `allowModes` inside an application profile to enforce the final
 decision, including replacements from dependencies. Inspect `build/featured/<output>/policy.txt`
-or [compare two policy.json files](../docs/specs/2.0-alpha04/README.md#сравнение-двух-выходов).
-The [independent consumer](../integration/version-catalog/README.md) shows all three options.
+or [compare two reports](#compare-output-policies).
 
-### Isolated library tests (alpha04)
+### Compare output policies
+
+In the [standalone Android example](../integration/version-catalog/README.md),
+the [producer](../integration/version-catalog/flags/build.gradle.kts) requires bindings.
+The [production profile](../integration/version-catalog/app/build.gradle.kts) accepts
+only `FlagMode.FORCED_OFF` for `demo.banner` and `FlagMode.REMOTE` for `demo.rollout`.
+Omitting the catalog entry for the rollout fails the build. Leaving the banner
+local or forcing it on also fails before packaging.
+
+Build both variants from the example root. The paths in the comparison are
+relative to the module that owns the reports.
+
+```sh
+./gradlew :app:assembleDebug :app:assembleRelease
+./gradlew :app:compareFeaturedPolicies \
+  -Pfeatured.before=build/featured/debug/policy.json \
+  -Pfeatured.after=build/featured/release/policy.json
+```
+
+In `app/build/featured/comparison.txt`, `demo.banner` changes to `force(false)`.
+The rollout stays remote and the badge stays local. The report describes the
+selected policies. Use the [DEX checks](../docs/releases/2.0.0-rc01/r8.md) to
+verify what R8 removed from a minified app.
+
+### Isolated library tests
 
 The test runtime has its own bindings. Use `testImplementation(project(":catalog"))` if a catalog
 is otherwise available only to the application. A [reader](../integration/maven-local/reader/build.gradle.kts)
@@ -91,7 +114,7 @@ Without a selection, or when a key has no rule for that profile, the base mode a
 An absent catalog falls back to the declaration default in isolated tests, including for `requireConfig()`.
 A profile replaces the entire mode. With `force(false)` as the base and `profile("development") { local() }`,
 development tests can set either value using `testConfigValues`. A forced mode still rejects every write.
-See the [alpha03 workaround](../docs/specs/2.0-alpha03/integration.md#изолированные-тесты-в-alpha03) for the previous release.
+See the [reader test](../integration/version-catalog/reader/src/test/kotlin/demo/reader/ReaderTest.kt) for a consumer with an isolated development profile.
 
 ### Checking shared build logic
 

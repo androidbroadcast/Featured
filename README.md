@@ -152,9 +152,9 @@ featured {
 
 Debug uses the development profile and reads `checkout_enabled`. Release uses the base `force(false)`. A profile replaces the complete mode, including any remote key and resolver. See [catalog resolution and iOS/Desktop bindings](docs/specs/2.0/dsl.md). The build report at `app/build/featured/release/policy.txt` identifies the selected source for each flag.
 
-Use [`requireConfigByDefault()` and `allowModes`](docs/specs/2.0-alpha04/README.md#проверка-каталога-и-профиля)
+Use [`requireConfigByDefault()` and `allowModes`](featured-gradle-plugin/README.md#distributed-catalog)
 to catch missing entries and disallowed release decisions before packaging. The
-[`compareFeaturedPolicies` task](docs/specs/2.0-alpha04/README.md#сравнение-двух-выходов)
+[`compareFeaturedPolicies` task](featured-gradle-plugin/README.md#compare-output-policies)
 compares two previously built outputs by application key.
 
 ## How it works

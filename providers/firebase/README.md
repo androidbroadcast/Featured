@@ -19,9 +19,9 @@ fun adapterFor(sdk: FirebaseRemoteConfig) = FirebaseConfigValueProvider(sdk)
 4. Route activations through one adapter. After a coordinated external activation, call `adapter.reloadActive()`. The adapter cannot synchronize an arbitrary concurrent external SDK write. Closing Featured leaves the Firebase instance owned by the app. Snapshots read the retained map.
 5. Check `session.initializationError` and `UpdateResult.Failure`. A failed update alone leaves active memory untouched.
 
-In alpha03, cancelling the caller stops its wait immediately. Once the SDK has accepted an activation, its completion callback still captures and publishes the full map on success. A concurrent reload or another activation waits for that callback, even if the caller cancelled. Fetches remain independent. A failed SDK task or failed capture leaves the last published map intact. Use `reloadActive()` to reimport SDK state after a capture failure.
+Cancelling the caller stops its wait immediately. Once the SDK has accepted an activation, its completion callback still captures and publishes the full map on success. A concurrent reload or another activation waits for that callback, even if the caller cancelled. Fetches remain independent. A failed SDK task or failed capture leaves the last published map intact. Use `reloadActive()` to reimport SDK state after a capture failure.
 
-The alpha03 adapter coalesces pending notifications separately for each collector. A slow collector receives the union of up to 256 distinct remote keys in one batch. Beyond that limit, `PendingUpdate.keys == null` means the whole source may have changed. Treat it as relevant to every key. After delivery, the next batch tracks individual keys again. A notification never requests a fetch or activation from Featured.
+The adapter coalesces pending notifications separately for each collector. A slow collector receives the union of up to 256 distinct remote keys in one batch. Beyond that limit, `PendingUpdate.keys == null` means the whole source may have changed. Treat it as relevant to every key. After delivery, the next batch tracks individual keys again. A notification never requests a fetch or activation from Featured.
 
 ## Reproduce the checks
 

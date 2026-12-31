@@ -20,7 +20,7 @@ The first committed frame reads the current value synchronously. Changing the se
 
 Use `CompositionLocalProvider(LocalConfigValues provides values)` when passing values through a subtree. The owner creates and closes the session outside the collector. No collector fetches data.
 
-## Boolean flags in alpha03
+## Observe Boolean flags in a group
 
 With the matching generator and runtime, subscribe to the group and branch directly on
 the generated getter. If you use a custom provider, the initial and every subsequent
