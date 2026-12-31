@@ -1,0 +1,144 @@
+{
+  "tools": {
+    "agp": "9.2.1",
+    "kotlin": "2.4.21",
+    "proguard": "7.8.0",
+    "gradle": "9.4.1",
+    "buildTools": "37.0.0",
+    "java": "openjdk 17.0.21.1 2026-11-17"
+  },
+  "ir": false,
+  "producerBefore": {
+    "feature-android-1.0.aar": "50a434ae1a1e73f674b398b6122a18d834eca410ce161d7d5c959625c559eeae",
+    "feature-jvm-1.0.jar": "f1c18c6884374a0c871f970ab07e1218bcee0cdf9a7b9a645391eff8680a8876"
+  },
+  "producerAfter": {
+    "feature-android-1.0.aar": "50a434ae1a1e73f674b398b6122a18d834eca410ce161d7d5c959625c559eeae",
+    "feature-jvm-1.0.jar": "f1c18c6884374a0c871f970ab07e1218bcee0cdf9a7b9a645391eff8680a8876"
+  },
+  "version": "2.0.0-rc01",
+  "source": "Maven Central",
+  "verified": {
+    "alpha": {
+      "express": "false",
+      "gift": "dynamic",
+      "sha256": {
+        "app.apk": "daf0ab9c36c0c26ffd77a74d6f38fbb45914155603bd5a5603efacf55d173d61",
+        "app.aab": "7d2f283ebf4b8827aa557894b3bd84e9f6442126a8ad759a8267e23708e4d4c2",
+        "app.jar": "1c4977fef4797478fbb2ab1e2780601ce641f48c7dc659f368cc745819a58d23"
+      },
+      "apk": {
+        "dex": [
+          "classes.dex"
+        ],
+        "runtimeStatCalls": 0,
+        "markers": [
+          "FT_ECONOMY_3512",
+          "FT_GIFT_1945",
+          "FT_PREVIOUS_1749",
+          "FT_REGULAR_2076",
+          "FT_STANDARD_6321"
+        ]
+      },
+      "aab": {
+        "dex": [
+          "base/dex/classes.dex"
+        ],
+        "runtimeStatCalls": 0,
+        "markers": [
+          "FT_ECONOMY_3512",
+          "FT_GIFT_1945",
+          "FT_PREVIOUS_1749",
+          "FT_REGULAR_2076",
+          "FT_STANDARD_6321"
+        ]
+      }
+    },
+    "beta": {
+      "express": "true",
+      "gift": "dynamic",
+      "sha256": {
+        "app.apk": "642c4eb115236cc7eda4f20c2befee631fe0e049845c2ad502bf7cdd0cddede2",
+        "app.aab": "2c62f7fbfa1d5705d46b3382488095b2ab2ebd64b276a700e2b940f52e3ae283",
+        "app.jar": "0268b829b17ae91f3047d618c47069d09cfe0b3cf6455ef2951379771c9b0d2d"
+      },
+      "apk": {
+        "dex": [
+          "classes.dex"
+        ],
+        "runtimeStatCalls": 1,
+        "markers": [
+          "FT_DIAGNOSTIC_2194",
+          "FT_EXPRESS_8392",
+          "FT_GIFT_1945",
+          "FT_PREVIOUS_1749",
+          "FT_PRIORITY_8410",
+          "FT_REGULAR_2076",
+          "FT_ROLLOUT_9926"
+        ]
+      },
+      "aab": {
+        "dex": [
+          "base/dex/classes.dex"
+        ],
+        "runtimeStatCalls": 1,
+        "markers": [
+          "FT_DIAGNOSTIC_2194",
+          "FT_EXPRESS_8392",
+          "FT_GIFT_1945",
+          "FT_PREVIOUS_1749",
+          "FT_PRIORITY_8410",
+          "FT_REGULAR_2076",
+          "FT_ROLLOUT_9926"
+        ]
+      }
+    },
+    "control": {
+      "express": "dynamic",
+      "gift": "dynamic",
+      "sha256": {
+        "app.apk": "a801d9e8247dc0fcfaa16fb43e2b8910a094d03a5ddef73c56ab5a1106a18f75",
+        "app.aab": "640f4df4ddac87381da94298d4e986bab6dfc774dce8b3b728822e48642e14a5",
+        "app.jar": "0bedafb451378e50c882c9e78c9374f69a169adec0cca47504ade3d5be542e25"
+      },
+      "apk": {
+        "dex": [
+          "classes.dex"
+        ],
+        "runtimeStatCalls": 0,
+        "markers": [
+          "FT_ECONOMY_3512",
+          "FT_EXPRESS_8392",
+          "FT_GIFT_1945",
+          "FT_PREVIOUS_1749",
+          "FT_PRIORITY_8410",
+          "FT_REGULAR_2076",
+          "FT_ROLLOUT_9926",
+          "FT_STANDARD_6321"
+        ]
+      },
+      "aab": {
+        "dex": [
+          "base/dex/classes.dex"
+        ],
+        "runtimeStatCalls": 0,
+        "markers": [
+          "FT_ECONOMY_3512",
+          "FT_EXPRESS_8392",
+          "FT_GIFT_1945",
+          "FT_PREVIOUS_1749",
+          "FT_PRIORITY_8410",
+          "FT_REGULAR_2076",
+          "FT_ROLLOUT_9926",
+          "FT_STANDARD_6321"
+        ]
+      }
+    }
+  },
+  "configurationCacheReused": true,
+  "negativeCases": false,
+  "panel": false,
+  "simulatorExecuted": false,
+  "androidUnitTests": 14,
+  "androidDeviceExecuted": false
+}

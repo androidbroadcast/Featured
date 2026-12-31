@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Inspect real Android calls and paired DEX markers with Kotlin IR enabled and disabled in [standalone builds from Maven Central](docs/releases/2.0.0-rc01/r8.md). [#408](https://github.com/androidbroadcast/Featured/issues/408)
+
 ### Fixed
 
 - Cache and verify Robolectric’s native runtime separately so Android lint and unit tests can reuse the same POM and JAR when Central rate limits downloads. [#437](https://github.com/androidbroadcast/Featured/issues/437)
