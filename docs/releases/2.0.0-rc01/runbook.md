@@ -42,6 +42,16 @@ returned 404. The [release record](https://github.com/androidbroadcast/Featured/
 tracks subsequent observations. Maintain both marker POMs in Central and
 check the existing submission before considering any Portal retry.
 
+The first three attempts to publish the Swift asset timed out in the macOS
+queue without a runner or any executed steps. Before each retry, check the
+tag, archive checksum and existing drafts. The [fourth Swift job](https://github.com/androidbroadcast/Featured/actions/runs/52995472974/job/164128300698)
+reused the archive from preparation 52975107994. Central was never retried.
+The [public asset](https://github.com/androidbroadcast/Featured/releases/download/v2.0.0-rc01/FeaturedCore.xcframework.zip)
+matched the original byte for byte. The [GitHub prerelease](https://github.com/androidbroadcast/Featured/releases/tag/v2.0.0-rc01)
+went live at 17:21:19 UTC on 31 December 2026. Latest stayed at `v1.2.0`.
+A fresh SwiftPM consumer resolved the exact tag revision and successfully
+typechecked `import FeaturedCore` against the downloaded simulator library.
+
 ## Before publication
 
 1. Merge each prerequisite into `develop` through a reviewed diff and successful CI.
