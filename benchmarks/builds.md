@@ -96,7 +96,10 @@ series separately, even if the original exceeded the time budget.
 With `--order rotating`, each case shares one daemon across all three projects.
 Look for `compiler-clean.txt`, `compiler-noop.txt` and the corresponding files
 for the other requested cases in the size directory. These report the JVM's
-state after the last observation of each case. The rotation is diagnostic.
+state after the last observation of each case. The rotation balances positions
+within a round. It does not balance which project precedes each observation.
+Check [transitions between projects](results/2026-12-30/rc01.md#the-previous-project-affects-the-comparison)
+before comparing overall medians. The rotation is diagnostic.
 Keep the time budget on the separate project sessions.
 
 The `--large` control adds AppCompat and Material with their transitive graphs.

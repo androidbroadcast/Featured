@@ -1,0 +1,31 @@
+Rotating clean
+CodeHeap 'non-profiled nmethods': size=259296Kb used=259287Kb max_used=259295Kb free=8Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=256243Kb max_used=259292Kb free=3049Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2251Kb max_used=2370Kb free=3449Kb
+compilation: disabled (not enough contiguous free space left)
+stopped_count=5, restarted_count=4
+full_count=5
+
+Rotating noop
+CodeHeap 'non-profiled nmethods': size=259296Kb used=23278Kb max_used=23278Kb free=236017Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=40112Kb max_used=40112Kb free=219179Kb
+CodeHeap 'non-nmethods': size=5700Kb used=1685Kb max_used=1778Kb free=4014Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Rotating body
+CodeHeap 'non-profiled nmethods': size=259296Kb used=259295Kb max_used=259295Kb free=0Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=256132Kb max_used=259292Kb free=3159Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2156Kb max_used=2267Kb free=3543Kb
+compilation: disabled (not enough contiguous free space left)
+stopped_count=5, restarted_count=4
+full_count=5
+
+Rotating key
+CodeHeap 'non-profiled nmethods': size=259296Kb used=259296Kb max_used=259296Kb free=0Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=256965Kb max_used=259291Kb free=2326Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2235Kb max_used=2353Kb free=3464Kb
+compilation: disabled (not enough contiguous free space left)
+stopped_count=5, restarted_count=4
+full_count=5
