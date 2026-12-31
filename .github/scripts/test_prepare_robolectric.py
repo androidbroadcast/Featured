@@ -119,3 +119,74 @@ class SdkCacheTest(unittest.TestCase):
                 'sha1  old.jar\nsha2  other.jar']):
             with self.assertRaisesRegex(ValueError, "version catalog"):
                 sdk["expected_sdks"]()
+
+
+class NativeRepositoryTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = Path(folder.name) / "native"
+        self.path = Path("org/robolectric/nativeruntime-dist-compat/1.2.3")
+        self.target = self.repo / self.path
+        self.jar = self.target / "nativeruntime-dist-compat-1.2.3.jar"
+        self.pom = self.jar.with_suffix(".pom")
+        self.catalog = '[versions]\nrobolectricNative = "1.2.3"'
+        self.pins = "\n".join(f"{hashlib.sha256(p.suffix.encode()).hexdigest()}  {p.name}"
+                              for p in (self.pom, self.jar))
+
+    def download(self, command, *, check):
+        self.assertTrue(check)
+        self.assertEqual(command[0], "curl")
+        self.assertIn("--fail", command)
+        self.assertEqual(command[command.index("--retry") + 1], "2")
+        file = command[command.index("--output") + 1]
+        self.assertEqual(command[-1], f"https://repo.maven.apache.org/maven2/{self.path}/{file.name}")
+        file.write_bytes(file.suffix.encode())
+
+    def stage(self, restored, effect=None):
+        with patch.object(Path, "read_text", side_effect=[self.catalog, self.pins]), patch("builtins.print"):
+            with patch("subprocess.run", side_effect=effect or self.download) as run:
+                try:
+                    sdk["stage_native"](self.repo, restored)
+                finally:
+                    if restored:
+                        run.assert_not_called()
+        return run.call_count
+
+    def test_keep_both_original_maven_files_and_skip_network_on_cache_hit(self):
+        self.assertEqual(self.stage(False), 2)
+        self.assertEqual(set(self.target.iterdir()), {self.pom, self.jar})
+        self.stage(True)
+
+    def test_reject_broken_cache_without_contacting_central(self):
+        self.stage(False)
+        self.pom.write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            self.stage(True)
+        self.pom.write_bytes(b".pom")
+        self.jar.unlink()
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.stage(True)
+        self.jar.symlink_to(self.pom)
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            self.stage(True)
+
+    def test_reject_extra_versions_and_links_above_the_payloads(self):
+        self.stage(False)
+        self.target.with_name("9.0.0").mkdir()
+        with self.assertRaisesRegex(ValueError, "Unexpected native"):
+            self.stage(True)
+        self.target.with_name("9.0.0").rmdir()
+        actual = (self.repo / "org").rename(self.repo.parent / "other")
+        (self.repo / "org").symlink_to(actual, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "Unexpected native"):
+            self.stage(True)
+
+    def test_catalog_mismatch_or_failed_download_stops_staging(self):
+        self.catalog = self.catalog.replace("1.2.3", "1.2.4")
+        with self.assertRaisesRegex(ValueError, "version catalog"):
+            self.stage(False)
+        self.assertFalse(self.repo.exists())
+        self.catalog = self.catalog.replace("1.2.4", "1.2.3")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.stage(False, subprocess.CalledProcessError(22, "curl"))

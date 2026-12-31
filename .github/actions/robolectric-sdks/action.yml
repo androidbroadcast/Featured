@@ -1,5 +1,5 @@
-name: Stage the JDK 17 Robolectric SDKs
-description: Share only the two verified instrumented Android JARs across Linux jobs.
+name: Stage Robolectric test dependencies for JDK 17
+description: Verify the Android SDK pair and native test runtime in separate Linux caches.
 
 runs:
   using: composite
@@ -26,3 +26,23 @@ runs:
       with:
         path: ${{ runner.temp }}/featured-robolectric
         key: ${{ steps.sdk.outputs.cache-primary-key }}
+    - uses: actions/cache/restore@v6
+      id: native
+      with:
+        path: ${{ runner.temp }}/featured-robolectric-native
+        key: featured-robolectric-native-v1-${{ hashFiles('.github/actions/robolectric-sdks/native.sha256') }}
+    - name: Verify the native runtime and its Maven metadata
+      shell: bash
+      env:
+        RESTORED: ${{ steps.native.outputs.cache-hit }}
+      run: |
+        directory="$RUNNER_TEMP/featured-robolectric-native"
+        python3 -B .github/scripts/prepare-robolectric.py --native "$directory" "$RESTORED"
+        echo "FEATURED_ROBOLECTRIC_NATIVE_REPO=$directory" >> "$GITHUB_ENV"
+    - uses: actions/cache/save@v6
+      if: >-
+        steps.native.outputs.cache-hit != 'true' && github.event_name == 'push' &&
+        (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+      with:
+        path: ${{ runner.temp }}/featured-robolectric-native
+        key: ${{ steps.native.outputs.cache-primary-key }}

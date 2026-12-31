@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage Robolectric SDKs on hosted runners. Never retry a test failure."""
+"""Stage verified Robolectric dependencies on hosted Linux runners. Never retry a test failure."""
 import hashlib
 from pathlib import Path
 import re
@@ -36,21 +36,29 @@ def prepare():
     return result.returncode
 
 
-def expected_sdks():
+def versions():
     import tomllib
 
-    versions = tomllib.loads(Path("gradle/libs.versions.toml").read_text())["versions"]
-    names = {f"android-all-instrumented-{versions[key]}.jar" for key in ("robolectricSdk34", "robolectricSdk35")}
-    lines = Path(".github/actions/robolectric-sdks/jdk17.sha256").read_text().splitlines()
+    return tomllib.loads(Path("gradle/libs.versions.toml").read_text())["versions"]
+
+
+def checksums(filename, names):
+    lines = (Path(".github/actions/robolectric-sdks") / filename).read_text().splitlines()
     pins = {name: digest for digest, name in (line.split() for line in lines)}
-    if len(lines) != 2 or len(pins) != 2 or names != pins.keys():
-        raise ValueError("Update the JDK 17 SDK checksums to match the version catalog")
+    if len(lines) != len(names) or names != pins.keys():
+        raise ValueError(f"Update {filename} to match the version catalog")
     return pins
+
+
+def expected_sdks():
+    catalog = versions()
+    names = {f"android-all-instrumented-{catalog[key]}.jar" for key in ("robolectricSdk34", "robolectricSdk35")}
+    return checksums("jdk17.sha256", names)
 
 
 def verify(directory, pins):
     if directory.is_symlink() or {p.name for p in directory.iterdir()} != pins.keys():
-        raise ValueError(f"Unexpected Robolectric SDK files in {directory}")
+        raise ValueError(f"Unexpected Robolectric files in {directory}")
     for name, digest in pins.items():
         jar = directory / name
         if jar.is_symlink() or not jar.is_file():
@@ -74,8 +82,38 @@ def stage(cache, restored, source, pins):
     return 0
 
 
+def stage_native(repository, restored):
+    module = "nativeruntime-dist-compat"
+    version = versions()["robolectricNative"]
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+        raise ValueError(f"Invalid native runtime version: {version}")
+    pins = checksums("native.sha256", {f"{module}-{version}.{ext}" for ext in ("pom", "jar")})
+    path = Path("org", "robolectric", module, version)
+    target = repository / path
+    if not restored:
+        repository.mkdir()
+        target.mkdir(parents=True)
+        for name in pins:
+            # Retry only the download on transient HTTP failures (including 429).
+            url = f"https://repo.maven.apache.org/maven2/{path}/{name}"
+            subprocess.run(["curl", "--fail", "--silent", "--show-error", "--retry", "2", "--retry-delay", "30",
+                            "--connect-timeout", "15", "--max-time", "180", "--output", target / name, url],
+                           check=True)
+    # Reject extra versions, metadata and links before exposing any repository to Gradle.
+    parent = repository
+    for part in path.parts:
+        if parent.is_symlink() or set(parent.iterdir()) != {parent / part}:
+            raise ValueError(f"Unexpected native repository contents: {parent}")
+        parent = parent / part
+    verify(target, pins)
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 1:
         sys.exit(prepare())
+    if sys.argv[1] == "--native":
+        cache_dir, cache_hit = sys.argv[2:]
+        stage_native(Path(cache_dir), cache_hit == "true")
+        sys.exit(0)
     cache_dir, cache_hit = sys.argv[1:]
     sys.exit(stage(Path(cache_dir), cache_hit == "true", Path("build/robolectric"), expected_sdks()))
