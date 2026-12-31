@@ -69,9 +69,12 @@ The same jobs keep Robolectric's transitive native runtime in a separate
 [cache](.github/actions/robolectric-sdks/native.sha256). Android Lint needs
 the unit-test runtime when it generates a lint model, even before tests run.
 On a cold runner, curl downloads the original POM and JAR from Maven Central.
-It retries transient errors such as HTTP 429 at most twice, with a 30-second
-delay. On a hit, both files are verified again without a download. The same
-branch restrictions apply to saving either cache.
+Each file has up to two retries for transient errors, with a 30-second
+delay and a two-minute retry window. A transfer can take up to three
+minutes. Only a remaining HTTP 429 selects Google's mirror of Maven
+Central. Both sources must match the same SHA-256 pins. A corrupt file
+fails verification immediately. On a hit, both files are verified again
+without a download. The same branch restrictions apply to saving either cache.
 
 Only the hosted jobs set `FEATURED_ROBOLECTRIC_NATIVE_REPO`. Gradle uses
 that directory exclusively for `org.robolectric:nativeruntime-dist-compat`.

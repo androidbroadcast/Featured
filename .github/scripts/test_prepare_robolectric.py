@@ -134,14 +134,18 @@ class NativeRepositoryTest(unittest.TestCase):
         self.pins = "\n".join(f"{hashlib.sha256(p.suffix.encode()).hexdigest()}  {p.name}"
                               for p in (self.pom, self.jar))
 
-    def download(self, command, *, check):
-        self.assertTrue(check)
+    def download(self, command, *, stdout, text, timeout):
+        self.assertTrue(text)
+        self.assertEqual(stdout, subprocess.PIPE)
+        self.assertEqual(timeout, 315)
+        self.assertEqual(command[command.index("--retry-max-time") + 1], "120")
         self.assertEqual(command[0], "curl")
         self.assertIn("--fail", command)
         self.assertEqual(command[command.index("--retry") + 1], "2")
         file = command[command.index("--output") + 1]
         self.assertEqual(command[-1], f"https://repo.maven.apache.org/maven2/{self.path}/{file.name}")
         file.write_bytes(file.suffix.encode())
+        return subprocess.CompletedProcess(command, 0, "200")
 
     def stage(self, restored, effect=None):
         with patch.object(Path, "read_text", side_effect=[self.catalog, self.pins]), patch("builtins.print"):
@@ -157,6 +161,33 @@ class NativeRepositoryTest(unittest.TestCase):
         self.assertEqual(self.stage(False), 2)
         self.assertEqual(set(self.target.iterdir()), {self.pom, self.jar})
         self.stage(True)
+
+    def test_only_a_rate_limit_uses_the_mirror_even_if_curl_exits_zero(self):
+        def fetch(command, **kwargs):
+            if command[-1].endswith(".pom"):
+                return self.download(command, **kwargs)
+            if command[-1].startswith("https://repo.maven.apache.org/"):
+                return subprocess.CompletedProcess(command, 0, "429")
+            self.assertEqual(command[-1], f"https://maven-central.storage-download.googleapis.com/maven2/{self.path}/{self.jar.name}")
+            self.jar.write_bytes(b".jar")
+            return subprocess.CompletedProcess(command, 0, "200")
+
+        self.assertEqual(self.stage(False, fetch), 3)
+        self.stage(True)
+
+    def test_repeated_limit_stops_and_non_success_responses_are_rejected(self):
+        download = sdk["download_native"]
+        with patch("builtins.print"), patch("subprocess.run") as run:
+            run.return_value = subprocess.CompletedProcess([], 22, "429")
+            with self.assertRaisesRegex(RuntimeError, "All sources"):
+                download(self.path, self.jar)
+            self.assertEqual(run.call_count, 2)
+            for code, status, error in ((0, "302", ValueError), (22, "404", subprocess.CalledProcessError)):
+                run.reset_mock()
+                run.return_value = subprocess.CompletedProcess([], code, status)
+                with self.assertRaises(error):
+                    download(self.path, self.jar)
+                run.assert_called_once()
 
     def test_reject_broken_cache_without_contacting_central(self):
         self.stage(False)

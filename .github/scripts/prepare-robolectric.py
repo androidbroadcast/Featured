@@ -82,6 +82,29 @@ def stage(cache, restored, source, pins):
     return 0
 
 
+def download_native(path, output):
+    # A long Retry-After can outlive curl's per-request --max-time. Stop retries
+    # after two minutes and allow one final transfer to finish within three.
+    for origin in ("https://repo.maven.apache.org", "https://maven-central.storage-download.googleapis.com"):
+        url = f"{origin}/maven2/{path}"
+        print(f"Downloading {url}", flush=True)
+        result = subprocess.run(
+            ["curl", "--fail", "--silent", "--show-error", "--retry", "2", "--retry-delay", "30",
+             "--retry-max-time", "120", "--connect-timeout", "15", "--max-time", "180",
+             "--output", output, "--write-out", "%{http_code}", url],
+            stdout=subprocess.PIPE, text=True, timeout=315,
+        )
+        # curl can return exit code zero when Retry-After exceeds --retry-max-time.
+        if result.stdout == "429":
+            print(f"{origin} rate limited {path}", flush=True)
+            continue
+        result.check_returncode()
+        if result.stdout != "200":
+            raise ValueError(f"Unexpected HTTP {result.stdout} for {url}")
+        return
+    raise RuntimeError(f"All sources rate limited {path}")
+
+
 def stage_native(repository, restored):
     module = "nativeruntime-dist-compat"
     version = versions()["robolectricNative"]
@@ -94,11 +117,7 @@ def stage_native(repository, restored):
         repository.mkdir()
         target.mkdir(parents=True)
         for name in pins:
-            # Retry only the download on transient HTTP failures (including 429).
-            url = f"https://repo.maven.apache.org/maven2/{path}/{name}"
-            subprocess.run(["curl", "--fail", "--silent", "--show-error", "--retry", "2", "--retry-delay", "30",
-                            "--connect-timeout", "15", "--max-time", "180", "--output", target / name, url],
-                           check=True)
+            download_native(path / name, target / name)
     # Reject extra versions, metadata and links before exposing any repository to Gradle.
     parent = repository
     for part in path.parts:
