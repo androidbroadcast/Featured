@@ -14,9 +14,14 @@ cd Featured
 
 ## Running Tests
 
-Follow [AGENTS.md](AGENTS.md) for all gates. For a local 2.0 build, use the [isolated Maven Local workflow](docs/specs/2.0-alpha04/verification.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build, run the [standalone Android consumer](integration/version-catalog/README.md) against Maven Central with a fresh Gradle user home.
-
-The [alpha04 guide](docs/specs/2.0-alpha04/README.md) covers profiles, isolated tests, the override editor and policy comparison.
+Follow [AGENTS.md](AGENTS.md) for all gates. For the local development version,
+use the [isolated publication workflow](#check-the-20-publication-bundle).
+Validate both Gradle plugin markers, the IR plugin, Android variants and
+independent consumers before release. For the published candidate, use the
+[matching verification revision and a fresh Gradle home](docs/releases/2.0.0-rc01/consumers.md).
+The [three-profile guide](docs/getting-started.md) and
+[Android consumer](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog)
+use the release pins. The fixtures on `develop` follow its `VERSION_NAME`.
 Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiments](benchmarks/builds.md) for performance comparisons. Keep generated consumers outside the checkout.
 
 ```bash
@@ -189,7 +194,16 @@ installed, run the same preflight as the macOS consumer job. This command needs 
 repo=$(mktemp -d)
 python3 -B scripts/stage-publications.py --repo "$repo"
 python3 -B -m unittest discover -s scripts/tests -p test_publication.py
+./gradlew -p gradle/android-api-compat checkPublishedApi -PfeaturedApiRepo="$repo"
+python3 -B scripts/check-consumer.py --repo "$repo" --compatibility
+python3 -B scripts/verify-application-policies.py --repo "$repo" --negative --panel
+python3 -B scripts/verify-application-policies.py --repo "$repo" --ir
 ```
+
+For the [Apple checks](docs/releases/2.0.0-rc01/runbook.md#before-publication)
+use a Mac with Apple Silicon and the supported Xcode versions. For the
+[published binary check](docs/releases/2.0.0-rc01/r8.md), use the recorded
+revision and `--central`. The two modes have separate repository settings.
 
 [The allowlist](scripts/publication.py) selects ten projects and exactly 32 Maven coordinates.
 All use `VERSION_NAME` and group `dev.androidbroadcast.featured` unless specified below.
