@@ -44,7 +44,7 @@ dependencies {
     repeat(49) { implementation(project(":feature$it")) }
     implementation("androidx.activity:activity:${libs.versions.androidx.activity.get()}")
     implementation(libs.kotlinx.coroutines.android)
-    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-alpha01")
+    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-rc01")
 }
 
 featured {

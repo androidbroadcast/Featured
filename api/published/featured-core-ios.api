@@ -1,0 +1,290 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <Featured:core>
+open annotation class dev.androidbroadcast.featured/FeaturedConstant : kotlin/Annotation { // dev.androidbroadcast.featured/FeaturedConstant|null[0]
+    constructor <init>(kotlin/String) // dev.androidbroadcast.featured/FeaturedConstant.<init>|<init>(kotlin.String){}[0]
+
+    final val literal // dev.androidbroadcast.featured/FeaturedConstant.literal|{}literal[0]
+        final fun <get-literal>(): kotlin/String // dev.androidbroadcast.featured/FeaturedConstant.literal.<get-literal>|<get-literal>(){}[0]
+}
+
+open annotation class dev.androidbroadcast.featured/FeaturedInternalApi : kotlin/Annotation { // dev.androidbroadcast.featured/FeaturedInternalApi|null[0]
+    constructor <init>() // dev.androidbroadcast.featured/FeaturedInternalApi.<init>|<init>(){}[0]
+}
+
+open annotation class dev.androidbroadcast.featured/FeaturedKeys : kotlin/Annotation { // dev.androidbroadcast.featured/FeaturedKeys|null[0]
+    constructor <init>(kotlin/String, kotlin/Array<out kotlin/String>..., kotlin/Array<kotlin/String> = ...) // dev.androidbroadcast.featured/FeaturedKeys.<init>|<init>(kotlin.String;kotlin.Array<out|kotlin.String>...;kotlin.Array<kotlin.String>){}[0]
+
+    final val keys // dev.androidbroadcast.featured/FeaturedKeys.keys|{}keys[0]
+        final fun <get-keys>(): kotlin/Array<out kotlin/String> // dev.androidbroadcast.featured/FeaturedKeys.keys.<get-keys>|<get-keys>(){}[0]
+    final val owner // dev.androidbroadcast.featured/FeaturedKeys.owner|{}owner[0]
+        final fun <get-owner>(): kotlin/String // dev.androidbroadcast.featured/FeaturedKeys.owner.<get-owner>|<get-owner>(){}[0]
+    final val schema // dev.androidbroadcast.featured/FeaturedKeys.schema|{}schema[0]
+        final fun <get-schema>(): kotlin/Array<kotlin/String> // dev.androidbroadcast.featured/FeaturedKeys.schema.<get-schema>|<get-schema>(){}[0]
+}
+
+final enum class dev.androidbroadcast.featured/CandidateStatus : kotlin/Enum<dev.androidbroadcast.featured/CandidateStatus> { // dev.androidbroadcast.featured/CandidateStatus|null[0]
+    enum entry DISCONNECTED // dev.androidbroadcast.featured/CandidateStatus.DISCONNECTED|null[0]
+    enum entry ERROR // dev.androidbroadcast.featured/CandidateStatus.ERROR|null[0]
+    enum entry INVALID // dev.androidbroadcast.featured/CandidateStatus.INVALID|null[0]
+    enum entry MISSING // dev.androidbroadcast.featured/CandidateStatus.MISSING|null[0]
+    enum entry PRESENT // dev.androidbroadcast.featured/CandidateStatus.PRESENT|null[0]
+    enum entry UNUSED // dev.androidbroadcast.featured/CandidateStatus.UNUSED|null[0]
+
+    final val entries // dev.androidbroadcast.featured/CandidateStatus.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.androidbroadcast.featured/CandidateStatus> // dev.androidbroadcast.featured/CandidateStatus.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): dev.androidbroadcast.featured/CandidateStatus // dev.androidbroadcast.featured/CandidateStatus.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.androidbroadcast.featured/CandidateStatus> // dev.androidbroadcast.featured/CandidateStatus.values|values#static(){}[0]
+}
+
+final enum class dev.androidbroadcast.featured/Policy : kotlin/Enum<dev.androidbroadcast.featured/Policy> { // dev.androidbroadcast.featured/Policy|null[0]
+    enum entry AllOf // dev.androidbroadcast.featured/Policy.AllOf|null[0]
+    enum entry AnyOf // dev.androidbroadcast.featured/Policy.AnyOf|null[0]
+    enum entry DefaultOnly // dev.androidbroadcast.featured/Policy.DefaultOnly|null[0]
+    enum entry RemoteRequired // dev.androidbroadcast.featured/Policy.RemoteRequired|null[0]
+    enum entry Standard // dev.androidbroadcast.featured/Policy.Standard|null[0]
+
+    final val entries // dev.androidbroadcast.featured/Policy.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.androidbroadcast.featured/Policy> // dev.androidbroadcast.featured/Policy.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): dev.androidbroadcast.featured/Policy // dev.androidbroadcast.featured/Policy.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.androidbroadcast.featured/Policy> // dev.androidbroadcast.featured/Policy.values|values#static(){}[0]
+}
+
+final enum class dev.androidbroadcast.featured/Source : kotlin/Enum<dev.androidbroadcast.featured/Source> { // dev.androidbroadcast.featured/Source|null[0]
+    enum entry COMBINED // dev.androidbroadcast.featured/Source.COMBINED|null[0]
+    enum entry DEFAULT // dev.androidbroadcast.featured/Source.DEFAULT|null[0]
+    enum entry FORCED // dev.androidbroadcast.featured/Source.FORCED|null[0]
+    enum entry OVERRIDE // dev.androidbroadcast.featured/Source.OVERRIDE|null[0]
+    enum entry REMOTE // dev.androidbroadcast.featured/Source.REMOTE|null[0]
+
+    final val entries // dev.androidbroadcast.featured/Source.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.androidbroadcast.featured/Source> // dev.androidbroadcast.featured/Source.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): dev.androidbroadcast.featured/Source // dev.androidbroadcast.featured/Source.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.androidbroadcast.featured/Source> // dev.androidbroadcast.featured/Source.values|values#static(){}[0]
+}
+
+abstract fun interface dev.androidbroadcast.featured/RemoteValues { // dev.androidbroadcast.featured/RemoteValues|null[0]
+    abstract fun get(kotlin/String): kotlin/String? // dev.androidbroadcast.featured/RemoteValues.get|get(kotlin.String){}[0]
+}
+
+abstract fun interface dev.androidbroadcast.featured/StableValues : dev.androidbroadcast.featured/RemoteValues // dev.androidbroadcast.featured/StableValues|null[0]
+
+abstract interface dev.androidbroadcast.featured/LayerBinding { // dev.androidbroadcast.featured/LayerBinding|null[0]
+    abstract val state // dev.androidbroadcast.featured/LayerBinding.state|{}state[0]
+        abstract fun <get-state>(): kotlinx.coroutines.flow/StateFlow<dev.androidbroadcast.featured/Layer> // dev.androidbroadcast.featured/LayerBinding.state.<get-state>|<get-state>(){}[0]
+
+    abstract suspend fun prepare() // dev.androidbroadcast.featured/LayerBinding.prepare|prepare(){}[0]
+}
+
+abstract interface dev.androidbroadcast.featured/RemoteConfig { // dev.androidbroadcast.featured/RemoteConfig|null[0]
+    abstract val active // dev.androidbroadcast.featured/RemoteConfig.active|{}active[0]
+        abstract fun <get-active>(): kotlinx.coroutines.flow/StateFlow<dev.androidbroadcast.featured/RemoteValues> // dev.androidbroadcast.featured/RemoteConfig.active.<get-active>|<get-active>(){}[0]
+    open val updates // dev.androidbroadcast.featured/RemoteConfig.updates|{}updates[0]
+        open fun <get-updates>(): kotlinx.coroutines.flow/Flow<dev.androidbroadcast.featured/PendingUpdate> // dev.androidbroadcast.featured/RemoteConfig.updates.<get-updates>|<get-updates>(){}[0]
+
+    abstract suspend fun refresh(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured/RemoteConfig.refresh|refresh(){}[0]
+    open suspend fun activate(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured/RemoteConfig.activate|activate(){}[0]
+    open suspend fun fetch(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured/RemoteConfig.fetch|fetch(){}[0]
+    open suspend fun initialize() // dev.androidbroadcast.featured/RemoteConfig.initialize|initialize(){}[0]
+}
+
+sealed interface dev.androidbroadcast.featured/ConfigReader { // dev.androidbroadcast.featured/ConfigReader|null[0]
+    abstract fun <#A1: kotlin/Any> inspect(dev.androidbroadcast.featured/ConfigParam<#A1>): dev.androidbroadcast.featured/ConfigValue<#A1> // dev.androidbroadcast.featured/ConfigReader.inspect|inspect(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+    open fun <#A1: kotlin/Any> defaultValue(dev.androidbroadcast.featured/ConfigParam<#A1>): #A1 // dev.androidbroadcast.featured/ConfigReader.defaultValue|defaultValue(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+    open fun <#A1: kotlin/Any> get(dev.androidbroadcast.featured/ConfigParam<#A1>): #A1 // dev.androidbroadcast.featured/ConfigReader.get|get(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+}
+
+sealed interface dev.androidbroadcast.featured/UpdateResult { // dev.androidbroadcast.featured/UpdateResult|null[0]
+    final class Failure : dev.androidbroadcast.featured/UpdateResult { // dev.androidbroadcast.featured/UpdateResult.Failure|null[0]
+        constructor <init>(kotlin/Throwable) // dev.androidbroadcast.featured/UpdateResult.Failure.<init>|<init>(kotlin.Throwable){}[0]
+
+        final val cause // dev.androidbroadcast.featured/UpdateResult.Failure.cause|{}cause[0]
+            final fun <get-cause>(): kotlin/Throwable // dev.androidbroadcast.featured/UpdateResult.Failure.cause.<get-cause>|<get-cause>(){}[0]
+
+        final fun component1(): kotlin/Throwable // dev.androidbroadcast.featured/UpdateResult.Failure.component1|component1(){}[0]
+        final fun copy(kotlin/Throwable = ...): dev.androidbroadcast.featured/UpdateResult.Failure // dev.androidbroadcast.featured/UpdateResult.Failure.copy|copy(kotlin.Throwable){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.androidbroadcast.featured/UpdateResult.Failure.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.androidbroadcast.featured/UpdateResult.Failure.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.androidbroadcast.featured/UpdateResult.Failure.toString|toString(){}[0]
+    }
+
+    final object NoChanges : dev.androidbroadcast.featured/UpdateResult { // dev.androidbroadcast.featured/UpdateResult.NoChanges|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.androidbroadcast.featured/UpdateResult.NoChanges.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.androidbroadcast.featured/UpdateResult.NoChanges.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.androidbroadcast.featured/UpdateResult.NoChanges.toString|toString(){}[0]
+    }
+
+    final object Success : dev.androidbroadcast.featured/UpdateResult { // dev.androidbroadcast.featured/UpdateResult.Success|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.androidbroadcast.featured/UpdateResult.Success.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.androidbroadcast.featured/UpdateResult.Success.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.androidbroadcast.featured/UpdateResult.Success.toString|toString(){}[0]
+    }
+}
+
+abstract class <#A: kotlin/Any> dev.androidbroadcast.featured/ConfigGroup { // dev.androidbroadcast.featured/ConfigGroup|null[0]
+    constructor <init>(kotlin/Function1<dev.androidbroadcast.featured/ConfigSnapshot, #A>, kotlin/Function0<kotlin.collections/List<dev.androidbroadcast.featured/ConfigParam<*>>>) // dev.androidbroadcast.featured/ConfigGroup.<init>|<init>(kotlin.Function1<dev.androidbroadcast.featured.ConfigSnapshot,1:0>;kotlin.Function0<kotlin.collections.List<dev.androidbroadcast.featured.ConfigParam<*>>>){}[0]
+
+    abstract class Snapshot : dev.androidbroadcast.featured/ConfigReader { // dev.androidbroadcast.featured/ConfigGroup.Snapshot|null[0]
+        constructor <init>(dev.androidbroadcast.featured/ConfigSnapshot) // dev.androidbroadcast.featured/ConfigGroup.Snapshot.<init>|<init>(dev.androidbroadcast.featured.ConfigSnapshot){}[0]
+
+        open fun <#A2: kotlin/Any> defaultValue(dev.androidbroadcast.featured/ConfigParam<#A2>): #A2 // dev.androidbroadcast.featured/ConfigGroup.Snapshot.defaultValue|defaultValue(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+        open fun <#A2: kotlin/Any> get(dev.androidbroadcast.featured/ConfigParam<#A2>): #A2 // dev.androidbroadcast.featured/ConfigGroup.Snapshot.get|get(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+        open fun <#A2: kotlin/Any> inspect(dev.androidbroadcast.featured/ConfigParam<#A2>): dev.androidbroadcast.featured/ConfigValue<#A2> // dev.androidbroadcast.featured/ConfigGroup.Snapshot.inspect|inspect(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+    }
+}
+
+final class <#A: kotlin/Any> dev.androidbroadcast.featured/ConfigParam { // dev.androidbroadcast.featured/ConfigParam|null[0]
+    final val defaultValue // dev.androidbroadcast.featured/ConfigParam.defaultValue|{}defaultValue[0]
+        final fun <get-defaultValue>(): #A // dev.androidbroadcast.featured/ConfigParam.defaultValue.<get-defaultValue>|<get-defaultValue>(){}[0]
+    final val key // dev.androidbroadcast.featured/ConfigParam.key|{}key[0]
+        final fun <get-key>(): kotlin/String // dev.androidbroadcast.featured/ConfigParam.key.<get-key>|<get-key>(){}[0]
+}
+
+final class <#A: kotlin/Any> dev.androidbroadcast.featured/ConfigValue { // dev.androidbroadcast.featured/ConfigValue|null[0]
+    constructor <init>(#A, dev.androidbroadcast.featured/Source, dev.androidbroadcast.featured/CandidateStatus = ...) // dev.androidbroadcast.featured/ConfigValue.<init>|<init>(1:0;dev.androidbroadcast.featured.Source;dev.androidbroadcast.featured.CandidateStatus){}[0]
+
+    final val candidate // dev.androidbroadcast.featured/ConfigValue.candidate|{}candidate[0]
+        final fun <get-candidate>(): dev.androidbroadcast.featured/CandidateStatus // dev.androidbroadcast.featured/ConfigValue.candidate.<get-candidate>|<get-candidate>(){}[0]
+    final val source // dev.androidbroadcast.featured/ConfigValue.source|{}source[0]
+        final fun <get-source>(): dev.androidbroadcast.featured/Source // dev.androidbroadcast.featured/ConfigValue.source.<get-source>|<get-source>(){}[0]
+    final val value // dev.androidbroadcast.featured/ConfigValue.value|{}value[0]
+        final fun <get-value>(): #A // dev.androidbroadcast.featured/ConfigValue.value.<get-value>|<get-value>(){}[0]
+
+    final fun component1(): #A // dev.androidbroadcast.featured/ConfigValue.component1|component1(){}[0]
+    final fun component2(): dev.androidbroadcast.featured/Source // dev.androidbroadcast.featured/ConfigValue.component2|component2(){}[0]
+    final fun component3(): dev.androidbroadcast.featured/CandidateStatus // dev.androidbroadcast.featured/ConfigValue.component3|component3(){}[0]
+    final fun copy(#A = ..., dev.androidbroadcast.featured/Source = ..., dev.androidbroadcast.featured/CandidateStatus = ...): dev.androidbroadcast.featured/ConfigValue<#A> // dev.androidbroadcast.featured/ConfigValue.copy|copy(1:0;dev.androidbroadcast.featured.Source;dev.androidbroadcast.featured.CandidateStatus){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.androidbroadcast.featured/ConfigValue.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.androidbroadcast.featured/ConfigValue.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.androidbroadcast.featured/ConfigValue.toString|toString(){}[0]
+}
+
+final class dev.androidbroadcast.featured/ConfigSnapshot : dev.androidbroadcast.featured/ConfigReader { // dev.androidbroadcast.featured/ConfigSnapshot|null[0]
+    final fun <#A1: kotlin/Any> inspect(dev.androidbroadcast.featured/ConfigParam<#A1>): dev.androidbroadcast.featured/ConfigValue<#A1> // dev.androidbroadcast.featured/ConfigSnapshot.inspect|inspect(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+}
+
+final class dev.androidbroadcast.featured/ConfigValues : dev.androidbroadcast.featured/ConfigReader { // dev.androidbroadcast.featured/ConfigValues|null[0]
+    final val binding // dev.androidbroadcast.featured/ConfigValues.binding|{}binding[0]
+        final fun <get-binding>(): dev.androidbroadcast.featured/LayerBinding? // dev.androidbroadcast.featured/ConfigValues.binding.<get-binding>|<get-binding>(){}[0]
+
+    final fun <#A1: kotlin/Any> inspect(dev.androidbroadcast.featured/ConfigParam<#A1>): dev.androidbroadcast.featured/ConfigValue<#A1> // dev.androidbroadcast.featured/ConfigValues.inspect|inspect(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any> observe(dev.androidbroadcast.featured/ConfigParam<#A1>): kotlinx.coroutines.flow/Flow<#A1> // dev.androidbroadcast.featured/ConfigValues.observe|observe(dev.androidbroadcast.featured.ConfigParam<0:0>){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any> snapshots(dev.androidbroadcast.featured/ConfigGroup<#A1>): kotlinx.coroutines.flow/Flow<#A1> // dev.androidbroadcast.featured/ConfigValues.snapshots|snapshots(dev.androidbroadcast.featured.ConfigGroup<0:0>){0§<kotlin.Any>}[0]
+    final fun diagnosticFrame(kotlin.collections/List<dev.androidbroadcast.featured/ConfigParam<*>>): dev.androidbroadcast.featured/DiagnosticFrame // dev.androidbroadcast.featured/ConfigValues.diagnosticFrame|diagnosticFrame(kotlin.collections.List<dev.androidbroadcast.featured.ConfigParam<*>>){}[0]
+    final fun inspectAll(kotlin.collections/List<dev.androidbroadcast.featured/ConfigParam<*>>): kotlin.collections/List<dev.androidbroadcast.featured/ConfigValue<*>> // dev.androidbroadcast.featured/ConfigValues.inspectAll|inspectAll(kotlin.collections.List<dev.androidbroadcast.featured.ConfigParam<*>>){}[0]
+    final fun observeDiagnostics(kotlin.collections/List<dev.androidbroadcast.featured/ConfigParam<*>>): kotlinx.coroutines.flow/Flow<dev.androidbroadcast.featured/DiagnosticFrame> // dev.androidbroadcast.featured/ConfigValues.observeDiagnostics|observeDiagnostics(kotlin.collections.List<dev.androidbroadcast.featured.ConfigParam<*>>){}[0]
+    final fun observeInspections(kotlin.collections/List<dev.androidbroadcast.featured/ConfigParam<*>>): kotlinx.coroutines.flow/Flow<kotlin.collections/List<dev.androidbroadcast.featured/ConfigValue<*>>> // dev.androidbroadcast.featured/ConfigValues.observeInspections|observeInspections(kotlin.collections.List<dev.androidbroadcast.featured.ConfigParam<*>>){}[0]
+    final fun requireOpen() // dev.androidbroadcast.featured/ConfigValues.requireOpen|requireOpen(){}[0]
+    final suspend fun <#A1: kotlin/Any> snapshot(dev.androidbroadcast.featured/ConfigGroup<#A1>): #A1 // dev.androidbroadcast.featured/ConfigValues.snapshot|snapshot(dev.androidbroadcast.featured.ConfigGroup<0:0>){0§<kotlin.Any>}[0]
+    final suspend fun snapshot(): dev.androidbroadcast.featured/ConfigSnapshot // dev.androidbroadcast.featured/ConfigValues.snapshot|snapshot(){}[0]
+
+    final object Companion { // dev.androidbroadcast.featured/ConfigValues.Companion|null[0]
+        final fun isolated(dev.androidbroadcast.featured/LayerBinding): dev.androidbroadcast.featured/ConfigValues // dev.androidbroadcast.featured/ConfigValues.Companion.isolated|isolated(dev.androidbroadcast.featured.LayerBinding){}[0]
+    }
+}
+
+final class dev.androidbroadcast.featured/DiagnosticFrame { // dev.androidbroadcast.featured/DiagnosticFrame|null[0]
+    constructor <init>(kotlin.collections/List<dev.androidbroadcast.featured/Resolution>, dev.androidbroadcast.featured/Layer?, kotlin/Boolean, kotlin/Boolean, kotlin/Boolean) // dev.androidbroadcast.featured/DiagnosticFrame.<init>|<init>(kotlin.collections.List<dev.androidbroadcast.featured.Resolution>;dev.androidbroadcast.featured.Layer?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final val connected // dev.androidbroadcast.featured/DiagnosticFrame.connected|{}connected[0]
+        final fun <get-connected>(): kotlin/Boolean // dev.androidbroadcast.featured/DiagnosticFrame.connected.<get-connected>|<get-connected>(){}[0]
+    final val initializationFailed // dev.androidbroadcast.featured/DiagnosticFrame.initializationFailed|{}initializationFailed[0]
+        final fun <get-initializationFailed>(): kotlin/Boolean // dev.androidbroadcast.featured/DiagnosticFrame.initializationFailed.<get-initializationFailed>|<get-initializationFailed>(){}[0]
+    final val layer // dev.androidbroadcast.featured/DiagnosticFrame.layer|{}layer[0]
+        final fun <get-layer>(): dev.androidbroadcast.featured/Layer? // dev.androidbroadcast.featured/DiagnosticFrame.layer.<get-layer>|<get-layer>(){}[0]
+    final val rows // dev.androidbroadcast.featured/DiagnosticFrame.rows|{}rows[0]
+        final fun <get-rows>(): kotlin.collections/List<dev.androidbroadcast.featured/Resolution> // dev.androidbroadcast.featured/DiagnosticFrame.rows.<get-rows>|<get-rows>(){}[0]
+    final val stable // dev.androidbroadcast.featured/DiagnosticFrame.stable|{}stable[0]
+        final fun <get-stable>(): kotlin/Boolean // dev.androidbroadcast.featured/DiagnosticFrame.stable.<get-stable>|<get-stable>(){}[0]
+
+    final fun component1(): kotlin.collections/List<dev.androidbroadcast.featured/Resolution> // dev.androidbroadcast.featured/DiagnosticFrame.component1|component1(){}[0]
+    final fun component2(): dev.androidbroadcast.featured/Layer? // dev.androidbroadcast.featured/DiagnosticFrame.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // dev.androidbroadcast.featured/DiagnosticFrame.component3|component3(){}[0]
+    final fun component4(): kotlin/Boolean // dev.androidbroadcast.featured/DiagnosticFrame.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // dev.androidbroadcast.featured/DiagnosticFrame.component5|component5(){}[0]
+    final fun copy(kotlin.collections/List<dev.androidbroadcast.featured/Resolution> = ..., dev.androidbroadcast.featured/Layer? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): dev.androidbroadcast.featured/DiagnosticFrame // dev.androidbroadcast.featured/DiagnosticFrame.copy|copy(kotlin.collections.List<dev.androidbroadcast.featured.Resolution>;dev.androidbroadcast.featured.Layer?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.androidbroadcast.featured/DiagnosticFrame.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.androidbroadcast.featured/DiagnosticFrame.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.androidbroadcast.featured/DiagnosticFrame.toString|toString(){}[0]
+}
+
+final class dev.androidbroadcast.featured/FeatureFlag { // dev.androidbroadcast.featured/FeatureFlag|null[0]
+    constructor <init>(dev.androidbroadcast.featured/ConfigParam<kotlin/Boolean>) // dev.androidbroadcast.featured/FeatureFlag.<init>|<init>(dev.androidbroadcast.featured.ConfigParam<kotlin.Boolean>){}[0]
+}
+
+final class dev.androidbroadcast.featured/Featured : kotlin/AutoCloseable { // dev.androidbroadcast.featured/Featured|null[0]
+    final val configValues // dev.androidbroadcast.featured/Featured.configValues|{}configValues[0]
+        final fun <get-configValues>(): dev.androidbroadcast.featured/ConfigValues // dev.androidbroadcast.featured/Featured.configValues.<get-configValues>|<get-configValues>(){}[0]
+    final val initializationError // dev.androidbroadcast.featured/Featured.initializationError|{}initializationError[0]
+        final fun <get-initializationError>(): kotlin/Throwable? // dev.androidbroadcast.featured/Featured.initializationError.<get-initializationError>|<get-initializationError>(){}[0]
+    final val updates // dev.androidbroadcast.featured/Featured.updates|{}updates[0]
+        final fun <get-updates>(): kotlinx.coroutines.flow/Flow<dev.androidbroadcast.featured/PendingUpdate> // dev.androidbroadcast.featured/Featured.updates.<get-updates>|<get-updates>(){}[0]
+
+    final fun close() // dev.androidbroadcast.featured/Featured.close|close(){}[0]
+    final suspend fun activate(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured/Featured.activate|activate(){}[0]
+    final suspend fun fetch(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured/Featured.fetch|fetch(){}[0]
+    final suspend fun refresh(): dev.androidbroadcast.featured/UpdateResult // dev.androidbroadcast.featured/Featured.refresh|refresh(){}[0]
+
+    final object Companion { // dev.androidbroadcast.featured/Featured.Companion|null[0]
+        final suspend fun create(kotlin/Function1<dev.androidbroadcast.featured/FeaturedBuilder, kotlin/Unit> = ...): dev.androidbroadcast.featured/Featured // dev.androidbroadcast.featured/Featured.Companion.create|create(kotlin.Function1<dev.androidbroadcast.featured.FeaturedBuilder,kotlin.Unit>){}[0]
+    }
+}
+
+final class dev.androidbroadcast.featured/FeaturedBuilder { // dev.androidbroadcast.featured/FeaturedBuilder|null[0]
+    final fun bind(dev.androidbroadcast.featured/LayerBinding) // dev.androidbroadcast.featured/FeaturedBuilder.bind|bind(dev.androidbroadcast.featured.LayerBinding){}[0]
+    final fun provider(dev.androidbroadcast.featured/RemoteConfig) // dev.androidbroadcast.featured/FeaturedBuilder.provider|provider(dev.androidbroadcast.featured.RemoteConfig){}[0]
+}
+
+final class dev.androidbroadcast.featured/Layer { // dev.androidbroadcast.featured/Layer|null[0]
+    constructor <init>(kotlin.collections/Map<kotlin/String, kotlin/String>) // dev.androidbroadcast.featured/Layer.<init>|<init>(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+}
+
+final class dev.androidbroadcast.featured/PendingUpdate { // dev.androidbroadcast.featured/PendingUpdate|null[0]
+    constructor <init>(kotlin.collections/Set<kotlin/String>? = ...) // dev.androidbroadcast.featured/PendingUpdate.<init>|<init>(kotlin.collections.Set<kotlin.String>?){}[0]
+
+    final val keys // dev.androidbroadcast.featured/PendingUpdate.keys|{}keys[0]
+        final fun <get-keys>(): kotlin.collections/Set<kotlin/String>? // dev.androidbroadcast.featured/PendingUpdate.keys.<get-keys>|<get-keys>(){}[0]
+
+    final fun component1(): kotlin.collections/Set<kotlin/String>? // dev.androidbroadcast.featured/PendingUpdate.component1|component1(){}[0]
+    final fun copy(kotlin.collections/Set<kotlin/String>? = ...): dev.androidbroadcast.featured/PendingUpdate // dev.androidbroadcast.featured/PendingUpdate.copy|copy(kotlin.collections.Set<kotlin.String>?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.androidbroadcast.featured/PendingUpdate.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.androidbroadcast.featured/PendingUpdate.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.androidbroadcast.featured/PendingUpdate.toString|toString(){}[0]
+}
+
+final class dev.androidbroadcast.featured/Resolution { // dev.androidbroadcast.featured/Resolution|null[0]
+    constructor <init>(dev.androidbroadcast.featured/ConfigValue<*>, dev.androidbroadcast.featured/ConfigValue<*>, kotlin/Any?) // dev.androidbroadcast.featured/Resolution.<init>|<init>(dev.androidbroadcast.featured.ConfigValue<*>;dev.androidbroadcast.featured.ConfigValue<*>;kotlin.Any?){}[0]
+
+    final val automatic // dev.androidbroadcast.featured/Resolution.automatic|{}automatic[0]
+        final fun <get-automatic>(): dev.androidbroadcast.featured/ConfigValue<*> // dev.androidbroadcast.featured/Resolution.automatic.<get-automatic>|<get-automatic>(){}[0]
+    final val candidate // dev.androidbroadcast.featured/Resolution.candidate|{}candidate[0]
+        final fun <get-candidate>(): kotlin/Any? // dev.androidbroadcast.featured/Resolution.candidate.<get-candidate>|<get-candidate>(){}[0]
+    final val reading // dev.androidbroadcast.featured/Resolution.reading|{}reading[0]
+        final fun <get-reading>(): dev.androidbroadcast.featured/ConfigValue<*> // dev.androidbroadcast.featured/Resolution.reading.<get-reading>|<get-reading>(){}[0]
+
+    final fun component1(): dev.androidbroadcast.featured/ConfigValue<*> // dev.androidbroadcast.featured/Resolution.component1|component1(){}[0]
+    final fun component2(): dev.androidbroadcast.featured/ConfigValue<*> // dev.androidbroadcast.featured/Resolution.component2|component2(){}[0]
+    final fun component3(): kotlin/Any? // dev.androidbroadcast.featured/Resolution.component3|component3(){}[0]
+    final fun copy(dev.androidbroadcast.featured/ConfigValue<*> = ..., dev.androidbroadcast.featured/ConfigValue<*> = ..., kotlin/Any? = ...): dev.androidbroadcast.featured/Resolution // dev.androidbroadcast.featured/Resolution.copy|copy(dev.androidbroadcast.featured.ConfigValue<*>;dev.androidbroadcast.featured.ConfigValue<*>;kotlin.Any?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.androidbroadcast.featured/Resolution.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.androidbroadcast.featured/Resolution.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.androidbroadcast.featured/Resolution.toString|toString(){}[0]
+}
+
+final val dev.androidbroadcast.featured/remoteKey // dev.androidbroadcast.featured/remoteKey|@dev.androidbroadcast.featured.ConfigParam<*>{}remoteKey[0]
+    final fun (dev.androidbroadcast.featured/ConfigParam<*>).<get-remoteKey>(): kotlin/String? // dev.androidbroadcast.featured/remoteKey.<get-remoteKey>|<get-remoteKey>@dev.androidbroadcast.featured.ConfigParam<*>(){}[0]
+
+final fun (dev.androidbroadcast.featured/ConfigGroup<*>).dev.androidbroadcast.featured/parameters(): kotlin.collections/List<dev.androidbroadcast.featured/ConfigParam<*>> // dev.androidbroadcast.featured/parameters|parameters@dev.androidbroadcast.featured.ConfigGroup<*>(){}[0]
+final fun (dev.androidbroadcast.featured/ConfigParam<*>).dev.androidbroadcast.featured/requireMutable() // dev.androidbroadcast.featured/requireMutable|requireMutable@dev.androidbroadcast.featured.ConfigParam<*>(){}[0]
+final fun (dev.androidbroadcast.featured/ConfigParam<*>).dev.androidbroadcast.featured/resolverPolicy(): dev.androidbroadcast.featured/Policy // dev.androidbroadcast.featured/resolverPolicy|resolverPolicy@dev.androidbroadcast.featured.ConfigParam<*>(){}[0]
+final fun (dev.androidbroadcast.featured/FeatureFlag).dev.androidbroadcast.featured/parameter(): dev.androidbroadcast.featured/ConfigParam<kotlin/Boolean> // dev.androidbroadcast.featured/parameter|parameter@dev.androidbroadcast.featured.FeatureFlag(){}[0]
+final fun <#A: kotlin/Any> dev.androidbroadcast.featured/generatedParam(kotlin/String, #A, #A = ..., kotlin/String? = ..., dev.androidbroadcast.featured/Policy = ..., #A? = ...): dev.androidbroadcast.featured/ConfigParam<#A> // dev.androidbroadcast.featured/generatedParam|generatedParam(kotlin.String;0:0;0:0;kotlin.String?;dev.androidbroadcast.featured.Policy;0:0?){0§<kotlin.Any>}[0]
+final fun dev.androidbroadcast.featured/activeValues(kotlin.collections/Map<kotlin/String, kotlin/String>): dev.androidbroadcast.featured/StableValues // dev.androidbroadcast.featured/activeValues|activeValues(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]

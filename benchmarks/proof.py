@@ -2,25 +2,23 @@
 """Check direct Kotlin calls and DEX instructions independently of benchmark timings."""
 import argparse
 import csv
-import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
+import sys
 import zipfile
 
 from builds import APK, ASSEMBLE, build, isolated, keys, sizes
-from fixture import LIBS, MODES, prepare
+from fixture import LIBS, MODES, ROOT, options as fixture_options, prepare
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from android_dex import STRING_OPERAND, dex_instructions, find_dexdump
+from android_r8 import OPCODE
 
 GUARDED = "PROBE_GUARDED_4287"
 ALWAYS = "PROBE_ALWAYS_8146"
 DYNAMIC = "PROBE_DYNAMIC_3901"
 FALLBACK = "PROBE_FALLBACK_7734"
-
-
-def dexdump():
-    sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
-    return sdk / "build-tools" / "37.0.0" / "dexdump"
 
 
 def compiled_output(project):
@@ -40,20 +38,16 @@ def markers(apk, evidence):
     # Parse every DEX separately, so a multidex app or an inline relocation cannot
     # hide a surviving marker. Do not rely on class names in the obfuscation map.
     found = set()
-    with zipfile.ZipFile(apk) as archive, evidence.open("w") as log:
-        dex = [entry for entry in archive.namelist() if re.fullmatch(r"classes\d*\.dex", entry)]
-        if not dex:
-            raise ValueError(f"No DEX in {apk}")
-        for name in dex:
-            part = evidence.with_suffix(".dex")
-            part.write_bytes(archive.read(name))
-            output = subprocess.check_output([dexdump(), "-d", part], text=True, errors="replace")
-            part.unlink()
-            for line in output.splitlines():
-                match = re.search(r'const-string(?:/jumbo)?\s+v\d+, "(PROBE_[A-Z]+_\d+)"', line)
-                if match:
-                    log.write(f"{name} {line}\n")
-                    found.add(match.group(1))
+    probes = {value.encode("ascii"): value for value in (ALWAYS, GUARDED, DYNAMIC, FALLBACK)}
+    with evidence.open("w") as log:
+        for name, lines in dex_instructions(apk, find_dexdump(), OPCODE.match):
+            for line in lines:
+                operand = STRING_OPERAND.fullmatch(line.rstrip(b"\r\n"), OPCODE.match(line).end())
+                if not operand:
+                    raise ValueError(f"Malformed const-string in {apk}!/{name}: {line[:160]!r}")
+                if operand[2] in probes:
+                    log.write(f"{name} {line.decode('ascii')}")
+                    found.add(probes[operand[2]])
     if not {ALWAYS, DYNAMIC} <= found:
         raise ValueError(f"Missing positive controls in {apk}: {found}")
     return found
@@ -76,9 +70,9 @@ def inspect(project, label, out, n):
     if callback != (mode == "no-ir" or label in ("enabled", "unguarded")):
         raise ValueError(f"Unexpected call to guardedPath in {label}")
     found = markers(project / APK, out / f"{label}.dex.txt")
-    if (GUARDED in found) != callback or (FALLBACK in found) != (mode != "plain"):
+    if (GUARDED in found) != (label in ("enabled", "unguarded")) or (FALLBACK in found) != (mode != "plain"):
         raise ValueError(f"Unexpected DEX in {label}: {found}")
-    if label in ("ir", "restored"):
+    if label in (*MODES, "restored"):
         require_removed(found)
     if label == "unguarded":
         try:
@@ -98,6 +92,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--sizes", type=int, nargs="+", choices=(10, 50, 100, 1000), default=[50])
     parser.add_argument("--offline", action="store_true")
+    fixture_options(parser)
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=False)
@@ -111,7 +106,7 @@ def main():
             with isolated(out):
                 for mode in MODES:
                     project = out / mode
-                    prepare(project, mode, n)
+                    prepare(project, mode, n, args)
                     build(project, out / f"{mode}.log", options)
                     row = inspect(project, mode, out, n)
                     writer.writerow(row)

@@ -17,12 +17,12 @@ kotlin {
     iosSimulatorArm64()
     sourceSets {
         commonMain.dependencies {
-            api("dev.androidbroadcast.featured:featured-core:2.0.0-alpha04")
+            api("dev.androidbroadcast.featured:featured-core:2.0.0-rc01")
         }
         commonTest.dependencies {
             implementation(project(":test-catalog"))
             implementation(kotlin("test"))
-            implementation("dev.androidbroadcast.featured:featured-testing:2.0.0-alpha04")
+            implementation("dev.androidbroadcast.featured:featured-testing:2.0.0-rc01")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
     }

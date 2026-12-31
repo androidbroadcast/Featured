@@ -1,0 +1,6 @@
+n,case,fixed_getter,dynamic_getter,guarded_call,caller_bytes,classes,class_bytes,apk_bytes,dex_bytes,guarded_dex,always_dex,dynamic_dex,fallback_dex
+50,plain,0,0,0,5841,51,67566,117997,178036,0,1,1,0
+50,no-ir,1,1,1,5916,240,392347,123697,190972,0,1,1,1
+50,ir,0,1,0,5830,240,392261,123697,190972,0,1,1,1
+50,enabled,0,1,1,5843,240,392263,123713,191024,1,1,1,1
+50,unguarded,0,1,1,5848,240,392279,123721,191012,1,1,1,1

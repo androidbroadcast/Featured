@@ -1,0 +1,14 @@
+public final class dev/androidbroadcast/featured/testing/junit4/FeaturedRule : org/junit/rules/TestRule {
+	public fun <init> (Ldev/androidbroadcast/featured/testing/junit4/TestEnvironment;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ldev/androidbroadcast/featured/testing/junit4/TestEnvironment;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun apply (Lorg/junit/runners/model/Statement;Lorg/junit/runner/Description;)Lorg/junit/runners/model/Statement;
+	public final fun getRemote ()Ldev/androidbroadcast/featured/testing/TestRemoteConfig;
+	public final fun reset (Ldev/androidbroadcast/featured/ConfigParam;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun reset (Ldev/androidbroadcast/featured/FeatureFlag;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun set (Ldev/androidbroadcast/featured/ConfigParam;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun set (Ldev/androidbroadcast/featured/FeatureFlag;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/androidbroadcast/featured/testing/junit4/TestEnvironment {
+	public abstract fun install (Ldev/androidbroadcast/featured/Featured;)Ljava/lang/AutoCloseable;
+}

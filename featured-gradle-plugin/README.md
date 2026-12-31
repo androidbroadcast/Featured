@@ -6,9 +6,9 @@ or runs isolated tests that read flags from dependencies. Apply
 marker applies the same generator and enables application wiring even when the app
 has zero groups. Use `api` for a library exposing parameters.
 
-## Maven Central · 2.0.0-alpha04
+## Maven Central · 2.0.0-rc01
 
-Use `2.0.0-alpha04` for both plugin IDs, the BOM and all Featured libraries.
+Use `2.0.0-rc01` for both plugin IDs, the BOM and all Featured libraries.
 See the [version catalog example](../integration/version-catalog/README.md) and [alpha04 profile checks](../docs/specs/2.0-alpha04/README.md).
 The following module uses local variant rules.
 
@@ -40,6 +40,9 @@ Here `debug` and `release` are complete variant names of an unflavored Android m
 Rules can reference exact variant names even when a build disables those variants in `beforeVariants`. Featured still checks names and conflicting rules. Only enabled variants receive generated sources, dependencies and verification tasks.
 
 ### Generated flag API
+
+To [export just one decision](../docs/cookbook/export-a-decision.md), keep the group internal
+and expose a feature-owned function on `ConfigReader`.
 
 Use `if (values.isEntryEnabled())` in the feature. Both `values.snapshot()` and
 `values.snapshot(CheckoutFlags)` support the same getter. The reference
@@ -92,9 +95,9 @@ See the [alpha03 workaround](../docs/specs/2.0-alpha03/integration.md#изоли
 
 ### Checking shared build logic
 
-The alpha04 plugin provides an optional check for conventions shared by multiple modules.
+The plugin provides an optional check for conventions shared by multiple modules.
 An AAR or JAR alone cannot register Gradle tasks on the consumer. Put the Featured plugin on the convention
-classpath (e.g. `implementation("dev.androidbroadcast.featured:featured-gradle-plugin:2.0.0-alpha04")`
+classpath (e.g. `implementation("dev.androidbroadcast.featured:featured-gradle-plugin:2.0.0-rc01")`
 in your build logic) and apply the check to each project covered by the convention.
 
 ```kotlin

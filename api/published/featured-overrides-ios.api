@@ -1,0 +1,125 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <Featured:featured-overrides>
+final enum class dev.androidbroadcast.featured.overrides/OverrideAccess : kotlin/Enum<dev.androidbroadcast.featured.overrides/OverrideAccess> { // dev.androidbroadcast.featured.overrides/OverrideAccess|null[0]
+    enum entry Custom // dev.androidbroadcast.featured.overrides/OverrideAccess.Custom|null[0]
+    enum entry Disabled // dev.androidbroadcast.featured.overrides/OverrideAccess.Disabled|null[0]
+    enum entry File // dev.androidbroadcast.featured.overrides/OverrideAccess.File|null[0]
+    enum entry NoStore // dev.androidbroadcast.featured.overrides/OverrideAccess.NoStore|null[0]
+
+    final val entries // dev.androidbroadcast.featured.overrides/OverrideAccess.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.androidbroadcast.featured.overrides/OverrideAccess> // dev.androidbroadcast.featured.overrides/OverrideAccess.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): dev.androidbroadcast.featured.overrides/OverrideAccess // dev.androidbroadcast.featured.overrides/OverrideAccess.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.androidbroadcast.featured.overrides/OverrideAccess> // dev.androidbroadcast.featured.overrides/OverrideAccess.values|values#static(){}[0]
+}
+
+final enum class dev.androidbroadcast.featured.overrides/OverrideChoice : kotlin/Enum<dev.androidbroadcast.featured.overrides/OverrideChoice> { // dev.androidbroadcast.featured.overrides/OverrideChoice|null[0]
+    enum entry Auto // dev.androidbroadcast.featured.overrides/OverrideChoice.Auto|null[0]
+    enum entry Off // dev.androidbroadcast.featured.overrides/OverrideChoice.Off|null[0]
+    enum entry On // dev.androidbroadcast.featured.overrides/OverrideChoice.On|null[0]
+
+    final val entries // dev.androidbroadcast.featured.overrides/OverrideChoice.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.androidbroadcast.featured.overrides/OverrideChoice> // dev.androidbroadcast.featured.overrides/OverrideChoice.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): dev.androidbroadcast.featured.overrides/OverrideChoice // dev.androidbroadcast.featured.overrides/OverrideChoice.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.androidbroadcast.featured.overrides/OverrideChoice> // dev.androidbroadcast.featured.overrides/OverrideChoice.values|values#static(){}[0]
+}
+
+abstract interface dev.androidbroadcast.featured.overrides/OverrideStorage { // dev.androidbroadcast.featured.overrides/OverrideStorage|null[0]
+    abstract suspend fun clear() // dev.androidbroadcast.featured.overrides/OverrideStorage.clear|clear(){}[0]
+    abstract suspend fun load(): kotlin.collections/Map<kotlin/String, kotlin/String> // dev.androidbroadcast.featured.overrides/OverrideStorage.load|load(){}[0]
+    abstract suspend fun remove(kotlin/String) // dev.androidbroadcast.featured.overrides/OverrideStorage.remove|remove(kotlin.String){}[0]
+    abstract suspend fun set(kotlin/String, kotlin/String) // dev.androidbroadcast.featured.overrides/OverrideStorage.set|set(kotlin.String;kotlin.String){}[0]
+}
+
+final class dev.androidbroadcast.featured.overrides/FeaturedOverrides { // dev.androidbroadcast.featured.overrides/FeaturedOverrides|null[0]
+    constructor <init>(dev.androidbroadcast.featured.overrides/OverrideStorage) // dev.androidbroadcast.featured.overrides/FeaturedOverrides.<init>|<init>(dev.androidbroadcast.featured.overrides.OverrideStorage){}[0]
+}
+
+final class dev.androidbroadcast.featured.overrides/FileOverrideStorage : dev.androidbroadcast.featured.overrides/OverrideStorage { // dev.androidbroadcast.featured.overrides/FileOverrideStorage|null[0]
+    constructor <init>(kotlin/String) // dev.androidbroadcast.featured.overrides/FileOverrideStorage.<init>|<init>(kotlin.String){}[0]
+
+    final suspend fun clear() // dev.androidbroadcast.featured.overrides/FileOverrideStorage.clear|clear(){}[0]
+    final suspend fun load(): kotlin.collections/Map<kotlin/String, kotlin/String> // dev.androidbroadcast.featured.overrides/FileOverrideStorage.load|load(){}[0]
+    final suspend fun remove(kotlin/String) // dev.androidbroadcast.featured.overrides/FileOverrideStorage.remove|remove(kotlin.String){}[0]
+    final suspend fun set(kotlin/String, kotlin/String) // dev.androidbroadcast.featured.overrides/FileOverrideStorage.set|set(kotlin.String;kotlin.String){}[0]
+}
+
+final class dev.androidbroadcast.featured.overrides/OverrideConflict : kotlin/IllegalStateException // dev.androidbroadcast.featured.overrides/OverrideConflict|null[0]
+
+final class dev.androidbroadcast.featured.overrides/OverrideEditor { // dev.androidbroadcast.featured.overrides/OverrideEditor|null[0]
+    constructor <init>(dev.androidbroadcast.featured/ConfigValues, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured/ConfigGroup<*>>, kotlin/Boolean = ...) // dev.androidbroadcast.featured.overrides/OverrideEditor.<init>|<init>(dev.androidbroadcast.featured.ConfigValues;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.ConfigGroup<*>>;kotlin.Boolean){}[0]
+
+    final val access // dev.androidbroadcast.featured.overrides/OverrideEditor.access|{}access[0]
+        final fun <get-access>(): dev.androidbroadcast.featured.overrides/OverrideAccess // dev.androidbroadcast.featured.overrides/OverrideEditor.access.<get-access>|<get-access>(){}[0]
+    final val canUndo // dev.androidbroadcast.featured.overrides/OverrideEditor.canUndo|{}canUndo[0]
+        final fun <get-canUndo>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // dev.androidbroadcast.featured.overrides/OverrideEditor.canUndo.<get-canUndo>|<get-canUndo>(){}[0]
+    final val writable // dev.androidbroadcast.featured.overrides/OverrideEditor.writable|{}writable[0]
+        final fun <get-writable>(): kotlin/Boolean // dev.androidbroadcast.featured.overrides/OverrideEditor.writable.<get-writable>|<get-writable>(){}[0]
+
+    final fun observeRows(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<dev.androidbroadcast.featured.overrides/OverrideRow>> // dev.androidbroadcast.featured.overrides/OverrideEditor.observeRows|observeRows(){}[0]
+    final fun preview(kotlin.collections/Map<kotlin/String, kotlin/String?>): dev.androidbroadcast.featured.overrides/OverridePlan // dev.androidbroadcast.featured.overrides/OverrideEditor.preview|preview(kotlin.collections.Map<kotlin.String,kotlin.String?>){}[0]
+    final fun previewReset(kotlin/String? = ...): dev.androidbroadcast.featured.overrides/OverridePlan // dev.androidbroadcast.featured.overrides/OverrideEditor.previewReset|previewReset(kotlin.String?){}[0]
+    final fun rows(): kotlin.collections/List<dev.androidbroadcast.featured.overrides/OverrideRow> // dev.androidbroadcast.featured.overrides/OverrideEditor.rows|rows(){}[0]
+    final suspend fun apply(dev.androidbroadcast.featured.overrides/OverridePlan) // dev.androidbroadcast.featured.overrides/OverrideEditor.apply|apply(dev.androidbroadcast.featured.overrides.OverridePlan){}[0]
+    final suspend fun select(kotlin/String, dev.androidbroadcast.featured.overrides/OverrideChoice) // dev.androidbroadcast.featured.overrides/OverrideEditor.select|select(kotlin.String;dev.androidbroadcast.featured.overrides.OverrideChoice){}[0]
+    final suspend fun set(kotlin/String, kotlin/String?) // dev.androidbroadcast.featured.overrides/OverrideEditor.set|set(kotlin.String;kotlin.String?){}[0]
+    final suspend fun undo() // dev.androidbroadcast.featured.overrides/OverrideEditor.undo|undo(){}[0]
+}
+
+final class dev.androidbroadcast.featured.overrides/OverridePlan { // dev.androidbroadcast.featured.overrides/OverridePlan|null[0]
+    final val entries // dev.androidbroadcast.featured.overrides/OverridePlan.entries|{}entries[0]
+        final fun <get-entries>(): kotlin.collections/Map<kotlin/String, kotlin/String?> // dev.androidbroadcast.featured.overrides/OverridePlan.entries.<get-entries>|<get-entries>(){}[0]
+}
+
+final class dev.androidbroadcast.featured.overrides/OverrideRow { // dev.androidbroadcast.featured.overrides/OverrideRow|null[0]
+    final val automaticSource // dev.androidbroadcast.featured.overrides/OverrideRow.automaticSource|{}automaticSource[0]
+        final fun <get-automaticSource>(): dev.androidbroadcast.featured/Source // dev.androidbroadcast.featured.overrides/OverrideRow.automaticSource.<get-automaticSource>|<get-automaticSource>(){}[0]
+    final val automaticText // dev.androidbroadcast.featured.overrides/OverrideRow.automaticText|{}automaticText[0]
+        final fun <get-automaticText>(): kotlin/String // dev.androidbroadcast.featured.overrides/OverrideRow.automaticText.<get-automaticText>|<get-automaticText>(){}[0]
+    final val candidate // dev.androidbroadcast.featured.overrides/OverrideRow.candidate|{}candidate[0]
+        final fun <get-candidate>(): dev.androidbroadcast.featured/CandidateStatus // dev.androidbroadcast.featured.overrides/OverrideRow.candidate.<get-candidate>|<get-candidate>(){}[0]
+    final val choice // dev.androidbroadcast.featured.overrides/OverrideRow.choice|{}choice[0]
+        final fun <get-choice>(): dev.androidbroadcast.featured.overrides/OverrideChoice? // dev.androidbroadcast.featured.overrides/OverrideRow.choice.<get-choice>|<get-choice>(){}[0]
+    final val defaultText // dev.androidbroadcast.featured.overrides/OverrideRow.defaultText|{}defaultText[0]
+        final fun <get-defaultText>(): kotlin/String // dev.androidbroadcast.featured.overrides/OverrideRow.defaultText.<get-defaultText>|<get-defaultText>(){}[0]
+    final val differsFromDefault // dev.androidbroadcast.featured.overrides/OverrideRow.differsFromDefault|{}differsFromDefault[0]
+        final fun <get-differsFromDefault>(): kotlin/Boolean // dev.androidbroadcast.featured.overrides/OverrideRow.differsFromDefault.<get-differsFromDefault>|<get-differsFromDefault>(){}[0]
+    final val editable // dev.androidbroadcast.featured.overrides/OverrideRow.editable|{}editable[0]
+        final fun <get-editable>(): kotlin/Boolean // dev.androidbroadcast.featured.overrides/OverrideRow.editable.<get-editable>|<get-editable>(){}[0]
+    final val group // dev.androidbroadcast.featured.overrides/OverrideRow.group|{}group[0]
+        final fun <get-group>(): kotlin/String // dev.androidbroadcast.featured.overrides/OverrideRow.group.<get-group>|<get-group>(){}[0]
+    final val key // dev.androidbroadcast.featured.overrides/OverrideRow.key|{}key[0]
+        final fun <get-key>(): kotlin/String // dev.androidbroadcast.featured.overrides/OverrideRow.key.<get-key>|<get-key>(){}[0]
+    final val policy // dev.androidbroadcast.featured.overrides/OverrideRow.policy|{}policy[0]
+        final fun <get-policy>(): kotlin/String // dev.androidbroadcast.featured.overrides/OverrideRow.policy.<get-policy>|<get-policy>(){}[0]
+    final val remoteKey // dev.androidbroadcast.featured.overrides/OverrideRow.remoteKey|{}remoteKey[0]
+        final fun <get-remoteKey>(): kotlin/String? // dev.androidbroadcast.featured.overrides/OverrideRow.remoteKey.<get-remoteKey>|<get-remoteKey>(){}[0]
+    final val source // dev.androidbroadcast.featured.overrides/OverrideRow.source|{}source[0]
+        final fun <get-source>(): dev.androidbroadcast.featured/Source // dev.androidbroadcast.featured.overrides/OverrideRow.source.<get-source>|<get-source>(){}[0]
+    final val text // dev.androidbroadcast.featured.overrides/OverrideRow.text|{}text[0]
+        final fun <get-text>(): kotlin/String // dev.androidbroadcast.featured.overrides/OverrideRow.text.<get-text>|<get-text>(){}[0]
+    final val type // dev.androidbroadcast.featured.overrides/OverrideRow.type|{}type[0]
+        final fun <get-type>(): kotlin/String // dev.androidbroadcast.featured.overrides/OverrideRow.type.<get-type>|<get-type>(){}[0]
+}
+
+final class dev.androidbroadcast.featured.overrides/OverrideWriteFailure : kotlin/IllegalStateException { // dev.androidbroadcast.featured.overrides/OverrideWriteFailure|null[0]
+    final val appliedKeys // dev.androidbroadcast.featured.overrides/OverrideWriteFailure.appliedKeys|{}appliedKeys[0]
+        final fun <get-appliedKeys>(): kotlin.collections/Set<kotlin/String> // dev.androidbroadcast.featured.overrides/OverrideWriteFailure.appliedKeys.<get-appliedKeys>|<get-appliedKeys>(){}[0]
+}
+
+final val dev.androidbroadcast.featured.overrides/canOverride // dev.androidbroadcast.featured.overrides/canOverride|@dev.androidbroadcast.featured.ConfigValues{}canOverride[0]
+    final fun (dev.androidbroadcast.featured/ConfigValues).<get-canOverride>(): kotlin/Boolean // dev.androidbroadcast.featured.overrides/canOverride.<get-canOverride>|<get-canOverride>@dev.androidbroadcast.featured.ConfigValues(){}[0]
+
+final fun (dev.androidbroadcast.featured/FeaturedBuilder).dev.androidbroadcast.featured.overrides/overrides(dev.androidbroadcast.featured.overrides/FeaturedOverrides) // dev.androidbroadcast.featured.overrides/overrides|overrides@dev.androidbroadcast.featured.FeaturedBuilder(dev.androidbroadcast.featured.overrides.FeaturedOverrides){}[0]
+final suspend fun (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.overrides/override(dev.androidbroadcast.featured/FeatureFlag, kotlin/Boolean) // dev.androidbroadcast.featured.overrides/override|override@dev.androidbroadcast.featured.ConfigValues(dev.androidbroadcast.featured.FeatureFlag;kotlin.Boolean){}[0]
+final suspend fun (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.overrides/resetOverride(dev.androidbroadcast.featured/ConfigParam<*>) // dev.androidbroadcast.featured.overrides/resetOverride|resetOverride@dev.androidbroadcast.featured.ConfigValues(dev.androidbroadcast.featured.ConfigParam<*>){}[0]
+final suspend fun (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.overrides/resetOverride(dev.androidbroadcast.featured/FeatureFlag) // dev.androidbroadcast.featured.overrides/resetOverride|resetOverride@dev.androidbroadcast.featured.ConfigValues(dev.androidbroadcast.featured.FeatureFlag){}[0]
+final suspend fun (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.overrides/resetOverrides(kotlin.collections/Collection<dev.androidbroadcast.featured/ConfigParam<*>>) // dev.androidbroadcast.featured.overrides/resetOverrides|resetOverrides@dev.androidbroadcast.featured.ConfigValues(kotlin.collections.Collection<dev.androidbroadcast.featured.ConfigParam<*>>){}[0]
+final suspend fun <#A: kotlin/Any> (dev.androidbroadcast.featured/ConfigValues).dev.androidbroadcast.featured.overrides/override(dev.androidbroadcast.featured/ConfigParam<#A>, #A) // dev.androidbroadcast.featured.overrides/override|override@dev.androidbroadcast.featured.ConfigValues(dev.androidbroadcast.featured.ConfigParam<0:0>;0:0){0§<kotlin.Any>}[0]

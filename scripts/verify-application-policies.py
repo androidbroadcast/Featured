@@ -44,7 +44,7 @@ def stage(work, name, project):
                 directory = target / product / "src" / source_set / "kotlin"
                 directory.mkdir(parents=True)
                 shutil.copy2(FIXTURE / "Panel.kt", directory)
-        shutil.copytree(PROBE / "app/src", target / "app/src", dirs_exist_ok=True)
+        shutil.copy2(PROBE / "app/src/main/AndroidManifest.xml", target / "app/src/main")
     (target / "settings.gradle.kts").write_text(settings)
     return target
 
@@ -119,6 +119,14 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
                 require(banned not in code, f"Unexpected {banned!r} in {source}")
     shutil.copytree(android / f"outputs/mapping/{name}Release", output / "mapping")
     VERIFY["verify_dex"](output, decision)
+    for ext in ("apk", "aab"):
+        instructions = (output / f"{ext}.asm").read_bytes()
+        loads = [line for line in instructions.splitlines() if b"const-string" in line]
+        for marker, wanted in ((b"FT_PRIORITY_8410", decision != "false"), (b"FT_ECONOMY_3512", decision != "true")):
+            require(any(marker in line for line in loads) == wanted, f"{name} {ext} facade expected {marker}={wanted}")
+        require(any(b"FT_PREVIOUS_1749" in line for line in loads), f"{name} {ext} lost the remote fallback")
+        require(any(b"FT_ROLLOUT_9926" in line for line in loads) == (name != "alpha"),
+                f"{name} {ext} has the wrong short-circuit branch")
     programs = (f"{name}-jvm.jar", "bridge-jvm.jar", "feature-jvm-1.0.jar")
     runtime = sorted(jar.name for jar in (launcher / "build/desktop").glob("*.jar"))
     require(all(jar in runtime for jar in programs), f"Missing program JARs in {runtime}")
@@ -144,6 +152,20 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
         if args.simlock_udid:
             launch_simulator(debug, "dynamic", args.simlock_udid)
     print(f"PASS {name} ({decision}) · APK, AAB, JVM" + (", iOS device + simulator, debug linkage" if args.ios else ""), flush=True)
+
+
+def check_facade_visibility(consumer, build):
+    source = consumer / "app/src/main/kotlin/HiddenFlags.kt"
+    shutil.copy2(FIXTURE / "HiddenFlags.kt", source)
+    try:
+        log = build("hidden-flags", [":app:compileAlphaReleaseKotlin"], expected="Cannot access")
+        for symbol in ("CheckoutFlags", "isExpressEnabled", "isGiftEnabled"):
+            require(any("HiddenFlags.kt" in line and "Cannot access" in line and "internal" in line and symbol in line
+                        for line in log.splitlines()), f"Unverified internal declaration: {symbol}")
+    finally:
+        source.unlink()
+    build("facade-restored", [":app:compileAlphaReleaseKotlin"])
+    print("PASS public facade and internal group, raw accessor and sibling", flush=True)
 
 
 def check_edge_cases(consumer, build, args):
@@ -335,7 +357,7 @@ def check_read_only_panel(consumer, build, args):
             shutil.copy2(FIXTURE / "Panel.kt", path)
 
 
-def save_results(work, args, before, after):
+def save_results(work, args, before, after, android_tests):
     evidence = work / "evidence"
     catalog = (ROOT / "gradle/libs.versions.toml").read_text()
     versions = dict(re.findall(r'^(agp|kotlin|proguard) = "([^"]+)"', catalog, re.M))
@@ -358,7 +380,7 @@ def save_results(work, args, before, after):
     checks = {"tools": versions, "ir": args.ir, "producerBefore": before, "producerAfter": after,
               "verified": outputs, "configurationCacheReused": True, "negativeCases": args.negative,
               "panel": args.panel, "simulatorExecuted": bool(args.simlock_udid),
-              "androidUnitTests": 5, "androidDeviceExecuted": False}
+              "androidUnitTests": android_tests, "androidDeviceExecuted": False}
     (evidence / "results.json").write_text(json.dumps(checks, indent=2) + "\n")
 
 
@@ -429,15 +451,22 @@ def main():
         require(result in output, f"Missing local runtime result {result}")
     variants = {"AlphaDebug": "PolicyTest", "BetaDebug": "PolicyTest"}
     variants.update({p.title() + "Release": "ReleasePolicyTest" for p in PRODUCTS})
+    android_tests = 0
     for variant, name in variants.items():
         test = consumer / f"app/build/test-results/test{variant}UnitTest/TEST-probe.app.{name}.xml"
         suite = ElementTree.parse(test).getroot()
         require(suite.get("tests") == "1" and suite.get("skipped") == "0", f"Missing Android test: {test}")
+        android_tests += int(suite.get("tests"))
     for name, decision in PRODUCTS.items():
+        reports = consumer / f"app/build/test-results/test{name.title()}ReleaseUnitTest"
+        suite = ElementTree.parse(reports / "TEST-probe.app.RolloutTest.xml").getroot()
+        require(suite.get("tests") == "3" and suite.get("skipped") == "0", f"Missing rollout cases for {name}")
+        android_tests += int(suite.get("tests"))
         verify_product(work, consumer, name, decision, args)
     repeat = build("repeat", tasks)
     require("Configuration cache entry reused" in repeat, "Configuration cache was not reused")
     if args.negative:
+        check_facade_visibility(consumer, build)
         check_edge_cases(consumer, build, args)
     if args.panel:
         check_desktop_launchers(consumer, build)
@@ -461,7 +490,7 @@ def main():
             check_read_only_panel(consumer, build, args)
     after = inventory(repo, args.ios)
     require(before == after, "An application modified the producer")
-    save_results(work, args, before, after)
+    save_results(work, args, before, after, android_tests)
     print("PASS unchanged binaries, QA, configuration cache and all requested artifacts", flush=True)
 
 

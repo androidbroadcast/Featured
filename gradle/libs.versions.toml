@@ -29,6 +29,10 @@ mockk = "1.14.11"
 preferenceKtx = "1.2.1"
 proguard = "7.8.0"
 robolectric = "4.16.1"
+# Instrumented runtime and system resources expected by Robolectric's DefaultSdkProvider.
+robolectricSdk34 = "14-robolectric-10818077-i7"
+robolectricSdk35 = "15-robolectric-13954326-i7"
+robolectricSdk36 = "16-robolectric-13921718-i7"
 skie = "0.10.17"
 spotless = "8.10.4"
 ktlint = "1.8.0"
@@ -90,6 +94,9 @@ firebase-config = { module = "com.google.firebase:firebase-config" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectricSdk34 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk34" }
+robolectricSdk35 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk35" }
+robolectricSdk36 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk36" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 
 detekt-api = { module = "io.gitlab.arturbosch.detekt:detekt-api", version.ref = "detekt" }

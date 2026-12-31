@@ -1,0 +1,86 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <Featured:featured-inspector>
+final enum class dev.androidbroadcast.featured.inspector/InspectorCommand : kotlin/Enum<dev.androidbroadcast.featured.inspector/InspectorCommand> { // dev.androidbroadcast.featured.inspector/InspectorCommand|null[0]
+    enum entry Activate // dev.androidbroadcast.featured.inspector/InspectorCommand.Activate|null[0]
+    enum entry Fetch // dev.androidbroadcast.featured.inspector/InspectorCommand.Fetch|null[0]
+    enum entry Refresh // dev.androidbroadcast.featured.inspector/InspectorCommand.Refresh|null[0]
+
+    final val entries // dev.androidbroadcast.featured.inspector/InspectorCommand.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.androidbroadcast.featured.inspector/InspectorCommand> // dev.androidbroadcast.featured.inspector/InspectorCommand.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): dev.androidbroadcast.featured.inspector/InspectorCommand // dev.androidbroadcast.featured.inspector/InspectorCommand.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.androidbroadcast.featured.inspector/InspectorCommand> // dev.androidbroadcast.featured.inspector/InspectorCommand.values|values#static(){}[0]
+}
+
+final enum class dev.androidbroadcast.featured.inspector/ReportField : kotlin/Enum<dev.androidbroadcast.featured.inspector/ReportField> { // dev.androidbroadcast.featured.inspector/ReportField|null[0]
+    enum entry Build // dev.androidbroadcast.featured.inspector/ReportField.Build|null[0]
+    enum entry Candidate // dev.androidbroadcast.featured.inspector/ReportField.Candidate|null[0]
+    enum entry Explanation // dev.androidbroadcast.featured.inspector/ReportField.Explanation|null[0]
+    enum entry Group // dev.androidbroadcast.featured.inspector/ReportField.Group|null[0]
+    enum entry Key // dev.androidbroadcast.featured.inspector/ReportField.Key|null[0]
+    enum entry Policy // dev.androidbroadcast.featured.inspector/ReportField.Policy|null[0]
+    enum entry Source // dev.androidbroadcast.featured.inspector/ReportField.Source|null[0]
+    enum entry Type // dev.androidbroadcast.featured.inspector/ReportField.Type|null[0]
+
+    final val entries // dev.androidbroadcast.featured.inspector/ReportField.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.androidbroadcast.featured.inspector/ReportField> // dev.androidbroadcast.featured.inspector/ReportField.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): dev.androidbroadcast.featured.inspector/ReportField // dev.androidbroadcast.featured.inspector/ReportField.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.androidbroadcast.featured.inspector/ReportField> // dev.androidbroadcast.featured.inspector/ReportField.values|values#static(){}[0]
+}
+
+final class dev.androidbroadcast.featured.inspector/InspectorDeclaration { // dev.androidbroadcast.featured.inspector/InspectorDeclaration|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String?) // dev.androidbroadcast.featured.inspector/InspectorDeclaration.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?){}[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String?, kotlin/String?, kotlin/String?, kotlin/String?) // dev.androidbroadcast.featured.inspector/InspectorDeclaration.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+}
+
+final class dev.androidbroadcast.featured.inspector/InspectorHost { // dev.androidbroadcast.featured.inspector/InspectorHost|null[0]
+    constructor <init>(dev.androidbroadcast.featured/Featured? = ..., kotlin/String? = ..., kotlin.collections/Set<dev.androidbroadcast.featured.inspector/InspectorCommand> = ..., kotlinx.coroutines.flow/StateFlow<dev.androidbroadcast.featured/PendingUpdate?>? = ..., kotlin/Int = ..., dev.androidbroadcast.featured.inspector/ReportPolicy = ..., dev.androidbroadcast.featured.inspector/InspectorPreferences = ..., kotlin/String? = ...) // dev.androidbroadcast.featured.inspector/InspectorHost.<init>|<init>(dev.androidbroadcast.featured.Featured?;kotlin.String?;kotlin.collections.Set<dev.androidbroadcast.featured.inspector.InspectorCommand>;kotlinx.coroutines.flow.StateFlow<dev.androidbroadcast.featured.PendingUpdate?>?;kotlin.Int;dev.androidbroadcast.featured.inspector.ReportPolicy;dev.androidbroadcast.featured.inspector.InspectorPreferences;kotlin.String?){}[0]
+
+    final val historyLimit // dev.androidbroadcast.featured.inspector/InspectorHost.historyLimit|{}historyLimit[0]
+        final fun <get-historyLimit>(): kotlin/Int // dev.androidbroadcast.featured.inspector/InspectorHost.historyLimit.<get-historyLimit>|<get-historyLimit>(){}[0]
+    final val incomingPreset // dev.androidbroadcast.featured.inspector/InspectorHost.incomingPreset|{}incomingPreset[0]
+        final fun <get-incomingPreset>(): kotlin/String? // dev.androidbroadcast.featured.inspector/InspectorHost.incomingPreset.<get-incomingPreset>|<get-incomingPreset>(){}[0]
+    final val pending // dev.androidbroadcast.featured.inspector/InspectorHost.pending|{}pending[0]
+        final fun <get-pending>(): kotlinx.coroutines.flow/StateFlow<dev.androidbroadcast.featured/PendingUpdate?>? // dev.androidbroadcast.featured.inspector/InspectorHost.pending.<get-pending>|<get-pending>(){}[0]
+    final val preferences // dev.androidbroadcast.featured.inspector/InspectorHost.preferences|{}preferences[0]
+        final fun <get-preferences>(): dev.androidbroadcast.featured.inspector/InspectorPreferences // dev.androidbroadcast.featured.inspector/InspectorHost.preferences.<get-preferences>|<get-preferences>(){}[0]
+    final val providerName // dev.androidbroadcast.featured.inspector/InspectorHost.providerName|{}providerName[0]
+        final fun <get-providerName>(): kotlin/String? // dev.androidbroadcast.featured.inspector/InspectorHost.providerName.<get-providerName>|<get-providerName>(){}[0]
+    final val reports // dev.androidbroadcast.featured.inspector/InspectorHost.reports|{}reports[0]
+        final fun <get-reports>(): dev.androidbroadcast.featured.inspector/ReportPolicy // dev.androidbroadcast.featured.inspector/InspectorHost.reports.<get-reports>|<get-reports>(){}[0]
+    final val session // dev.androidbroadcast.featured.inspector/InspectorHost.session|{}session[0]
+        final fun <get-session>(): dev.androidbroadcast.featured/Featured? // dev.androidbroadcast.featured.inspector/InspectorHost.session.<get-session>|<get-session>(){}[0]
+}
+
+final class dev.androidbroadcast.featured.inspector/InspectorPreferences { // dev.androidbroadcast.featured.inspector/InspectorPreferences|null[0]
+    constructor <init>(kotlin.collections/Set<kotlin/String> = ..., kotlin/Function1<kotlin.collections/Set<kotlin/String>, kotlin/Unit> = ...) // dev.androidbroadcast.featured.inspector/InspectorPreferences.<init>|<init>(kotlin.collections.Set<kotlin.String>;kotlin.Function1<kotlin.collections.Set<kotlin.String>,kotlin.Unit>){}[0]
+
+    final val favoriteKeys // dev.androidbroadcast.featured.inspector/InspectorPreferences.favoriteKeys|{}favoriteKeys[0]
+        final fun <get-favoriteKeys>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Set<kotlin/String>> // dev.androidbroadcast.featured.inspector/InspectorPreferences.favoriteKeys.<get-favoriteKeys>|<get-favoriteKeys>(){}[0]
+}
+
+final class dev.androidbroadcast.featured.inspector/ReportPolicy { // dev.androidbroadcast.featured.inspector/ReportPolicy|null[0]
+    constructor <init>(kotlin.collections/Set<dev.androidbroadcast.featured.inspector/ReportField> = ..., kotlin.collections/Set<kotlin/String> = ...) // dev.androidbroadcast.featured.inspector/ReportPolicy.<init>|<init>(kotlin.collections.Set<dev.androidbroadcast.featured.inspector.ReportField>;kotlin.collections.Set<kotlin.String>){}[0]
+}
+
+final val dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorDeclaration$stableprop // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorDeclaration$stableprop|#static{}dev_androidbroadcast_featured_inspector_InspectorDeclaration$stableprop[0]
+final val dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorHost$stableprop // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorHost$stableprop|#static{}dev_androidbroadcast_featured_inspector_InspectorHost$stableprop[0]
+final val dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorPreferences$stableprop // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorPreferences$stableprop|#static{}dev_androidbroadcast_featured_inspector_InspectorPreferences$stableprop[0]
+final val dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_ReportPolicy$stableprop // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_ReportPolicy$stableprop|#static{}dev_androidbroadcast_featured_inspector_ReportPolicy$stableprop[0]
+
+final fun dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen(dev.androidbroadcast.featured/ConfigValues, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured/ConfigGroup<*>>, androidx.compose.ui/Modifier, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int) // dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen|FeatureFlagsDebugScreen(dev.androidbroadcast.featured.ConfigValues;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.ConfigGroup<*>>;androidx.compose.ui.Modifier;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+final fun dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen(dev.androidbroadcast.featured/ConfigValues, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured/ConfigGroup<*>>, androidx.compose.ui/Modifier, kotlin/Boolean, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured.inspector/InspectorDeclaration>, androidx.compose.runtime/Composer?, kotlin/Int) // dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen|FeatureFlagsDebugScreen(dev.androidbroadcast.featured.ConfigValues;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.ConfigGroup<*>>;androidx.compose.ui.Modifier;kotlin.Boolean;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.inspector.InspectorDeclaration>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+final fun dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen(dev.androidbroadcast.featured/ConfigValues, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured/ConfigGroup<*>>, androidx.compose.ui/Modifier, kotlin/Boolean, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured.inspector/InspectorDeclaration>, dev.androidbroadcast.featured.inspector/InspectorHost?, androidx.compose.runtime/Composer?, kotlin/Int) // dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen|FeatureFlagsDebugScreen(dev.androidbroadcast.featured.ConfigValues;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.ConfigGroup<*>>;androidx.compose.ui.Modifier;kotlin.Boolean;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.inspector.InspectorDeclaration>;dev.androidbroadcast.featured.inspector.InspectorHost?;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+final fun dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen(dev.androidbroadcast.featured/ConfigValues, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured/ConfigGroup<*>>, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen|FeatureFlagsDebugScreen(dev.androidbroadcast.featured.ConfigValues;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.ConfigGroup<*>>;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen(dev.androidbroadcast.featured/ConfigValues, kotlin.collections/Map<kotlin/String, dev.androidbroadcast.featured/ConfigGroup<*>>, dev.androidbroadcast.featured.inspector/InspectorHost, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // dev.androidbroadcast.featured.inspector/FeatureFlagsDebugScreen|FeatureFlagsDebugScreen(dev.androidbroadcast.featured.ConfigValues;kotlin.collections.Map<kotlin.String,dev.androidbroadcast.featured.ConfigGroup<*>>;dev.androidbroadcast.featured.inspector.InspectorHost;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorDeclaration$stableprop_getter(): kotlin/Int // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorDeclaration$stableprop_getter|dev_androidbroadcast_featured_inspector_InspectorDeclaration$stableprop_getter(){}[0]
+final fun dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorHost$stableprop_getter(): kotlin/Int // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorHost$stableprop_getter|dev_androidbroadcast_featured_inspector_InspectorHost$stableprop_getter(){}[0]
+final fun dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorPreferences$stableprop_getter(): kotlin/Int // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_InspectorPreferences$stableprop_getter|dev_androidbroadcast_featured_inspector_InspectorPreferences$stableprop_getter(){}[0]
+final fun dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_ReportPolicy$stableprop_getter(): kotlin/Int // dev.androidbroadcast.featured.inspector/dev_androidbroadcast_featured_inspector_ReportPolicy$stableprop_getter|dev_androidbroadcast_featured_inspector_ReportPolicy$stableprop_getter(){}[0]

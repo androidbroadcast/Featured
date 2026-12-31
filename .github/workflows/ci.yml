@@ -46,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
+      - uses: ./.github/actions/robolectric-sdks
       - run: >-
           ./gradlew test jvmTest
           :featured-shrinker-tests:test
@@ -59,6 +60,27 @@ jobs:
           :providers:appmetrica:koverVerify
           :featured-compose:koverVerify
           :featured-testing:koverVerify
+      - name: Require offline Android provider and sample tests
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.offline=true
+        run: |
+          ./gradlew --offline :prepareRobolectricSdk --rerun :providers:appmetrica:testDebugUnitTest --rerun \
+            :providers:sharedpreferences:testDebugUnitTest --rerun :sample:android-app:testDebugUnitTest --rerun
+          python3 - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for module, name in (
+              ("providers/appmetrica", "AppMetricaConfigValueProviderTest"),
+              ("providers/sharedpreferences", "SharedPreferencesProviderConfigTest"),
+              ("sample/android-app", "InspectorEditingTest"),
+          ):
+              reports = Path(module, "build/test-results/testDebugUnitTest")
+              report, = reports.glob(f"TEST-*.{name}.xml")
+              cases = list(ET.parse(report).iter("testcase"))
+              if not cases or any(case.find(tag) is not None for case in cases for tag in ("skipped", "failure", "error")):
+                  raise SystemExit(f"Missing, skipped or failed tests in {name}")
+              print(f"PASS offline {name} ({len(cases)} tests)")
+          PYTHON
       - name: Check IR folding and preserve application policy lookups
         run: bash scripts/verify-ir.sh
       - uses: actions/upload-artifact@v7
@@ -82,6 +104,7 @@ jobs:
           printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nstage=start\n' \
             "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > build/r8-evidence/manifest.txt
       - uses: ./.github/actions/setup-build-env
+      - uses: ./.github/actions/robolectric-sdks
       - name: Verify the Android R8 removal recipe
         run: |
           bash scripts/probe-android-r8-setup.sh build/r8-evidence
@@ -97,6 +120,23 @@ jobs:
             :sample:android-app:testReleaseUnitTest :sample:desktop:jvmTest \
             :sample:desktop:testDistribution :sample:desktop:packageReleaseUberJarForCurrentOS
           python3 scripts/verify-sample-policies.py
+      - name: Run the release checkout test again with both resolvers offline
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.offline=true
+        run: |
+          ./gradlew --offline -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+            :prepareRobolectricSdk --rerun :sample:android-app:testReleaseUnitTest --rerun
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          reports = Path('sample/android-app/build/test-results/testReleaseUnitTest')
+          report, = reports.glob('TEST-*.ReleaseCheckoutTest.xml')
+          tests = [t for t in ET.parse(report).iter('testcase') if t.find('skipped') is None]
+          assert any(t.get('name', '').startswith('onlyTheRolloutStaysDynamic') for t in tests)
+          PY
+      - name: Run checkout and offline Firebase tests on API 35
+        timeout-minutes: 20
+        run: bash .github/scripts/test-android-device.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -131,11 +171,13 @@ jobs:
       - name: Check Android public API
         run: ./gradlew checkAndroidApi :android-api-compat:test
 
-  build-ios:
+  apple-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
-    name: Build iOS
-    runs-on: macos-latest
+    name: Native tests, Swift and iOS sample
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
@@ -192,21 +234,49 @@ jobs:
       - name: Test the sample inspector, Combine bridge and optimized iOS apps
         run: bash .github/scripts/test-sample-ios.sh
 
-      - name: Check standalone Maven Local consumers
+  consumers:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
+    name: Independent consumers and toolchain matrix
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+      - name: Stage the complete 2.0 bundle
         run: |
           repo=$(mktemp -d)
-          ./gradlew --init-script .github/scripts/maven-local.init.gradle.kts \
-            -Dmaven.repo.local="$repo" --max-workers=3 \
-            :core:publishToMavenLocal :featured-bom:publishToMavenLocal \
-            :featured-gradle-plugin:publishToMavenLocal :featured-compiler-plugin:publishToMavenLocal \
-            :featured-overrides:publishToMavenLocal :featured-compose:publishToMavenLocal \
-            :featured-testing:publishToMavenLocal :featured-testing-junit4:publishToMavenLocal \
-            :featured-inspector:publishToMavenLocal \
-            :providers:firebase:publishToMavenLocal
-          python3 scripts/check-publications.py --repo "$repo" --include-inspector
-          python3 scripts/check-alpha01-regressions.py --repo "$repo"
-          python3 scripts/check-consumer.py --repo "$repo" --ios --compatibility
-          python3 scripts/verify-flag-removal.py --repo "$repo" --ios
-          python3 scripts/verify-flag-removal.py --repo "$repo" --ios --ir
-          python3 scripts/verify-application-policies.py --repo "$repo" --ios --negative --panel
-          python3 scripts/verify-application-policies.py --repo "$repo" --ios --ir
+          python3 -B scripts/stage-publications.py --repo "$repo"
+          echo "FEATURED_STAGE=$repo" >> "$GITHUB_ENV"
+      - name: Check JVM and Apple API snapshots against the staged artifacts
+        run: ./gradlew -p gradle/android-api-compat checkPublishedApi -PfeaturedApiRepo="$FEATURED_STAGE"
+      - name: Check standalone consumers on the supported toolchains
+        run: |
+          python3 scripts/check-alpha01-regressions.py --repo "$FEATURED_STAGE"
+          python3 scripts/check-consumer.py --repo "$FEATURED_STAGE" --ios --compatibility \
+            --minimum-xcode /Applications/Xcode_26.4.1.app/Contents/Developer
+      - name: Check flag removal in linked applications
+        run: |
+          python3 scripts/verify-flag-removal.py --repo "$FEATURED_STAGE" --ios
+          python3 scripts/verify-flag-removal.py --repo "$FEATURED_STAGE" --ios --ir
+      - name: Check application policies and invalid bindings
+        run: python3 scripts/verify-application-policies.py --repo "$FEATURED_STAGE" --ios --negative --panel
+      - name: Check application policies with Kotlin IR
+        run: python3 scripts/verify-application-policies.py --repo "$FEATURED_STAGE" --ios --ir
+
+  # Preserve the required status, including a failure in either parallel macOS job.
+  build-ios:
+    needs: [changes, apple-tests, consumers]
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
+    name: Build iOS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both Apple and independent consumer checks
+        env:
+          APPLE: ${{ needs.apple-tests.result }}
+          CONSUMERS: ${{ needs.consumers.result }}
+        run: |
+          echo "Native tests and sample $APPLE, independent consumers $CONSUMERS"
+          test "$APPLE" = success
+          test "$CONSUMERS" = success

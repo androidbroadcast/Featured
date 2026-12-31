@@ -1,0 +1,121 @@
+"""Exercise the hosted runner's SDK retry boundary without invoking Gradle."""
+import hashlib
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sdk = runpy.run_path(str(Path(__file__).with_name("prepare-robolectric.py")))
+prepare = sdk["prepare"]
+LIMIT = """FAILURE: Build failed with an exception.
+
+* What went wrong:
+Configuration cache state could not be cached for task `:prepareRobolectricSdk`.
+> Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/14/sdk.jar'. Received status code 429 from server
+"""
+DISABLED = """FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not determine the dependencies of task ':prepareRobolectricSdk'.
+> Could not resolve org.robolectric:android-all-instrumented:15-robolectric-13954326-i7.
+  > Repository MavenRepo is disabled due to earlier error below:
+    > Could not HEAD 'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/jvm/marker.jar'. Received status code 429 from server
+"""
+
+
+class PrepareSdkTest(unittest.TestCase):
+    def invoke(self, outputs, expected, delays):
+        calls = [subprocess.CompletedProcess([], code, log) for code, log in outputs]
+        with patch("time.sleep") as sleep, patch("subprocess.run", side_effect=calls) as run, patch("builtins.print"):
+            self.assertEqual(prepare(), expected)
+        self.assertEqual(run.call_count, len(outputs))
+        for call in run.call_args_list:
+            self.assertEqual(call.args[0], ["./gradlew", "--console=plain", ":prepareRobolectricSdk"])
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], delays)
+
+    def test_limit_with_recovery_and_exhaustion(self):
+        self.invoke([(1, LIMIT), (0, "OK")], 0, [30])
+        self.invoke([(1, LIMIT), (1, LIMIT), (2, LIMIT)], 2, [30, 120])
+
+    def test_rate_limited_marker_disables_central_before_the_sdk_request(self):
+        self.invoke([(1, DISABLED), (0, "OK")], 0, [30])
+
+    def test_stop_on_other_failures(self):
+        for log in ("Compilation failed", LIMIT.replace("429", "404"), LIMIT.replace("robolectric", "example"),
+                    DISABLED.replace("repo.maven.apache.org", "another.example.org"),
+                    DISABLED.replace("org.robolectric", "other.group"), DISABLED.replace("429", "503"),
+                    LIMIT.replace("prepareRobolectricSdk", "testDebugUnitTest"),
+                    LIMIT.replace("Build failed with an exception.", "Build completed with 2 failures."),
+                    LIMIT + "\n" + LIMIT.splitlines()[-1].replace("429", "403"),
+                    LIMIT + "\nFAILURE: Another build failed."):
+            with self.subTest(log=log):
+                self.invoke([(3, log)], 3, [])
+
+
+class SdkCacheTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.cache = self.root / "cache"
+        self.source = self.root / "staged"
+        self.source.mkdir()
+        self.pins = {}
+        for name in sdk["expected_sdks"]():
+            (self.source / name).write_bytes(name.encode())
+            self.pins[name] = hashlib.sha256(name.encode()).hexdigest()
+        self.first, self.second = self.pins
+
+    def stage(self, restored, status=0):
+        response = subprocess.CompletedProcess([], status, "")
+        with patch("builtins.print"), patch("subprocess.run", return_value=response) as run:
+            try:
+                result = sdk["stage"](self.cache, restored, self.source, self.pins)
+            finally:
+                self.assertEqual(run.call_count, 0 if restored else 1)
+        self.assertEqual(result, status)
+
+    def test_only_cold_runner_invokes_gradle(self):
+        self.stage(False)
+        self.assertEqual({p.name for p in self.cache.iterdir()}, self.pins.keys())
+        (self.source / self.first).unlink()
+        self.stage(True)
+
+    def test_failed_or_corrupt_download_is_never_cached(self):
+        self.stage(False, 1)
+        self.assertFalse(self.cache.exists())
+        (self.source / self.first).write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            self.stage(False)
+        self.assertFalse(self.cache.exists())
+
+    def test_reject_partial_extra_corrupt_and_linked_cache_without_fallback(self):
+        self.stage(False)
+        jar = self.cache / self.second
+        jar.unlink()
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.stage(True)
+        jar.symlink_to(self.source / self.second)
+        with self.assertRaisesRegex(ValueError, "regular"):
+            self.stage(True)
+        jar.unlink()
+        jar.write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            self.stage(True)
+        (self.cache / "unrelated").touch()
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.stage(True)
+
+    def test_reject_directory_symlink_even_for_valid_files(self):
+        self.cache.symlink_to(self.source, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.stage(True)
+
+    def test_catalog_drift_requires_new_checksums(self):
+        with patch.object(Path, "read_text", side_effect=[
+                '[versions]\nrobolectricSdk34="new"\nrobolectricSdk35="other"',
+                'sha1  old.jar\nsha2  other.jar']):
+            with self.assertRaisesRegex(ValueError, "version catalog"):
+                sdk["expected_sdks"]()

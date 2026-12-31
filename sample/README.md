@@ -1,5 +1,7 @@
 # Checkout lab
 
+[Offline startup recipe](../docs/cookbook/offline.md) shows how the checkout flag behaves after a restart, failed refresh or missing server key. The [account change recipe](../docs/cookbook/sessions.md) keeps application values and prevents late writes from restoring a revoked session.
+
 > For an existing Android app, see the [alpha04 setup](../docs/specs/2.0-alpha04/README.md) and [standalone Android consumer](../integration/version-catalog/README.md). The sample uses source dependencies. Its [feature modules](feature-checkout/build.gradle.kts) own the flags and their configuration.
 
 One Compose checkout, three KMP feature modules and one set of [output profiles](build-logic/src/main/kotlin/sample/CheckoutPolicies.kt) for Android, iOS and Desktop. The sample uses the Featured runtime from this checkout and a local provider with two accounts. It needs no credentials or Maven publication.
@@ -76,7 +78,36 @@ Run these commands at the repository root. The artifact checker needs Android SD
 python3 scripts/verify-sample-policies.py
 ```
 
+Both Android unit test suites run on Robolectric SDK 34. On JDK 17 the test
+process also needs the SDK 35 system resources. Gradle stages these two
+instrumented JARs in the root `build/robolectric/` directory shared with the
+[provider tests](../CONTRIBUTING.md#robolectric-sdks). They stay off the app
+classpaths. When updating Robolectric, check the SDK versions and the
+instrumentation suffix in its `DefaultSdkProvider` against the version catalog.
+
+After the first successful build, repeat both suites offline. The `--rerun`
+options force the test methods to execute again. Gradle can restore the SDK
+directory from its dependency cache even after a clean.
+
+```sh
+./gradlew --offline -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+  :sample:android-app:testDebugUnitTest --rerun :sample:android-app:testReleaseUnitTest --rerun
+```
+
 The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
+
+Use a dedicated, unlocked emulator for the clipboard check. It replaces the system
+clipboard with a placeholder and then the reviewed redacted report. Keep the display
+awake for the entire run. The test checks the activity window has focus before opening
+the inspector and after closing its dialogs. It allows up to five seconds for a readable
+clip and checks its first and only item against the entire preview. A stale placeholder
+or a different report fails immediately. The [CI device script](../.github/scripts/test-android-device.sh)
+configures a disposable hosted emulator and runs the two suites sequentially.
+
+```sh
+./gradlew :sample:android-app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=dev.androidbroadcast.featured.sample.CheckoutUiTest#clipboardContainsOnlyTheReviewedFlagReport
+```
 
 For a single Android flag without application profiles, follow the [R8 recipe](../docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8). It checks a guarded implementation in the final APK and AAB with IR on and off, and shows how to check your own artifacts.
 

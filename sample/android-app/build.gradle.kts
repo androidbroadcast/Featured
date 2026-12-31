@@ -6,6 +6,7 @@ plugins {
 }
 
 apply(from = "../local-artifacts.gradle.kts")
+apply(from = "../../gradle/robolectric.gradle.kts")
 
 android {
     namespace = "dev.androidbroadcast.featured.sample.app"

@@ -1,6 +1,13 @@
 name: Prepare Swift release
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/prepare-swift-release.yml
+      - .github/scripts/swift-release.py
+      - .github/scripts/test-swift-consumer.sh
+      - core/build.gradle.kts
 permissions:
   contents: read
 jobs:
@@ -8,19 +15,31 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+      - name: Read and validate the version
+        run: |
+          version=$(cd scripts && python3 -B -c 'from pathlib import Path; from candidate_version import read_version; print(read_version(Path("..")))')
+          [[ "$GITHUB_EVENT_NAME" == pull_request || "$version" != *-SNAPSHOT ]]
+          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon :core:zipXCFramework
       - name: Prepare tagged manifest
         run: |
-          version=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
-          python3 .github/scripts/swift-release.py prepare "v$version" core/build/xcframeworks/FeaturedCore.xcframework.zip
+          archive=core/build/xcframeworks/FeaturedCore.xcframework.zip
+          python3 .github/scripts/swift-release.py prepare "v$VERSION_NAME" "$archive"
+          python3 .github/scripts/swift-release.py verify "v$VERSION_NAME" "$archive"
+          TAG="v$VERSION_NAME" bash .github/scripts/test-swift-consumer.sh "$archive"
+          shasum -a 256 Package.swift "$archive"
+          cat Package.swift
           mkdir swift-release
           cp Package.swift core/build/xcframeworks/FeaturedCore.xcframework.zip swift-release/
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
           name: swift-release
           path: swift-release/

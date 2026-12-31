@@ -10,7 +10,7 @@ android {
 dependencies {
     implementation(project(":bridge"))
     testImplementation(project(":test-catalog"))
-    testImplementation("dev.androidbroadcast.featured:featured-testing:2.0.0-alpha04")
+    testImplementation("dev.androidbroadcast.featured:featured-testing:2.0.0-rc01")
     testImplementation("junit:junit:4.13.2")
 }
 featured {

@@ -1,6 +1,9 @@
 package dev.androidbroadcast.featured.sample
 
+import android.app.KeyguardManager
+import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.PowerManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -122,6 +125,10 @@ class CheckoutUiTest {
 
     @Test
     fun clipboardContainsOnlyTheReviewedFlagReport() {
+        awaitClipboardWindow()
+        val clipboard = checkNotNull(ui.activity.getSystemService(ClipboardManager::class.java))
+        // A previous run's identical report must never satisfy the copy assertion.
+        clipboard.setPrimaryClip(ClipData.newPlainText("test", "Waiting for a new report"))
         ui.onNodeWithText("Inspect feature flags").performScrollTo().performClick()
         ui.onNodeWithTag("featured-list").performScrollToKey("flag:checkout.title")
         ui.onNodeWithTag("featured-flag:checkout.title").performScrollTo().performClick()
@@ -136,9 +143,18 @@ class CheckoutUiTest {
         assertTrue("checkout.title" in preview && "Values redacted" in preview && "Pay" !in preview)
         ui.onNodeWithText("Copy").performClick()
         ui.onNodeWithTag("featured-copy-preview").assertDoesNotExist()
-        val clipboard = ui.activity.getSystemService(ClipboardManager::class.java)
-        val copied = ui.runOnIdle { checkNotNull(clipboard?.primaryClip).getItemAt(0).text.toString() }
-        assertEquals(preview, copied)
+        ui.onNodeWithContentDescription("Close details").performClick()
+        ui.onNodeWithText("Close inspector").performClick()
+        awaitClipboardWindow()
+        // Inspect the first available clip even if its contents are wrong.
+        var copied: ClipData? = null
+        ui.waitUntil("Readable clip in the focused activity", 5_000) {
+            copied = clipboard.primaryClip
+            copied != null
+        }
+        val report = checkNotNull(copied)
+        assertEquals(1, report.itemCount)
+        assertEquals(preview, report.getItemAt(0).text.toString())
         assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount + flags.remote.activateCount)
     }
 
@@ -169,6 +185,16 @@ class CheckoutUiTest {
         awaitSource("REMOTE")
         ui.onNodeWithTag("limit").assertTextEquals("Limit: 20")
         assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount)
+    }
+
+    private fun awaitClipboardWindow() {
+        // Android restricts clipboard reads to a focused app on an unlocked display.
+        val activity = ui.activity
+        val power = checkNotNull(activity.getSystemService(PowerManager::class.java))
+        val keyguard = checkNotNull(activity.getSystemService(KeyguardManager::class.java))
+        ui.waitUntil("Awake, unlocked display and focused checkout activity", 5_000) {
+            power.isInteractive && !keyguard.isKeyguardLocked && ui.runOnUiThread { activity.hasWindowFocus() }
+        }
     }
 
     private fun awaitSource(source: String) {

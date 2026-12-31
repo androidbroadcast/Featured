@@ -14,6 +14,9 @@ import dev.androidbroadcast.featured.parameters
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import probe.canUseExpressCheckout
+import probe.rollout.canUseRollout
+import probe.rollout.rolloutWithResolver
 import probe.selection
 
 private class Store : OverrideStorage {
@@ -40,8 +43,9 @@ class PolicyTest {
     fun applicationAndInternalAarFlagsShareOneDecisionAcrossSessions() =
         runBlocking {
             val groups = inspectorGroups()
-            assertEquals(setOf("LocalFlags", "BridgeFlags", "CheckoutFlags"), groups.keys)
+            assertEquals(setOf("LocalFlags", "BridgeFlags", "CheckoutFlags", "RolloutFlags"), groups.keys)
             val fields = groups.values.flatMap { it.parameters() }
+            check(fields.any { it.key == "checkout.gift" })
 
             @Suppress("UNCHECKED_CAST")
             val express = fields.single { it.key == "checkout.express" } as ConfigParam<Boolean>
@@ -54,9 +58,23 @@ class PolicyTest {
                     val first = session.configValues
                     val second = other.configValues
                     val before = second.snapshot()
+
+                    @Suppress("UNCHECKED_CAST")
+                    val confirmation = fields.single { it.key == "rollout.confirmation" } as ConfigParam<Boolean>
+
+                    @Suppress("UNCHECKED_CAST")
+                    val combined = fields.single { it.key == "rollout.combined" } as ConfigParam<Boolean>
+                    first.override(confirmation, true)
+                    assertEquals(locked, second.canUseRollout())
+                    first.override(combined, true)
+                    check(second.rolloutWithResolver())
+                    first.resetOverride(confirmation)
+                    first.resetOverride(combined)
+                    check(!second.canUseRollout() && !second.rolloutWithResolver())
                     assertEquals(locked, first.isEntryEnabled())
                     assertEquals(locked, first.snapshot(LocalFlags).isEntryEnabled())
                     assertEquals(locked, before[express])
+                    assertEquals(locked, before.canUseExpressCheckout())
                     assertEquals(expected, first.inspect(entry).source)
                     assertEquals(expected, second.inspect(express).source)
                     if (locked) {
@@ -66,6 +84,7 @@ class PolicyTest {
                         first.override(LocalFlags.entry, true)
                         first.override(express, true)
                         check(second.isEntryEnabled() && second[express])
+                        check(second.canUseExpressCheckout())
                         check(!before.isEntryEnabled() && !before[express])
                         first.resetOverride(express)
                         first.resetOverride(LocalFlags.entry)

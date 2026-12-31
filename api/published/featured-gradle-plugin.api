@@ -1,0 +1,247 @@
+public final class dev/androidbroadcast/featured/gradle/Catalog {
+	public final fun invoke (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/CollectNativePolicies : org/gradle/api/DefaultTask {
+	public fun <init> (Lorg/gradle/workers/WorkerExecutor;)V
+	public final fun collect ()V
+	public abstract fun getKlibs ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getMode ()Lorg/gradle/api/provider/Property;
+	public abstract fun getReaderClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getSchema ()Lorg/gradle/api/file/RegularFileProperty;
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/CompareFeaturedPolicies : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun compare ()V
+	public abstract fun getAfter ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getBefore ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getComparison ()Lorg/gradle/api/file/RegularFileProperty;
+}
+
+public final class dev/androidbroadcast/featured/gradle/CompilerOptions {
+	public fun <init> ()V
+	public final fun getEnabled ()Z
+	public final fun setEnabled (Z)V
+}
+
+public final class dev/androidbroadcast/featured/gradle/FeaturedApplicationPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public final class dev/androidbroadcast/featured/gradle/FeaturedBindingCheckPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public class dev/androidbroadcast/featured/gradle/FeaturedExtension {
+	public fun <init> ()V
+	public final fun compilerPlugin (Lkotlin/jvm/functions/Function1;)V
+	public final fun config (Lkotlin/jvm/functions/Function1;)V
+	public final fun flags (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun getPackageName ()Ljava/lang/String;
+	public final fun getVisibility ()Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;
+	public final fun inspector (Lkotlin/jvm/functions/Function1;)V
+	public final fun overrides (Lkotlin/jvm/functions/Function1;)V
+	public final fun profiles (Lkotlin/jvm/functions/Function1;)V
+	public final fun requireConfigByDefault ()V
+	public final fun setPackageName (Ljava/lang/String;)V
+	public final fun setVisibility (Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;)V
+	public final fun testProfile (Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun testProfile$default (Ldev/androidbroadcast/featured/gradle/FeaturedExtension;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+}
+
+public final class dev/androidbroadcast/featured/gradle/FeaturedPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public abstract interface annotation class dev/androidbroadcast/featured/gradle/FeaturedPolicyDsl : java/lang/annotation/Annotation {
+}
+
+public final class dev/androidbroadcast/featured/gradle/FeaturedVisibility : java/lang/Enum {
+	public static final field INTERNAL Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;
+	public static final field PUBLIC Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;
+	public static fun values ()[Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;
+}
+
+public final class dev/androidbroadcast/featured/gradle/Flag {
+	public final fun defaultFor (Ldev/androidbroadcast/featured/gradle/Target;Ljava/lang/Object;)V
+	public final fun defaultFor (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun description (Ljava/lang/String;)V
+	public final fun forceFor (Ldev/androidbroadcast/featured/gradle/Target;Ljava/lang/Object;)V
+	public final fun forceFor (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun getGetter ()Ljava/lang/String;
+	public final fun remoteKey (Ljava/lang/String;)V
+	public final fun requireConfig ()V
+	public final fun resolver (Ldev/androidbroadcast/featured/gradle/Resolver;)V
+	public final fun resolverFor (Ldev/androidbroadcast/featured/gradle/Target;Ldev/androidbroadcast/featured/gradle/Resolver;)V
+	public final fun resolverFor (Ljava/lang/String;Ldev/androidbroadcast/featured/gradle/Resolver;)V
+	public final fun setGetter (Ljava/lang/String;)V
+	public final fun target (Ljava/lang/String;)Ldev/androidbroadcast/featured/gradle/Target;
+}
+
+public final class dev/androidbroadcast/featured/gradle/FlagConfig : dev/androidbroadcast/featured/gradle/ModeBuilder {
+	public final fun profile ([Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class dev/androidbroadcast/featured/gradle/FlagGroup {
+	public final fun getPackageName ()Ljava/lang/String;
+	public final fun getVisibility ()Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;
+	public final fun invoke (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Comparable;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun invoke$default (Ldev/androidbroadcast/featured/gradle/FlagGroup;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Comparable;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun setPackageName (Ljava/lang/String;)V
+	public final fun setVisibility (Ldev/androidbroadcast/featured/gradle/FeaturedVisibility;)V
+}
+
+public final class dev/androidbroadcast/featured/gradle/FlagMode : java/lang/Enum {
+	public static final field FORCED_OFF Ldev/androidbroadcast/featured/gradle/FlagMode;
+	public static final field FORCED_ON Ldev/androidbroadcast/featured/gradle/FlagMode;
+	public static final field LOCAL Ldev/androidbroadcast/featured/gradle/FlagMode;
+	public static final field REMOTE Ldev/androidbroadcast/featured/gradle/FlagMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/gradle/FlagMode;
+	public static fun values ()[Ldev/androidbroadcast/featured/gradle/FlagMode;
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/GenerateApplicationPolicy : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun generate ()V
+	public abstract fun getAllowed ()Lorg/gradle/api/provider/MapProperty;
+	public abstract fun getContext ()Lorg/gradle/api/provider/Property;
+	public abstract fun getDecisions ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getJar ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getKnown ()Lorg/gradle/api/provider/SetProperty;
+	public abstract fun getLocalCatalog ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getProfileName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getReport ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getSchema ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getSources ()Lorg/gradle/api/file/DirectoryProperty;
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/GenerateConfigParamTask : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun generate ()V
+	public abstract fun getOutputDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getSources ()Lorg/gradle/api/provider/MapProperty;
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/GenerateFeaturedInspector : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun generate ()V
+	public abstract fun getAllowOverrides ()Lorg/gradle/api/provider/Property;
+	public abstract fun getBuildOutput ()Lorg/gradle/api/provider/Property;
+	public abstract fun getDependencyGroups ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getEditor ()Lorg/gradle/api/provider/Property;
+	public abstract fun getGroupsJar ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getLocalCatalog ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getLocalGroups ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getProfileName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getSchema ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getScreen ()Lorg/gradle/api/provider/Property;
+	public abstract fun getSources ()Lorg/gradle/api/file/DirectoryProperty;
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/GenerateJvmContracts : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun generate ()V
+	public abstract fun getJar ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getSymbols ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getTestPolicy ()Lorg/gradle/api/provider/Property;
+	public abstract fun getTestProfile ()Lorg/gradle/api/provider/Property;
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/GenerateNativeInspector : org/gradle/api/DefaultTask {
+	public fun <init> (Lorg/gradle/workers/WorkerExecutor;)V
+	public final fun generate ()V
+	public abstract fun getBuildOutput ()Lorg/gradle/api/provider/Property;
+	public abstract fun getFriendIndices ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getKlibs ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getLocalCatalog ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getProfileName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getReaderClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getScreen ()Lorg/gradle/api/provider/Property;
+	public abstract fun getSources ()Lorg/gradle/api/file/DirectoryProperty;
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/IndexFeaturedClasspath : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun collect ()V
+	public abstract fun getApplication ()Lorg/gradle/api/provider/Property;
+	public abstract fun getClasspath ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getIndex ()Lorg/gradle/api/file/RegularFileProperty;
+	public final fun getNames ()Ljava/util/List;
+	public abstract fun getUnboundOutput ()Lorg/gradle/api/provider/Property;
+}
+
+public final class dev/androidbroadcast/featured/gradle/InspectorOptions {
+	public fun <init> ()V
+	public final fun desktopDebug (Ljava/lang/String;)V
+	public final fun enableFor ([Ljava/lang/String;)V
+	public final fun iosDebug ()V
+}
+
+public class dev/androidbroadcast/featured/gradle/ModeBuilder {
+	public final fun force (Z)V
+	public final fun local (Ljava/lang/Boolean;)V
+	public static synthetic fun local$default (Ldev/androidbroadcast/featured/gradle/ModeBuilder;Ljava/lang/Boolean;ILjava/lang/Object;)V
+	public final fun remote (Ljava/lang/String;Ldev/androidbroadcast/featured/gradle/Resolver;Ljava/lang/Boolean;)V
+	public static synthetic fun remote$default (Ldev/androidbroadcast/featured/gradle/ModeBuilder;Ljava/lang/String;Ldev/androidbroadcast/featured/gradle/Resolver;Ljava/lang/Boolean;ILjava/lang/Object;)V
+}
+
+public final class dev/androidbroadcast/featured/gradle/OverrideOptions {
+	public fun <init> ()V
+	public final fun enableFor ([Ljava/lang/String;)V
+}
+
+public final class dev/androidbroadcast/featured/gradle/ProductPolicies {
+	public final fun android (Ljava/lang/String;Ldev/androidbroadcast/featured/gradle/ProductProfile;)V
+	public final fun android (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun desktop (Ljava/lang/String;Ldev/androidbroadcast/featured/gradle/ProductProfile;)V
+	public final fun desktop (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun ios (Ljava/lang/String;Ljava/lang/String;Ldev/androidbroadcast/featured/gradle/ProductProfile;)V
+	public final fun ios (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun profile (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ldev/androidbroadcast/featured/gradle/ProductProfile;
+}
+
+public final class dev/androidbroadcast/featured/gradle/ProductProfile {
+	public final fun allowModes (Ljava/lang/String;[Ldev/androidbroadcast/featured/gradle/FlagMode;)V
+	public final fun allowModes ([Ldev/androidbroadcast/featured/gradle/FlagMode;)V
+	public final fun inspector ()V
+	public final fun overrideEditor ()V
+	public final fun overrides ()V
+}
+
+public final class dev/androidbroadcast/featured/gradle/Resolver : java/lang/Enum {
+	public static final field AllOf Ldev/androidbroadcast/featured/gradle/Resolver;
+	public static final field AnyOf Ldev/androidbroadcast/featured/gradle/Resolver;
+	public static final field DefaultOnly Ldev/androidbroadcast/featured/gradle/Resolver;
+	public static final field RemoteRequired Ldev/androidbroadcast/featured/gradle/Resolver;
+	public static final field Standard Ldev/androidbroadcast/featured/gradle/Resolver;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/androidbroadcast/featured/gradle/Resolver;
+	public static fun values ()[Ldev/androidbroadcast/featured/gradle/Resolver;
+}
+
+public final class dev/androidbroadcast/featured/gradle/Target {
+}
+
+public abstract class dev/androidbroadcast/featured/gradle/VerifyFeaturedKeys : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public abstract fun getApplication ()Lorg/gradle/api/provider/Property;
+	public final fun getCollectInspectorGroups ()Z
+	public abstract fun getIndex ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getInspectorIndex ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getLocal ()Lorg/gradle/api/provider/MapProperty;
+	public abstract fun getLocalSchema ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getPolicies ()Lorg/gradle/api/provider/Property;
+	public abstract fun getReport ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getSchema ()Lorg/gradle/api/file/RegularFileProperty;
+	public final fun verify ()V
+}

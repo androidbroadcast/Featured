@@ -36,3 +36,32 @@ spotless {
         ktlint(ktlintVersion)
     }
 }
+
+// Robolectric uses SDK 34 for these tests and the newest SDK supported by the JDK for
+// system resources. Resolve them separately so Gradle does not select just one version.
+val runtimeSdk = configurations.detachedConfiguration(libs.robolectricSdk34.get()).apply { isTransitive = false }
+val resourceSdk =
+    configurations
+        .detachedConfiguration(
+            if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+                libs.robolectricSdk36.get()
+            } else {
+                libs.robolectricSdk35.get()
+            },
+        ).apply { isTransitive = false }
+
+val robolectricSdkDirectory = layout.buildDirectory.dir("robolectric")
+val prepareRobolectricSdk by tasks.registering(Sync::class) {
+    val verifiedSdkDir = providers.environmentVariable("FEATURED_ROBOLECTRIC_SDK_DIR").orNull
+    if (verifiedSdkDir == null) {
+        from(runtimeSdk, resourceSdk)
+    } else {
+        from(verifiedSdkDir)
+    }
+    into(robolectricSdkDirectory)
+}
+
+// The SDKs are test data shared by three modules. They must never be runtime dependencies.
+configurations.consumable("robolectricSdkElements") {
+    outgoing.artifact(robolectricSdkDirectory) { builtBy(prepareRobolectricSdk) }
+}

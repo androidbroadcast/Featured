@@ -14,9 +14,9 @@ cd Featured
 
 ## Running Tests
 
-Follow [AGENTS.md](AGENTS.md) for all gates. For a local 2.0 build, use the [isolated Maven Local workflow](docs/specs/2.0-alpha03/verification.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build use the [Maven Central alpha03 guide](docs/specs/2.0-alpha03/integration.md).
+Follow [AGENTS.md](AGENTS.md) for all gates. For a local 2.0 build, use the [isolated Maven Local workflow](docs/specs/2.0-alpha04/verification.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build, run the [standalone Android consumer](integration/version-catalog/README.md) against Maven Central with a fresh Gradle user home.
 
-The [2.0 stabilization review](docs/specs/2.0-alpha03/README.md) records the regression tests and remaining integration checks.
+The [alpha04 guide](docs/specs/2.0-alpha04/README.md) covers profiles, isolated tests, the override editor and policy comparison.
 Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiments](benchmarks/builds.md) for performance comparisons. Keep generated consumers outside the checkout.
 
 ```bash
@@ -34,6 +34,37 @@ Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiment
 ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
 ```
 
+### Robolectric SDKs
+
+The root `:prepareRobolectricSdk` task stages SDK 34 and the system resource
+JAR (SDK 35 on JDK 17, SDK 36 on JDK 21) in `build/robolectric/`. AppMetrica,
+SharedPreferences and the Android sample consume the same directory through
+[a test-only Gradle script](gradle/robolectric.gradle.kts). The test processes
+run Robolectric offline. The SDKs stay off the app and provider classpaths.
+
+After one online run, repeat these tests with Gradle offline. A clean removes
+the staged directory. Gradle can restore it from its dependency cache.
+
+```sh
+./gradlew --offline :providers:appmetrica:testDebugUnitTest --rerun \
+  :providers:sharedpreferences:testDebugUnitTest --rerun :sample:android-app:testDebugUnitTest --rerun
+```
+
+The two Linux CI jobs [restore the JDK 17 pair](.github/actions/robolectric-sdks/action.yml)
+independently of Gradle's dependency cache. Only pushes to `develop` or `main`
+can save it. Each job checks the exact file names against the catalog and verifies
+both SHA-256 digests before pointing Gradle at the temporary directory through
+`FEATURED_ROBOLECTRIC_SDK_DIR`. A damaged entry fails the job. When upgrading
+Robolectric, check the new JARs against Maven Central and update
+[the checksums](.github/actions/robolectric-sdks/jdk17.sha256) in the same PR.
+Changing the checksums selects a new cache key.
+
+On a cache miss the [preparation step](.github/scripts/prepare-robolectric.py)
+can retry SDK preparation after 30 and 120 seconds when Maven Central returns
+HTTP 429. This includes a rate-limited plugin marker that disables the repository
+before the SDK request. Other HTTP errors, build failures and test failures
+remain visible.
+
 ### Pull request checks
 
 The [selector](.github/scripts/pr_checks.py) compares the tested merge tree with its first parent.
@@ -50,7 +81,10 @@ A PR that changes several areas runs the union of their checks.
 | Standalone integration fixture | Build Android and Build iOS, plus Lint for Kotlin |
 | Shared production code, Gradle infrastructure or unknown path | All jobs |
 
-Build iOS also verifies the published Android and JVM consumers. Check those inputs before
+Build iOS requires both the native tests and the independent consumers. The
+[toolchain matrix](docs/toolchains.md) covers minimum and recommended versions,
+the optional IR fallback and Inspector SDK requirements. The consumer job also
+verifies the published Android and JVM artifacts. Check those inputs before
 narrowing a rule. The Firebase JSON files under docs are Android test inputs.
 A missing diff falls back to all jobs. Direct pushes to CI branches still run the full suite.
 CodeQL and Dependency Review have separate PR filters.
@@ -115,9 +149,38 @@ Featured has **no deprecation or migration window**. Breaking changes are made d
 
 The real merge on release is intentional: it makes all `develop` commits ancestors of `main`, so history never diverges. Using a squash-PR for `develop` → `main` would collapse those commits and cause `main` to accumulate history that is not in `develop`'s ancestry — requiring periodic manual reconciliation (see issue #226).
 
+## Check the 2.0 publication bundle
+
+Use a fresh, empty directory. From the repository root, with the [build prerequisites](AGENTS.md)
+installed, run the same preflight as the macOS consumer job. This command needs no release keys.
+
+```bash
+repo=$(mktemp -d)
+python3 -B scripts/stage-publications.py --repo "$repo"
+python3 -B -m unittest discover -s scripts/tests -p test_publication.py
+```
+
+[The allowlist](scripts/publication.py) selects ten projects and exactly 32 Maven coordinates.
+All use `VERSION_NAME` and group `dev.androidbroadcast.featured` unless specified below.
+
+| Count | Artifacts |
+|---:|---|
+| 25 | `featured-core`, `featured-compose`, `featured-inspector`, `featured-overrides` and `featured-testing`, each with a root artifact and `-android`, `-jvm`, `-iosarm64` and `-iossimulatorarm64` variants |
+| 2 | `featured-firebase-provider` and `featured-testing-junit4` |
+| 1 | `featured-bom` aligns the seven libraries above by their root coordinates |
+| 2 | `featured-gradle-plugin` and `featured-compiler-plugin` |
+| 2 | `dev.androidbroadcast.featured:dev.androidbroadcast.featured.gradle.plugin` and `dev.androidbroadcast.featured.application:dev.androidbroadcast.featured.application.gradle.plugin` |
+
+The script checks Gradle's Central task graph with `--dry-run`, stages those projects in Maven Local,
+then checks every POM, Gradle variant, platform link, constraint and declared file digest.
+A dependency on a legacy provider in a transitive library fails the check even if the BOM is clean.
+The release workflow also requires detached signatures before uploading. Keep the staging directory
+separate from any repository populated by consumer fixtures. Avoid unqualified `publishToMavenCentral`
+because it selects legacy projects, standalone rules, the old debug UI and platform libraries too.
+
 ## Releasing a New Version
 
-Releases are driven by a four-step process. The [publish workflow](.github/workflows/publish.yml) is triggered by a version tag push.
+Follow the [2.0 RC rehearsal and recovery runbook](docs/releases/2.0.0-rc01/runbook.md) for the approved candidate. Releases are driven by a four-step process. The [publish workflow](.github/workflows/publish.yml) is triggered by a version tag push.
 
 ### Step 1 — Prepare the release on `develop`
 
@@ -177,9 +240,9 @@ Pushing a `v*` tag triggers the following automated pipeline:
 
 | Step | Description |
 |------|-------------|
-| **Publish to Maven Central** | Runs on `ubuntu-latest`; signs all artifacts with GPG and uploads the deployment bundle to Sonatype Central Portal as `USER_MANAGED` — the deployment must be promoted to release manually in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Those markers are what make `plugins { id("dev.androidbroadcast.featured") version "…" }` resolve: the Plugin Portal redirects marker lookups to Maven Central and does not serve a plugin until Gradle approves the plugin id. |
+| **Publish to Maven Central** | Runs on `macos-latest`, checks the [staged 2.0 bundle](#check-the-20-publication-bundle), signs the selected artifacts with GPG and uploads the deployments to Sonatype Central Portal. Only the exact `v2.0.0-rc01` tag uses automatic promotion and verifies every public signature after promotion. For other release tags use manual promotion of the validated deployments in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Those markers are what make `plugins { id("dev.androidbroadcast.featured") version "…" }` resolve: the Plugin Portal redirects marker lookups to Maven Central and does not serve a plugin until Gradle approves the plugin id. |
 | **Publish plugin to the Plugin Portal** | Runs `publishPlugins` so the plugin can appear in the Portal catalog after approval. This does not replace the Maven Central markers. A green Portal job does not mean `plugins {}` resolves. |
-| **Verify and publish XCFramework** | Checks the prepared archive against the tagged manifest, verifies the downloaded GitHub Release asset before publishing the draft, and resolves the exact version in a fresh SwiftPM consumer. Existing assets must match the manifest checksum. |
+| **Verify and publish XCFramework** | Checks the prepared archive against the tagged manifest, verifies the downloaded GitHub Release asset before publishing the draft, and imports the exact version in a fresh SwiftPM consumer. Existing assets must match the manifest checksum. Prerelease tags create a GitHub prerelease and preserve the current Latest release. |
 
 SNAPSHOT versions can be published manually via `workflow_dispatch` on the Actions tab (branch-push SNAPSHOT publishing is disabled — the Central Portal namespace does not have SNAPSHOT deployment enabled).
 

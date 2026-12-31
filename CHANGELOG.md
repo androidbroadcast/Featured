@@ -7,13 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.0.0-alpha04](docs/specs/2.0-alpha04/README.md)
+## [2.0.0-rc01](docs/releases/2.0.0-rc01/notes.md)
+
+Release candidate for Android, iOS and JVM/Desktop. Keep both plugins, the BOM and
+consumer libraries at `2.0.0-rc01`. Rebuild all modules when upgrading.
+
+### Added
+
+- Verify signed Central artifacts, protect prerelease status and check the prepared Swift package in a fresh consumer. Follow the [release and recovery runbook](docs/releases/2.0.0-rc01/runbook.md). [#412](https://github.com/androidbroadcast/Featured/issues/412)
+- Measure build time, classpath scans, memory and R8 output on a 50-module graph. Compare the [release candidate](benchmarks/results/2026-12-30/rc01.md) with a handwritten app and the published alpha04 baseline. [#378](https://github.com/androidbroadcast/Featured/issues/378)
+- Define the [supported 2.0 entry points and diagnostics](docs/specs/2.0/public-api.md) and check 12 staged JVM, plugin and Kotlin/Native ABI snapshots alongside the Android gate. [#406](https://github.com/androidbroadcast/Featured/issues/406)
+- Exercise a [fail-closed rollout](docs/cookbook/confirmed-rollout.md) with a fixed build gate, an explicit server decision, a positive SDK fallback and a comparison with legacy strategies. [#366](https://github.com/androidbroadcast/Featured/issues/366)
+- Show how to [expose one decision across modules](docs/cookbook/export-a-decision.md) while keeping the generated group and sibling accessors internal. [#364](https://github.com/androidbroadcast/Featured/issues/364)
+- Test [account changes and stale remote work](docs/cookbook/sessions.md), including logout during an in-flight write and restart after a failed clear. [#365](https://github.com/androidbroadcast/Featured/issues/365)
+- Test [offline startup and persistent server confirmation](docs/cookbook/offline.md) with both fresh-only and reusable launch policies. [#367](https://github.com/androidbroadcast/Featured/issues/367)
+- Document and test the [minimum and recommended toolchains](docs/toolchains.md), including Xcode, the Inspector SDK requirement and the exact diagnostic for IR fallback. [#413](https://github.com/androidbroadcast/Featured/issues/413)
+
+### Fixed
+
+- Cache only the verified Android 34 and 35 [Robolectric SDKs](CONTRIBUTING.md#robolectric-sdks) for both Linux CI jobs. [#431](https://github.com/androidbroadcast/Featured/issues/431)
+- Share the SDK stage for the [offline Robolectric tests](CONTRIBUTING.md#robolectric-sdks) in AppMetrica, SharedPreferences and the Android sample. [#427](https://github.com/androidbroadcast/Featured/issues/427)
+- Keep the hosted API 35 test display awake, run device suites sequentially and verify the checkout activity has focus before reading the clipboard. [#425](https://github.com/androidbroadcast/Featured/issues/425)
+- Wait for the Android clipboard after the report preview closes and verify the first readable clip has exactly one item matching the review. [#423](https://github.com/androidbroadcast/Featured/issues/423)
+- Stage the Android sample’s instrumented SDKs through Gradle so the Robolectric test processes work offline. [#421](https://github.com/androidbroadcast/Featured/issues/421)
+- Propagate provider cancellation to pending-update subscribers. Keep normal completion on session close. See the [runtime review and regression tests](docs/specs/2.0/runtime-audit.md). [#411](https://github.com/androidbroadcast/Featured/issues/411)
+- Restrict the Central workflow to the [32 supported 2.0 publications](CONTRIBUTING.md#check-the-20-publication-bundle). Check the task graph, staged artifacts, plugin markers and transitive dependencies before upload. [#410](https://github.com/androidbroadcast/Featured/issues/410)
+
+## [2.0.0-alpha04](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-alpha04/featured-bom-2.0.0-alpha04.pom) - 2026-12-30
+
+All 32 publications are available on Maven Central, including both Gradle plugin markers. The [upload job](https://github.com/androidbroadcast/Featured/actions/runs/52658148870) timed out waiting for Central. We [verified the published artifacts](docs/specs/2.0-alpha04/verification.md#после-публикации) with a [standalone Android project](integration/version-catalog/README.md).
 
 ### Added
 
 - Require catalog entries by default per producer and validate effective modes per application profile, including transitive flags and exact-key exceptions. Compare two existing builds with `compareFeaturedPolicies`. [#400](https://github.com/androidbroadcast/Featured/issues/400) · [#401](https://github.com/androidbroadcast/Featured/issues/401) · [#388](https://github.com/androidbroadcast/Featured/issues/388)
 - Use [one Featured version](integration/version-catalog/README.md) for plugin aliases, the BOM and a convention plugin in an included build. [#402](https://github.com/androidbroadcast/Featured/issues/402)
-- Build a custom QA screen with the Compose-free `OverrideEditor`. Opt in to generated group discovery with `overrideEditor()`. Review typed updates, reset groups and undo the last edit across shared sessions. [#385](https://github.com/androidbroadcast/Featured/issues/385)
+- Build a custom QA screen with the Compose-free `OverrideEditor`. Opt in to generated group discovery with `overrideEditor()`. Review typed updates, reset groups and undo the last edit across shared sessions. [#385](https://github.com/androidbroadcast/Featured/issues/385) · [#403](https://github.com/androidbroadcast/Featured/issues/403)
 - Explain the selected build policy and masked remote candidate. Edit Boolean overrides with Auto, On and Off, filter by candidate problems or build defaults, pin favorites and follow a shared remote key. [#379](https://github.com/androidbroadcast/Featured/issues/379) · [#380](https://github.com/androidbroadcast/Featured/issues/380) · [#382](https://github.com/androidbroadcast/Featured/issues/382) · [#387](https://github.com/androidbroadcast/Featured/issues/387)
 - Opt in to host-authorized provider commands and bounded session history, compare two captures, copy redacted reports and review named JSON overrides. [#381](https://github.com/androidbroadcast/Featured/issues/381) · [#383](https://github.com/androidbroadcast/Featured/issues/383) · [#384](https://github.com/androidbroadcast/Featured/issues/384) · [#386](https://github.com/androidbroadcast/Featured/issues/386)
 - Reproduce offline provider failures in Checkout lab and measure explicit getter call sites in the QA benchmark. [#389](https://github.com/androidbroadcast/Featured/issues/389) · [#390](https://github.com/androidbroadcast/Featured/issues/390)

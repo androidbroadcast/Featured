@@ -48,6 +48,8 @@ kotlin {
             api(project(":sample:feature-ui"))
         }
         commonTest.dependencies {
+            implementation(project(":featured-overrides"))
+            implementation(libs.turbine)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }

@@ -1,0 +1,71 @@
+Block 1 plain
+CodeHeap 'non-profiled nmethods': size=259296Kb used=111736Kb max_used=111810Kb free=147559Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=182107Kb max_used=182613Kb free=77184Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2252Kb max_used=2360Kb free=3447Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 1 no-ir
+CodeHeap 'non-profiled nmethods': size=259296Kb used=123609Kb max_used=123609Kb free=135687Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=197449Kb max_used=197782Kb free=61842Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2253Kb max_used=2372Kb free=3446Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 1 ir
+CodeHeap 'non-profiled nmethods': size=259296Kb used=126168Kb max_used=126168Kb free=133128Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=194406Kb max_used=195901Kb free=64885Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2258Kb max_used=2352Kb free=3441Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 2 plain
+CodeHeap 'non-profiled nmethods': size=259296Kb used=112889Kb max_used=112889Kb free=146406Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=178786Kb max_used=180285Kb free=80505Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2251Kb max_used=2346Kb free=3449Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 2 no-ir
+CodeHeap 'non-profiled nmethods': size=259296Kb used=126171Kb max_used=126171Kb free=133124Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=196126Kb max_used=196246Kb free=63165Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2255Kb max_used=2381Kb free=3444Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 2 ir
+CodeHeap 'non-profiled nmethods': size=259296Kb used=124990Kb max_used=124990Kb free=134305Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=198170Kb max_used=198678Kb free=61121Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2257Kb max_used=2362Kb free=3442Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 3 plain
+CodeHeap 'non-profiled nmethods': size=259296Kb used=109394Kb max_used=109394Kb free=149901Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=185734Kb max_used=186164Kb free=73557Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2257Kb max_used=2352Kb free=3442Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 3 no-ir
+CodeHeap 'non-profiled nmethods': size=259296Kb used=124952Kb max_used=124952Kb free=134343Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=194603Kb max_used=195285Kb free=64688Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2256Kb max_used=2350Kb free=3443Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
+
+Block 3 ir
+CodeHeap 'non-profiled nmethods': size=259296Kb used=127976Kb max_used=127976Kb free=131319Kb
+CodeHeap 'profiled nmethods': size=259292Kb used=195392Kb max_used=195746Kb free=63899Kb
+CodeHeap 'non-nmethods': size=5700Kb used=2253Kb max_used=2349Kb free=3446Kb
+compilation: enabled
+stopped_count=0, restarted_count=0
+full_count=0
