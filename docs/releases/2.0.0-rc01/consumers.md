@@ -88,6 +88,18 @@ dependency cache. Only the wrapper distributions were reused.
   release inventory. The [separate R8 checks](r8.md) used their own fresh
   dependency cache.
 
+After the clean build, all six APKs matched the expected classpaths.
+The DEX counts describe these builds and may vary with the toolchain.
+
+| Variant | DEX files | Inspector and overrides in APK, compile and runtime classpaths |
+|---|---:|---|
+| `prodDebug` | 6 | Absent |
+| `prodStaging` | 3 | Absent |
+| `prodRelease` | 3 | Absent |
+| `qaDebug` | 8 | Present |
+| `qaStaging` | 3 | Absent |
+| `qaRelease` | 3 | Absent |
+
 | Check | Evidence |
 |---|---|
 | Plugin resolution | `dev.androidbroadcast.featured` and `dev.androidbroadcast.featured.application` marker POMs resolve to the Gradle implementation at `2.0.0-rc01`. |
