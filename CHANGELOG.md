@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep the hosted API 35 test display awake, run device suites sequentially and verify the checkout activity has focus before reading the clipboard. [#425](https://github.com/androidbroadcast/Featured/issues/425)
 - Wait for the Android clipboard after the report preview closes and verify the first readable clip has exactly one item matching the review. [#423](https://github.com/androidbroadcast/Featured/issues/423)
 - Stage the Android sample’s instrumented SDKs through Gradle so the Robolectric test processes work offline. [#421](https://github.com/androidbroadcast/Featured/issues/421)
 - Propagate provider cancellation to pending-update subscribers. Keep normal completion on session close. See the [runtime review and regression tests](docs/specs/2.0/runtime-audit.md). [#411](https://github.com/androidbroadcast/Featured/issues/411)

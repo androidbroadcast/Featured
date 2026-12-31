@@ -25,13 +25,26 @@ if ! timeout 300 bash -c 'adb wait-for-device && until adb shell getprop sys.boo
     exit 1
 fi
 kill -0 "$emulator_pid"
-adb shell input keyevent 82
+# Installation can outlast the default screen timeout. Clipboard reads require an awake,
+# unlocked display even if Compose can still dispatch semantics actions in a background window.
+# This AVD is discarded with the hosted runner. Keep its display on for the entire 20-minute step.
+adb shell settings put system screen_off_timeout 1800000
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb shell settings put global "$setting" 0
 done
 
 # Gradle runs the configured AndroidJUnitRunner. Keep the fixture APK on this runner only.
-./gradlew --continue :providers:firebase:connectedDebugAndroidTest :sample:android-app:connectedDebugAndroidTest
+# Only one suite at a time may install an app or change the focused window on this AVD.
+if ! ./gradlew --no-parallel --continue :providers:firebase:connectedDebugAndroidTest :sample:android-app:connectedDebugAndroidTest; then
+    # Capture window state and denial counts only. Never print the clipboard or an unfiltered log.
+    adb shell dumpsys power | grep -E 'mWakefulness=|mIsPowered=|mStayOn=' || true
+    adb shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=|mShowingLockscreen=' || true
+    adb logcat -d -s ClipboardService | awk '/Denying clipboard access/ { n++ } END { print "Clipboard access denials:", n+0 }' || true
+    exit 1
+fi
 python3 -B - <<'PY'
 from pathlib import Path
 from xml.etree import ElementTree
