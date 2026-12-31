@@ -80,8 +80,9 @@ python3 scripts/verify-sample-policies.py
 
 Both Android unit test suites run on Robolectric SDK 34. On JDK 17 the test
 process also needs the SDK 35 system resources. Gradle stages these two
-instrumented JARs in `sample/android-app/build/robolectric/`. They stay off the
-app classpaths. When updating Robolectric, check the SDK versions and the
+instrumented JARs in the root `build/robolectric/` directory shared with the
+[provider tests](../CONTRIBUTING.md#robolectric-sdks). They stay off the app
+classpaths. When updating Robolectric, check the SDK versions and the
 instrumentation suffix in its `DefaultSdkProvider` against the version catalog.
 
 After the first successful build, repeat both suites offline. The `--rerun`

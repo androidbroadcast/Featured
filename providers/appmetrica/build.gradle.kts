@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.dokka)
 }
 
+apply(from = "../../gradle/robolectric.gradle.kts")
+
 android {
     namespace = "dev.androidbroadcast.featured.appmetrica"
     compileSdk =

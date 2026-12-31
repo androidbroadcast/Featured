@@ -34,6 +34,26 @@ Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiment
 ./gradlew :core:iosSimulatorArm64Test :providers:nsuserdefaults:iosSimulatorArm64Test
 ```
 
+### Robolectric SDKs
+
+The root `:prepareRobolectricSdk` task stages SDK 34 and the system resource
+JAR (SDK 35 on JDK 17, SDK 36 on JDK 21) in `build/robolectric/`. AppMetrica,
+SharedPreferences and the Android sample consume the same directory through
+[a test-only Gradle script](gradle/robolectric.gradle.kts). The test processes
+run Robolectric offline. The SDKs stay off the app and provider classpaths.
+
+After one online run, repeat these tests with Gradle offline. A clean removes
+the staged directory. Gradle can restore it from its dependency cache.
+
+```sh
+./gradlew --offline :providers:appmetrica:testDebugUnitTest --rerun \
+  :providers:sharedpreferences:testDebugUnitTest --rerun :sample:android-app:testDebugUnitTest --rerun
+```
+
+On hosted runners the [preparation step](.github/scripts/prepare-robolectric.py)
+can retry an HTTP 429 for the instrumented SDKs after 30 and 120 seconds.
+Other HTTP errors, build failures and test failures remain visible.
+
 ### Pull request checks
 
 The [selector](.github/scripts/pr_checks.py) compares the tested merge tree with its first parent.
