@@ -51,8 +51,10 @@ the staged directory. Gradle can restore it from its dependency cache.
 ```
 
 On hosted runners the [preparation step](.github/scripts/prepare-robolectric.py)
-can retry an HTTP 429 for the instrumented SDKs after 30 and 120 seconds.
-Other HTTP errors, build failures and test failures remain visible.
+can retry SDK preparation after 30 and 120 seconds when Maven Central returns
+HTTP 429. This includes a rate-limited plugin marker that disables the repository
+before the SDK request. Other HTTP errors, build failures and test failures
+remain visible.
 
 ### Pull request checks
 
