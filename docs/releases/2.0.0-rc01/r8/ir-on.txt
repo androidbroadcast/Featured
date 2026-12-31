@@ -1,0 +1,53 @@
+alpha apk daf0ab9c36c0c26ffd77a74d6f38fbb45914155603bd5a5603efacf55d173d61
+006b74: 1a05 6c00                              |007c: const-string v5, "FT_ECONOMY_3512" // string@006c
+006c12: 1a06 7000                              |0021: const-string v6, "FT_STANDARD_6321" // string@0070
+006de0: 1a0c 6d00                              |0108: const-string v12, "FT_GIFT_1945" // string@006d
+006de6: 1a0c 6f00                              |010b: const-string v12, "FT_REGULAR_2076" // string@006f
+00a864: 1a06 6e00                              |007c: const-string v6, "FT_PREVIOUS_1749" // string@006e
+
+alpha aab 7d2f283ebf4b8827aa557894b3bd84e9f6442126a8ad759a8267e23708e4d4c2
+006b74: 1a05 6c00                              |007c: const-string v5, "FT_ECONOMY_3512" // string@006c
+006c12: 1a06 7000                              |0021: const-string v6, "FT_STANDARD_6321" // string@0070
+006de0: 1a0c 6d00                              |0108: const-string v12, "FT_GIFT_1945" // string@006d
+006de6: 1a0c 6f00                              |010b: const-string v12, "FT_REGULAR_2076" // string@006f
+00a864: 1a06 6e00                              |007c: const-string v6, "FT_PREVIOUS_1749" // string@006e
+
+beta apk 642c4eb115236cc7eda4f20c2befee631fe0e049845c2ad502bf7cdd0cddede2
+00a8ae: 1a06 7200                              |0099: const-string v6, "FT_ROLLOUT_9926" // string@0072
+00a8b4: 1a06 6f00                              |009c: const-string v6, "FT_PREVIOUS_1749" // string@006f
+006ce8: 1a05 7000                              |0082: const-string v5, "FT_PRIORITY_8410" // string@0070
+006d9e: 1a06 6d00                              |0021: const-string v6, "FT_EXPRESS_8392" // string@006d
+006f6c: 1a0c 6e00                              |0108: const-string v12, "FT_GIFT_1945" // string@006e
+006f72: 1a0c 7100                              |010b: const-string v12, "FT_REGULAR_2076" // string@0071
+00fb84: 1a03 6c00                              |00a8: const-string v3, "FT_DIAGNOSTIC_2194 " // string@006c
+00fb78: 7110 1c00 0000                         |00a2: invoke-static {v0}, Landroid/os/Debug;.getRuntimeStat:(Ljava/lang/String;)Ljava/lang/String; // method@001c
+
+beta aab 2c62f7fbfa1d5705d46b3382488095b2ab2ebd64b276a700e2b940f52e3ae283
+00a8ae: 1a06 7200                              |0099: const-string v6, "FT_ROLLOUT_9926" // string@0072
+00a8b4: 1a06 6f00                              |009c: const-string v6, "FT_PREVIOUS_1749" // string@006f
+006ce8: 1a05 7000                              |0082: const-string v5, "FT_PRIORITY_8410" // string@0070
+006d9e: 1a06 6d00                              |0021: const-string v6, "FT_EXPRESS_8392" // string@006d
+006f6c: 1a0c 6e00                              |0108: const-string v12, "FT_GIFT_1945" // string@006e
+006f72: 1a0c 7100                              |010b: const-string v12, "FT_REGULAR_2076" // string@0071
+00fb84: 1a03 6c00                              |00a8: const-string v3, "FT_DIAGNOSTIC_2194 " // string@006c
+00fb78: 7110 1c00 0000                         |00a2: invoke-static {v0}, Landroid/os/Debug;.getRuntimeStat:(Ljava/lang/String;)Ljava/lang/String; // method@001c
+
+control apk a801d9e8247dc0fcfaa16fb43e2b8910a094d03a5ddef73c56ab5a1106a18f75
+00ce56: 1a06 7200                              |0099: const-string v6, "FT_ROLLOUT_9926" // string@0072
+00ce5c: 1a06 6f00                              |009c: const-string v6, "FT_PREVIOUS_1749" // string@006f
+009ce6: 1a05 7000                              |0091: const-string v5, "FT_PRIORITY_8410" // string@0070
+009cec: 1a05 6c00                              |0094: const-string v5, "FT_ECONOMY_3512" // string@006c
+009d9c: 1a03 7300                              |001e: const-string v3, "FT_STANDARD_6321" // string@0073
+009da0: 1a04 6d00                              |0020: const-string v4, "FT_EXPRESS_8392" // string@006d
+009fa2: 1a0d 6e00                              |0121: const-string v13, "FT_GIFT_1945" // string@006e
+009fa8: 1a0d 7100                              |0124: const-string v13, "FT_REGULAR_2076" // string@0071
+
+control aab 640f4df4ddac87381da94298d4e986bab6dfc774dce8b3b728822e48642e14a5
+00ce56: 1a06 7200                              |0099: const-string v6, "FT_ROLLOUT_9926" // string@0072
+00ce5c: 1a06 6f00                              |009c: const-string v6, "FT_PREVIOUS_1749" // string@006f
+009ce6: 1a05 7000                              |0091: const-string v5, "FT_PRIORITY_8410" // string@0070
+009cec: 1a05 6c00                              |0094: const-string v5, "FT_ECONOMY_3512" // string@006c
+009d9c: 1a03 7300                              |001e: const-string v3, "FT_STANDARD_6321" // string@0073
+009da0: 1a04 6d00                              |0020: const-string v4, "FT_EXPRESS_8392" // string@006d
+009fa2: 1a0d 6e00                              |0121: const-string v13, "FT_GIFT_1945" // string@006e
+009fa8: 1a0d 7100                              |0124: const-string v13, "FT_REGULAR_2076" // string@0071

@@ -14,10 +14,18 @@ import tempfile
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+from android_dex import BUILD_TOOLS, dex_instructions, find_dexdump
+from android_r8 import OPCODE
+from candidate_version import GROUP, read_version
+from central_consumer import fixture_publication, use_central
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "integration/policies"
 PROBE = ROOT / "integration/removal"
 VERIFY = runpy.run_path(str(ROOT / "scripts/verify-flag-removal.py"))
+DIAGNOSTIC = b"FT_DIAGNOSTIC_2194"
+RUNTIME_STAT = re.compile(rb"^[0-9a-f]+: [0-9a-f .]+\|[0-9a-f]+: invoke-static(?:/range)? \{[^}]*\}, Landroid/os/Debug;\.getRuntimeStat:"
+                          rb"\(Ljava/lang/String;\)Ljava/lang/String;")
 PRODUCTS = {"alpha": "false", "beta": "true", "control": "dynamic"}
 EXPECTED = {"false": "OFF force(false)", "true": "ON force(true)", "dynamic": "DYNAMIC remote(express,"}
 
@@ -117,16 +125,26 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
             code = b"".join(archive.read(f) for f in archive.namelist() if f.endswith(".dex"))
             for banned in (b"featured/inspector/", b"featured/testing/", b"featured/overrides/", b"featured/rules/"):
                 require(banned not in code, f"Unexpected {banned!r} in {source}")
-    shutil.copytree(android / f"outputs/mapping/{name}Release", output / "mapping")
-    VERIFY["verify_dex"](output, decision)
-    for ext in ("apk", "aab"):
-        instructions = (output / f"{ext}.asm").read_bytes()
-        loads = [line for line in instructions.splitlines() if b"const-string" in line]
+        # Parse method instructions with the same completeness checks as the standalone R8 recipe.
+        # A string-pool entry alone cannot prove a call, nor can a renamed method prove removal.
+        entries = list(dex_instructions(target, find_dexdump(), lambda row: OPCODE.match(row) or RUNTIME_STAT.match(row)))
+        loads = [line for _, lines in entries for line in lines if OPCODE.match(line)]
+        calls = [line for _, lines in entries for line in lines if RUNTIME_STAT.match(line)]
+        VERIFY["check_markers"](target, b"".join(loads), decision)
+        marker_loaded = any(DIAGNOSTIC in line for line in loads)
+        require((DIAGNOSTIC in code) == marker_loaded == bool(calls) == (name == "beta"),
+                f"{name} {ext} unexpected Android diagnostic")
+        relevant = [line for line in loads if b"FT_" in line]
+        (output / f"{ext}-guards.txt").write_bytes(b"".join([*relevant, *calls]))
+        markers = sorted({match.decode() for line in relevant for match in re.findall(rb"FT_[A-Z]+_[0-9]+", line)})
+        stats = {"dex": [path for path, _ in entries], "runtimeStatCalls": len(calls), "markers": markers}
+        (output / f"{ext}-guards.json").write_text(json.dumps(stats, indent=2) + "\n")
         for marker, wanted in ((b"FT_PRIORITY_8410", decision != "false"), (b"FT_ECONOMY_3512", decision != "true")):
             require(any(marker in line for line in loads) == wanted, f"{name} {ext} facade expected {marker}={wanted}")
         require(any(b"FT_PREVIOUS_1749" in line for line in loads), f"{name} {ext} lost the remote fallback")
         require(any(b"FT_ROLLOUT_9926" in line for line in loads) == (name != "alpha"),
                 f"{name} {ext} has the wrong short-circuit branch")
+    shutil.copytree(android / f"outputs/mapping/{name}Release", output / "mapping")
     programs = (f"{name}-jvm.jar", "bridge-jvm.jar", "feature-jvm-1.0.jar")
     runtime = sorted(jar.name for jar in (launcher / "build/desktop").glob("*.jar"))
     require(all(jar in runtime for jar in programs), f"Missing program JARs in {runtime}")
@@ -363,6 +381,7 @@ def save_results(work, args, before, after, android_tests):
     versions = dict(re.findall(r'^(agp|kotlin|proguard) = "([^"]+)"', catalog, re.M))
     wrapper = (ROOT / "gradle/wrapper/gradle-wrapper.properties").read_text()
     versions["gradle"] = re.search(r"gradle-([\d.]+)-(?:bin|all)\.zip", wrapper).group(1)
+    versions["buildTools"] = BUILD_TOOLS
     if args.ios:
         versions["xcode"] = subprocess.check_output(["xcodebuild", "-version"], text=True).splitlines()[0]
     versions["java"] = subprocess.check_output([Path(os.environ["JAVA_HOME"]) / "bin/java", "--version"],
@@ -377,7 +396,13 @@ def save_results(work, args, before, after, android_tests):
     for product, decision in decisions.items():
         artifacts = {file: hashlib.sha256((evidence / product / file).read_bytes()).hexdigest() for file in files}
         outputs[product] = {"express": decision, "gift": "dynamic", "sha256": artifacts}
+        for extension in ("apk", "aab"):
+            folder = evidence / product
+            stats = json.loads((folder / f"{extension}-guards.json").read_text())
+            outputs[product][extension] = stats
+            print(f"{product} {extension} {stats} sha256={artifacts['app.' + extension]}", flush=True)
     checks = {"tools": versions, "ir": args.ir, "producerBefore": before, "producerAfter": after,
+              "version": read_version(ROOT), "source": "Maven Central" if args.central else "isolated stage",
               "verified": outputs, "configurationCacheReused": True, "negativeCases": args.negative,
               "panel": args.panel, "simulatorExecuted": bool(args.simlock_udid),
               "androidUnitTests": android_tests, "androidDeviceExecuted": False}
@@ -386,7 +411,9 @@ def save_results(work, args, before, after, android_tests):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", type=Path, required=True, help="directory with current local Featured artifacts")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--repo", type=Path, help="directory with current local Featured artifacts")
+    source.add_argument("--central", action="store_true", help="resolve Featured exclusively from Maven Central")
     parser.add_argument("--ios", action="store_true")
     parser.add_argument("--simlock-udid", help="run Swift smoke tests on this already leased iOS simulator")
     parser.add_argument("--offline", action="store_true")
@@ -394,19 +421,28 @@ def main():
     parser.add_argument("--negative", action="store_true", help="also check invalid rules and incremental rebuilds")
     parser.add_argument("--panel", action="store_true", help="exercise the desktop and optional iOS debug inspector catalog")
     args = parser.parse_args()
+    require(not (args.central and args.offline), "Use --central without --offline to check the publication")
     require(not args.simlock_udid or args.ios, "--simlock-udid requires --ios")
     require("JAVA_HOME" in os.environ, "Set JAVA_HOME to JDK 17")
     work = Path(tempfile.mkdtemp(prefix="featured-policies-"))
     print("Project and results", work, flush=True)
     repo = work / "repo"
-    group = Path("dev/androidbroadcast/featured")
-    shutil.copytree(args.repo / group, repo / group, ignore=shutil.ignore_patterns("fixture"))
     producer = stage(work, "producer", "feature")
     consumer = stage(work, "consumer", "products")
+    if args.central:
+        print(f"Maven Central only: Featured {read_version(ROOT)}, IR {args.ir}", flush=True)
+        use_central(producer)
+        use_central(consumer, GROUP + ".fixture")
+        fixture_publication(producer, "../repo")
+    else:
+        group = Path("dev/androidbroadcast/featured")
+        shutil.copytree(args.repo / group, repo / group, ignore=shutil.ignore_patterns("fixture"))
 
     def build(label, tasks, project=consumer, expected=None):
         cmd = ["./gradlew", "--console=plain", "--max-workers=3", "--no-scan", "--configuration-cache",
-               "--build-cache", f"-Dmaven.repo.local={repo}", *tasks]
+               "--build-cache", *tasks]
+        if not args.central:
+            cmd.append(f"-Dmaven.repo.local={repo}")
         if args.offline:
             cmd.append("--offline")
         if args.ios:
@@ -424,7 +460,7 @@ def main():
             require("Featured IR disabled" not in output, f"IR silently disabled: {log}")
         return output
 
-    producer_tasks = ["publishToMavenLocal", "jvmTest"]
+    producer_tasks = ["publishAllPublicationsToProbeRepository" if args.central else "publishToMavenLocal", "jvmTest"]
     if args.ios:
         producer_tasks.append("linkDebugTestIosSimulatorArm64")
     build("producer", producer_tasks, producer)
