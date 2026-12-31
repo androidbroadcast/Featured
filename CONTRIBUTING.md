@@ -173,6 +173,9 @@ All use `VERSION_NAME` and group `dev.androidbroadcast.featured` unless specifie
 
 The script checks Gradle's Central task graph with `--dry-run`, stages those projects in Maven Local,
 then checks every POM, Gradle variant, platform link, constraint and declared file digest.
+For a development snapshot, Gradle validates the Central credential properties while
+constructing the graph. The script supplies placeholders only to the local dry run.
+Leave real credentials out of local checks and pull request jobs.
 A dependency on a legacy provider in a transitive library fails the check even if the BOM is clean.
 The release workflow also requires detached signatures before uploading. Keep the staging directory
 separate from any repository populated by consumer fixtures. Avoid unqualified `publishToMavenCentral`

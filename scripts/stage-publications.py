@@ -44,7 +44,11 @@ def main():
     local = [f":{project}:publishToMavenLocal" for project in PROJECTS]
 
     # Check the real Central task graph without registering a deployment or opening a connection.
-    graph = subprocess.run([*gradle, "--dry-run", *central], cwd=ROOT, text=True, stdout=subprocess.PIPE)
+    preview = [*gradle, "--dry-run"]
+    if snapshot and not args.publish:
+        # Gradle validates snapshot repository credentials even when every task is skipped.
+        preview += ["-PmavenCentralUsername=dry-run", "-PmavenCentralPassword=dry-run"]
+    graph = subprocess.run([*preview, *central], cwd=ROOT, text=True, stdout=subprocess.PIPE)
     print(graph.stdout, flush=True)
     graph.check_returncode()
     verify_graph(graph.stdout)

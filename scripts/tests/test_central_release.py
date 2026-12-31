@@ -154,16 +154,45 @@ class ReleaseCommandTest(unittest.TestCase):
         self.key = Path(work.name) / "keyring"
         self.promote = ["--publish", "--promote-rc", str(self.key)]
 
-    def stage(self, version, ref, flags, prepared="42.1"):
+    def stage(self, version, ref, flags, prepared="42.1", event="push"):
         args = [str(SCRIPT), "--repo", str(self.repo), *flags]
         with patch.object(sys, "argv", args), patch("candidate_version.read_version", return_value=version), \
-                patch.dict(os.environ, GITHUB_REF=ref, GITHUB_RUN_ATTEMPT="1", GITHUB_EVENT_NAME="push",
+                patch.dict(os.environ, GITHUB_REF=ref, GITHUB_RUN_ATTEMPT="1", GITHUB_EVENT_NAME=event,
                            GITHUB_RUN_ID="42", FEATURED_PREPARED_RUN=prepared):
             runpy.run_path(str(SCRIPT), run_name="__main__")
+
+    @patch("builtins.print")
+    @patch("publication.verify_graph")
+    @patch("subprocess.run")
+    def test_snapshot_placeholders_only_reach_the_local_dry_run(self, run, graph, output):
+        snapshot = "2.0.0-SNAPSHOT"
+        preview = {"-PmavenCentralUsername=dry-run", "-PmavenCentralPassword=dry-run"}
+        for version, flags, event in (
+            (snapshot, [], "pull_request"),
+            (VERSION, [], "pull_request"),
+            (snapshot, ["--publish"], "workflow_dispatch"),
+        ):
+            with self.subTest(version=version, flags=flags):
+                run.reset_mock()
+                graph.reset_mock()
+                self.stage(version, "refs/heads/develop", flags, event=event)
+                graph.assert_called_once_with(run.return_value.stdout)
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertIn("--dry-run", commands[0])
+                expected = preview if version == snapshot and not flags else set()
+                self.assertEqual(preview.intersection(commands[0]), expected)
+                self.assertEqual(sum(task.endswith(":publishToMavenCentral") for task in commands[0]), 10)
+                self.assertEqual("--init-script" in commands[1], not flags)
+                self.assertEqual(len(commands), 4 if flags else 3)
+                for command in commands[1:]:
+                    self.assertTrue(preview.isdisjoint(command))
+                if flags:
+                    self.assertEqual(commands[0][-10:], commands[-1][-10:])
 
     @patch("subprocess.run")
     def test_refuse_another_tag_or_missing_safeguards_before_gradle(self, run):
         for version, ref, flags in (
+            ("2.0.0-SNAPSHOT", "refs/heads/develop", ["--publish"]),
             (VERSION, "refs/heads/main", self.promote),
             (VERSION, "refs/tags/v2.0.0-rc02", self.promote),
             ("2.0.0", "refs/tags/v2.0.0", self.promote),
@@ -188,6 +217,9 @@ class ReleaseCommandTest(unittest.TestCase):
                 self.stage(VERSION, f"refs/tags/v{VERSION}", self.promote)
                 commands = [call.args[0] for call in run.call_args_list]
                 self.assertIn("--dry-run", commands[0])
+                for command in commands:
+                    self.assertFalse(any(arg.startswith(("-PmavenCentralUsername=", "-PmavenCentralPassword="))
+                                         for arg in command))
                 self.assertNotIn("--init-script", commands[1])
                 self.assertIn("--signed", commands[2])
                 self.assertEqual(len(commands), 4 if absent else 3)
