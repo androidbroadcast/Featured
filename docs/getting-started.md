@@ -217,7 +217,7 @@ from a clean directory and checks all three results.
 
 | Target | Example | What to check |
 |---|---|---|
-| Android | [Plugin, BOM and convention plugin](../integration/version-catalog) | Compare debug and release policy reports and production dependencies. |
+| Android | [Plugin, BOM and convention plugin](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog) | Compare debug and release policy reports and production dependencies. |
 | JVM/Desktop | [JVM entry point](../integration/policies/consumer/launcher/src/jvmMain/kotlin/Main.kt) and [Desktop sample](../sample/desktop) | Map `desktop("local", …)` and `desktop("distribution", …)` separately. |
 | iOS | [Kotlin framework](../integration/policies/consumer/launcher/src/iosMain/kotlin/Host.kt) and [Swift caller](../integration/policies/Smoke.swift) | Bind `debugFramework` and `releaseFramework` separately for `iosArm64` and `iosSimulatorArm64`. |
 

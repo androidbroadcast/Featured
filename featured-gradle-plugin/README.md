@@ -9,7 +9,7 @@ has zero groups. Use `api` for a library exposing parameters.
 ## Maven Central · 2.0.0-rc01
 
 Use `2.0.0-rc01` for both plugin IDs, the BOM and all Featured libraries.
-See the [version catalog example](../integration/version-catalog/README.md) and [alpha04 profile checks](../docs/specs/2.0-alpha04/README.md).
+See the [three-profile guide](../docs/getting-started.md), [public API](../docs/specs/2.0/public-api.md) and [version catalog example](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog).
 The following module uses local variant rules.
 
 ```kotlin
