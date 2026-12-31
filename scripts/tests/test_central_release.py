@@ -86,6 +86,26 @@ class CentralReleaseTest(unittest.TestCase):
         urlopen.side_effect = HTTPError("example", 404, "", {}, None)
         self.assertIsNone(central.fetch(path))
 
+    @patch.object(central.time, "sleep")
+    @patch.object(central, "urlopen")
+    def test_rate_limit_delays_only_public_reads_and_never_grants_upload(self, urlopen, sleep):
+        path = central.pom_paths(VERSION)[0]
+        limited = HTTPError("example", 429, "", {"Retry-After": "47"}, None)
+        unavailable = HTTPError("example", 503, "", {"Retry-After": "unrecognized"}, None)
+        urlopen.side_effect = [limited, unavailable, HTTPError("example", 404, "", {}, None)]
+        self.assertIsNone(central.fetch(path))
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [47, 20])
+        sleep.reset_mock()
+        urlopen.side_effect = HTTPError("example", 429, "", {"Retry-After": "601"}, None)
+        with self.assertRaises(HTTPError):
+            central.fetch(path)
+        sleep.assert_not_called()
+
+    @patch.object(central.time, "time", return_value=0)
+    def test_retry_after_accepts_an_http_date(self, now):
+        self.assertEqual(central.retry_after("Thu, 01 Jan 1970 00:01:30 GMT"), 90)
+        self.assertEqual(central.retry_after(None), 0)
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

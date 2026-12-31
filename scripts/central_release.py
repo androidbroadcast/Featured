@@ -1,5 +1,6 @@
 """Verify Maven Central before uploading and recover a timed-out promotion without a second upload."""
 from concurrent.futures import ThreadPoolExecutor
+from email.utils import parsedate_to_datetime
 import json
 import os
 from pathlib import Path
@@ -15,11 +16,25 @@ from publication import COORDINATES, check
 CENTRAL = "https://repo.maven.apache.org/maven2/"
 
 
+def retry_after(value):
+    """Honor either form of the server's Retry-After header for public reads."""
+    if not value:
+        return 0
+    if value.strip().isascii() and value.strip().isdigit():
+        return int(value)
+    try:
+        return max(0, parsedate_to_datetime(value).timestamp() - time.time())
+    except (ValueError, TypeError, OverflowError):
+        return 0
+
+
 def fetch(path):
     # Only a definitive 404 means absent. A timeout or rate limit must never authorize an upload.
-    for delay in (0, 2, 8):
+    requested = 0
+    for delay in (0, 5, 20, 60, 120):
         if delay:
-            time.sleep(delay)
+            time.sleep(max(delay, requested))
+        requested = 0
         try:
             with urlopen(CENTRAL + path.as_posix(), timeout=45) as response:
                 check(response.status == 200, f"Unexpected response for {path}: {response.status}")
@@ -29,6 +44,9 @@ def fetch(path):
                 return None
             if exc.code < 500 and exc.code != 429:
                 raise
+            requested = retry_after(exc.headers.get("Retry-After"))
+            if requested > 600:
+                raise  # Stop this check instead of sending a request earlier than the server permits.
             error = exc
         except (URLError, TimeoutError) as exc:
             error = exc
