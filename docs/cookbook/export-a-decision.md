@@ -51,6 +51,9 @@ discovers the sibling through that registry and observes an override through the
 public function. Keep the inspector and overrides out of release builds. The one-line
 function gives sufficient control here without another DSL visibility setting.
 
+For a decision with two independent inputs, see the [confirmed rollout](confirmed-rollout.md).
+It keeps the build gate first so an unsupported build can skip the remote read.
+
 ## Verify the boundary and the optimized branch
 
 Use a fresh staging directory, the repository wrapper, JDK 17 and the Android SDK.

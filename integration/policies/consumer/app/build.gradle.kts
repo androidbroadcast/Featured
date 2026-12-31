@@ -1,3 +1,5 @@
+import dev.androidbroadcast.featured.gradle.Resolver
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
@@ -45,6 +47,7 @@ androidComponents.beforeVariants { variant ->
 dependencies {
     implementation("dev.androidbroadcast.featured.fixture:feature:1.0")
     implementation(project(":bridge"))
+    implementation(project(":rollout"))
     implementation("dev.androidbroadcast.featured:featured-core:${providers.gradleProperty("VERSION_NAME").get()}")
     implementation(libs.compose.runtime)
     testImplementation(libs.junit)
@@ -63,6 +66,14 @@ featured {
             profile("beta", "locked") { force(true) }
             profile("qa") { remote("express") }
             profile("control") { remote("express") }
+        }
+        "rollout.build" {
+            force(false)
+            profile("beta", "control", "locked") { force(true) }
+        }
+        "rollout.combined" {
+            remote("rollout", Resolver.AllOf, false)
+            profile("beta", "control", "locked") { remote("rollout", Resolver.AllOf, true) }
         }
         "app.entry" {
             force(false)
