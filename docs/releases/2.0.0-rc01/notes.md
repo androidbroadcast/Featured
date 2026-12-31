@@ -33,6 +33,11 @@ iOS and JVM/Desktop are preview targets.
 
 ### Before adopting the candidate
 
+Measure build cost on your own graph. The [50-module experiment](https://github.com/androidbroadcast/Featured/blob/v2.0.0-rc01/benchmarks/results/2026-12-30/rc01.md)
+met 12 of 14 time targets in each of two runs. Different cases exceeded the
+limits in each run. Both runs passed the cache restoration and invalidation
+checks. Renaming a key in the Gradle DSL required fresh configuration.
+
 Check your production classpath for QA dependencies. Inspect the final DEX of a
 minified build with a paired [fixed-on control](https://github.com/androidbroadcast/Featured/blob/v2.0.0-rc01/docs/specs/2.0/removal.md).
 Follow the independent verification of [Android binaries](https://github.com/androidbroadcast/Featured/issues/408)

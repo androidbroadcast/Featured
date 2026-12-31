@@ -41,6 +41,21 @@ python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --negativ
 python3 -B scripts/verify-application-policies.py --repo "$repo" --ios --ir
 ```
 
+### Build cost review
+
+The [candidate measurements](../../../benchmarks/results/2026-12-30/rc01.md)
+exceeded two of the [14 limits](../../../benchmarks/builds.md#200-rc01-time-budget)
+in each series. The first run exceeded the clean and unchanged limits with
+IR. The second exceeded the private edit limit with IR and the key rename
+limit without IR. The second series used a larger HotSpot code cache for all
+three consumers. Keep both results in the release record.
+
+All 504 measured builds produced the expected task and output changes.
+The unchanged profiles ran no Kotlin compiler or key index action. The key
+edit profiles showed new Gradle configuration and nine compilation tasks.
+Include these costs in the prerelease notes. Recheck the time limits on a
+quiet host before making any stable performance claim.
+
 ## Tag and verify
 
 - Commit only the prepared `Package.swift` as the child of the merge commit, with
