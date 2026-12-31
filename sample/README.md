@@ -95,6 +95,16 @@ directory from its dependency cache even after a clean.
 
 The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
 
+Use a dedicated emulator for the clipboard check. It replaces the system clipboard
+with the reviewed redacted report. Android may briefly withhold clipboard access
+when the preview closes. The test allows up to five seconds for a readable clip
+and checks its first and only item against the entire preview.
+
+```sh
+./gradlew :sample:android-app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=dev.androidbroadcast.featured.sample.CheckoutUiTest#clipboardContainsOnlyTheReviewedFlagReport
+```
+
 For a single Android flag without application profiles, follow the [R8 recipe](../docs/specs/2.0/removal.md#проверяемый-рецепт-android-r8). It checks a guarded implementation in the final APK and AAB with IR on and off, and shows how to check your own artifacts.
 
 On Linux or macOS run `python3 scripts/verify-sample-policies.py --apple-klibs` to compile the QA catalog and the debug and release policy KLIBs for both Apple targets. This checks the combined application and Inspector dependencies and compares the simulator reports before linking. The full Apple checks still require Xcode.

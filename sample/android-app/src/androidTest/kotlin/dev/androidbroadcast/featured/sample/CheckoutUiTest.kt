@@ -1,5 +1,6 @@
 package dev.androidbroadcast.featured.sample
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -136,9 +137,17 @@ class CheckoutUiTest {
         assertTrue("checkout.title" in preview && "Values redacted" in preview && "Pay" !in preview)
         ui.onNodeWithText("Copy").performClick()
         ui.onNodeWithTag("featured-copy-preview").assertDoesNotExist()
-        val clipboard = ui.activity.getSystemService(ClipboardManager::class.java)
-        val copied = ui.runOnIdle { checkNotNull(clipboard?.primaryClip).getItemAt(0).text.toString() }
-        assertEquals(preview, copied)
+        val clipboard = checkNotNull(ui.activity.getSystemService(ClipboardManager::class.java))
+        // Android can deny reads while focus moves from the preview to the underlying dialog.
+        // Wait for access only. Inspect the first available clip even if its contents are wrong.
+        var copied: ClipData? = null
+        ui.waitUntil(5_000) {
+            copied = clipboard.primaryClip
+            copied != null
+        }
+        val report = checkNotNull(copied)
+        assertEquals(1, report.itemCount)
+        assertEquals(preview, report.getItemAt(0).text.toString())
         assertEquals(0, flags.remote.refreshCount + flags.remote.fetchCount + flags.remote.activateCount)
     }
 
