@@ -44,7 +44,7 @@ def stage(work, name, project):
                 directory = target / product / "src" / source_set / "kotlin"
                 directory.mkdir(parents=True)
                 shutil.copy2(FIXTURE / "Panel.kt", directory)
-        shutil.copytree(PROBE / "app/src", target / "app/src", dirs_exist_ok=True)
+        shutil.copy2(PROBE / "app/src/main/AndroidManifest.xml", target / "app/src/main")
     (target / "settings.gradle.kts").write_text(settings)
     return target
 
@@ -119,6 +119,11 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
                 require(banned not in code, f"Unexpected {banned!r} in {source}")
     shutil.copytree(android / f"outputs/mapping/{name}Release", output / "mapping")
     VERIFY["verify_dex"](output, decision)
+    for ext in ("apk", "aab"):
+        instructions = (output / f"{ext}.asm").read_bytes()
+        loads = [line for line in instructions.splitlines() if b"const-string" in line]
+        for marker, wanted in ((b"FT_PRIORITY_8410", decision != "false"), (b"FT_ECONOMY_3512", decision != "true")):
+            require(any(marker in line for line in loads) == wanted, f"{name} {ext} facade expected {marker}={wanted}")
     programs = (f"{name}-jvm.jar", "bridge-jvm.jar", "feature-jvm-1.0.jar")
     runtime = sorted(jar.name for jar in (launcher / "build/desktop").glob("*.jar"))
     require(all(jar in runtime for jar in programs), f"Missing program JARs in {runtime}")
@@ -144,6 +149,20 @@ def verify_product(work, consumer, name, decision, args, *, relinked=False):
         if args.simlock_udid:
             launch_simulator(debug, "dynamic", args.simlock_udid)
     print(f"PASS {name} ({decision}) · APK, AAB, JVM" + (", iOS device + simulator, debug linkage" if args.ios else ""), flush=True)
+
+
+def check_facade_visibility(consumer, build):
+    source = consumer / "app/src/main/kotlin/HiddenFlags.kt"
+    shutil.copy2(FIXTURE / "HiddenFlags.kt", source)
+    try:
+        log = build("hidden-flags", [":app:compileAlphaReleaseKotlin"], expected="Cannot access")
+        for symbol in ("CheckoutFlags", "isExpressEnabled", "isGiftEnabled"):
+            require(any("HiddenFlags.kt" in line and "Cannot access" in line and "internal" in line and symbol in line
+                        for line in log.splitlines()), f"Unverified internal declaration: {symbol}")
+    finally:
+        source.unlink()
+    build("facade-restored", [":app:compileAlphaReleaseKotlin"])
+    print("PASS public facade and internal group, raw accessor and sibling", flush=True)
 
 
 def check_edge_cases(consumer, build, args):
@@ -438,6 +457,7 @@ def main():
     repeat = build("repeat", tasks)
     require("Configuration cache entry reused" in repeat, "Configuration cache was not reused")
     if args.negative:
+        check_facade_visibility(consumer, build)
         check_edge_cases(consumer, build, args)
     if args.panel:
         check_desktop_launchers(consumer, build)

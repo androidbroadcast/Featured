@@ -28,7 +28,7 @@ kotlin {
     }
     sourceSets.commonTest.dependencies { implementation(kotlin("test")) }
     sourceSets.commonMain.dependencies {
-        implementation("dev.androidbroadcast.featured:featured-core:$featuredVersion")
+        api("dev.androidbroadcast.featured:featured-core:$featuredVersion")
         api(libs.kotlinx.coroutines.core)
     }
 }

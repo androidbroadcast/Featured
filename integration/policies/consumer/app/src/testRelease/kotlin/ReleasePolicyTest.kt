@@ -25,6 +25,7 @@ class ReleasePolicyTest {
                 val route = if (express) "FT_EXPRESS_8392" else "FT_STANDARD_6321"
                 val gift = if (remote) "FT_GIFT_1945" else "FT_REGULAR_2076"
                 assertEquals("$route/$gift", selection(remote))
+                assertEquals(if (express) "FT_PRIORITY_8410" else "FT_ECONOMY_3512", deliveryLabel(remote))
             }
         }
 }
