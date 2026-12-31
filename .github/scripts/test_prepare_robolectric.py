@@ -1,11 +1,14 @@
 """Exercise the hosted runner's SDK retry boundary without invoking Gradle."""
+import hashlib
 from pathlib import Path
 import runpy
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
-prepare = runpy.run_path(str(Path(__file__).with_name("prepare-robolectric.py")))["prepare"]
+sdk = runpy.run_path(str(Path(__file__).with_name("prepare-robolectric.py")))
+prepare = sdk["prepare"]
 LIMIT = """FAILURE: Build failed with an exception.
 
 * What went wrong:
@@ -49,3 +52,70 @@ class PrepareSdkTest(unittest.TestCase):
                     LIMIT + "\nFAILURE: Another build failed."):
             with self.subTest(log=log):
                 self.invoke([(3, log)], 3, [])
+
+
+class SdkCacheTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.cache = self.root / "cache"
+        self.source = self.root / "staged"
+        self.source.mkdir()
+        self.pins = {}
+        for name in sdk["expected_sdks"]():
+            (self.source / name).write_bytes(name.encode())
+            self.pins[name] = hashlib.sha256(name.encode()).hexdigest()
+        self.first, self.second = self.pins
+
+    def stage(self, restored, status=0):
+        response = subprocess.CompletedProcess([], status, "")
+        with patch("builtins.print"), patch("subprocess.run", return_value=response) as run:
+            try:
+                result = sdk["stage"](self.cache, restored, self.source, self.pins)
+            finally:
+                self.assertEqual(run.call_count, 0 if restored else 1)
+        self.assertEqual(result, status)
+
+    def test_only_cold_runner_invokes_gradle(self):
+        self.stage(False)
+        self.assertEqual({p.name for p in self.cache.iterdir()}, self.pins.keys())
+        (self.source / self.first).unlink()
+        self.stage(True)
+
+    def test_failed_or_corrupt_download_is_never_cached(self):
+        self.stage(False, 1)
+        self.assertFalse(self.cache.exists())
+        (self.source / self.first).write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            self.stage(False)
+        self.assertFalse(self.cache.exists())
+
+    def test_reject_partial_extra_corrupt_and_linked_cache_without_fallback(self):
+        self.stage(False)
+        jar = self.cache / self.second
+        jar.unlink()
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.stage(True)
+        jar.symlink_to(self.source / self.second)
+        with self.assertRaisesRegex(ValueError, "regular"):
+            self.stage(True)
+        jar.unlink()
+        jar.write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            self.stage(True)
+        (self.cache / "unrelated").touch()
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.stage(True)
+
+    def test_reject_directory_symlink_even_for_valid_files(self):
+        self.cache.symlink_to(self.source, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.stage(True)
+
+    def test_catalog_drift_requires_new_checksums(self):
+        with patch.object(Path, "read_text", side_effect=[
+                '[versions]\nrobolectricSdk34="new"\nrobolectricSdk35="other"',
+                'sha1  old.jar\nsha2  other.jar']):
+            with self.assertRaisesRegex(ValueError, "version catalog"):
+                sdk["expected_sdks"]()

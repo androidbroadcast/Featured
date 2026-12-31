@@ -46,10 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
-      - name: Stage shared Robolectric SDKs
-        run: |
-          python3 -B -m unittest discover -s .github/scripts -p test_prepare_robolectric.py
-          python3 -B .github/scripts/prepare-robolectric.py
+      - uses: ./.github/actions/robolectric-sdks
       - run: >-
           ./gradlew test jvmTest
           :featured-shrinker-tests:test
@@ -67,7 +64,7 @@ jobs:
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.offline=true
         run: |
-          ./gradlew --offline :providers:appmetrica:testDebugUnitTest --rerun \
+          ./gradlew --offline :prepareRobolectricSdk --rerun :providers:appmetrica:testDebugUnitTest --rerun \
             :providers:sharedpreferences:testDebugUnitTest --rerun :sample:android-app:testDebugUnitTest --rerun
           python3 - <<'PYTHON'
           import xml.etree.ElementTree as ET
@@ -107,8 +104,7 @@ jobs:
           printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nstage=start\n' \
             "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > build/r8-evidence/manifest.txt
       - uses: ./.github/actions/setup-build-env
-      - name: Stage Robolectric SDKs for the release checkout test
-        run: python3 -B .github/scripts/prepare-robolectric.py
+      - uses: ./.github/actions/robolectric-sdks
       - name: Verify the Android R8 removal recipe
         run: |
           bash scripts/probe-android-r8-setup.sh build/r8-evidence
@@ -129,7 +125,7 @@ jobs:
           JAVA_TOOL_OPTIONS: -Drobolectric.offline=true
         run: |
           ./gradlew --offline -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
-            :sample:android-app:testReleaseUnitTest --rerun
+            :prepareRobolectricSdk --rerun :sample:android-app:testReleaseUnitTest --rerun
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path

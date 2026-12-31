@@ -52,7 +52,12 @@ val resourceSdk =
 
 val robolectricSdkDirectory = layout.buildDirectory.dir("robolectric")
 val prepareRobolectricSdk by tasks.registering(Sync::class) {
-    from(runtimeSdk, resourceSdk)
+    val verifiedSdkDir = providers.environmentVariable("FEATURED_ROBOLECTRIC_SDK_DIR").orNull
+    if (verifiedSdkDir == null) {
+        from(runtimeSdk, resourceSdk)
+    } else {
+        from(verifiedSdkDir)
+    }
     into(robolectricSdkDirectory)
 }
 
