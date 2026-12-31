@@ -69,6 +69,29 @@ class CentralConsumerTest(unittest.TestCase):
             self.assertEqual('includeGroup("local.featured.qa")' in scripts, name == "maven-local")
             self.assertGreaterEqual(scripts.count("mavenCentral()"), 2)
 
+    def test_swift_caller_must_exercise_both_remote_values_on_the_selected_simulator(self):
+        launch = runpy.run_path(str(ROOT / "scripts/verify-application-policies.py"))["launch_simulator"]
+        framework = self.root / "Removal.framework"
+        off = "FT_STANDARD_6321/FT_REGULAR_2076"
+        on = "FT_EXPRESS_8392/FT_GIFT_1945"
+        outputs = {
+            "false": (off, "FT_STANDARD_6321/FT_GIFT_1945"),
+            "true": ("FT_EXPRESS_8392/FT_REGULAR_2076", on),
+            "dynamic": (off, on),
+        }
+        with patch("subprocess.run"), patch("subprocess.check_output") as run, patch("builtins.print"):
+            for tool in ("xcrun", "simlock"):
+                simulator = [tool, "simctl", "spawn", "test-device"]
+                for decision, lines in outputs.items():
+                    run.return_value = "\n".join(lines) + "\n"
+                    launch(framework, decision, simulator)
+                    run.assert_called_with([*simulator, self.root / "smoke"], text=True)
+                    self.assertEqual((self.root / "runtime.txt").read_text(), run.return_value)
+                for wrong in ("", off, on + "\n" + off, "\n".join(outputs["false"])):
+                    run.return_value = wrong
+                    with self.assertRaisesRegex(RuntimeError, "Unexpected simulator output"):
+                        launch(framework, "dynamic", simulator)
+
     def test_require_executed_android_and_jvm_suites_instead_of_task_success(self):
         def report(module, task, name):
             path = self.root / module / "build/test-results" / task / f"TEST-{name}.xml"
