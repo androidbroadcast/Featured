@@ -95,10 +95,13 @@ directory from its dependency cache even after a clean.
 
 The [artifact check](../scripts/verify-sample-policies.py) verifies the eight keys and the selected policies, reads DEX instructions in the APKs and bundle, and inspects the final Desktop JAR with `javap`. It requires the classic UI and dynamic rollout to survive. On a test device, run [CheckoutUiTest](android-app/src/androidTest/kotlin/dev/androidbroadcast/featured/sample/CheckoutUiTest.kt) with AndroidJUnitRunner to check the separately injected test session.
 
-Use a dedicated emulator for the clipboard check. It replaces the system clipboard
-with the reviewed redacted report. Android may briefly withhold clipboard access
-when the preview closes. The test allows up to five seconds for a readable clip
-and checks its first and only item against the entire preview.
+Use a dedicated, unlocked emulator for the clipboard check. It replaces the system
+clipboard with a placeholder and then the reviewed redacted report. Keep the display
+awake for the entire run. The test checks the activity window has focus before opening
+the inspector and after closing its dialogs. It allows up to five seconds for a readable
+clip and checks its first and only item against the entire preview. A stale placeholder
+or a different report fails immediately. The [CI device script](../.github/scripts/test-android-device.sh)
+configures a disposable hosted emulator and runs the two suites sequentially.
 
 ```sh
 ./gradlew :sample:android-app:connectedDebugAndroidTest \
