@@ -6,7 +6,12 @@ import unittest
 from unittest.mock import patch
 
 prepare = runpy.run_path(str(Path(__file__).with_name("prepare-robolectric.py")))["prepare"]
-LIMIT = "Could not GET '/org/robolectric/android-all-instrumented/14/sdk.jar'. Received status code 429 from server"
+LIMIT = """FAILURE: Build failed with an exception.
+
+* What went wrong:
+Configuration cache state could not be cached for task `:prepareRobolectricSdk`.
+> Could not GET '/org/robolectric/android-all-instrumented/14/sdk.jar'. Received status code 429 from server
+"""
 
 
 class PrepareSdkTest(unittest.TestCase):
@@ -25,6 +30,9 @@ class PrepareSdkTest(unittest.TestCase):
 
     def test_stop_on_other_failures(self):
         for log in ("Compilation failed", LIMIT.replace("429", "404"), LIMIT.replace("robolectric", "example"),
-                    LIMIT + "\n" + LIMIT.replace("429", "403")):
+                    LIMIT.replace("prepareRobolectricSdk", "testDebugUnitTest"),
+                    LIMIT.replace("Build failed with an exception.", "Build completed with 2 failures."),
+                    LIMIT + "\n" + LIMIT.splitlines()[-1].replace("429", "403"),
+                    LIMIT + "\nFAILURE: Another build failed."):
             with self.subTest(log=log):
                 self.invoke([(3, log)], 3, [])
