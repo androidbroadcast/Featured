@@ -10,3 +10,9 @@ runs:
         java-version: 17
 
     - uses: gradle/actions/setup-gradle@v6
+      with:
+        # Keep the default-branch policy and let the trusted develop Lint job
+        # replace an evicted dependency archive before the next PR restores it.
+        cache-read-only: >-
+          ${{ github.ref_name != github.event.repository.default_branch &&
+          !(github.event_name == 'push' && github.ref == 'refs/heads/develop' && github.job == 'lint') }}
