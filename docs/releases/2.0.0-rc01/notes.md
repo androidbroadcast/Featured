@@ -43,7 +43,8 @@ checks. Renaming a key in the Gradle DSL required fresh configuration.
 
 Check your production classpath for QA dependencies. Inspect the final DEX of a
 minified build with a paired [fixed-on control](https://github.com/androidbroadcast/Featured/blob/v2.0.0-rc01/docs/specs/2.0/removal.md).
-Follow the independent verification of [Android binaries](https://github.com/androidbroadcast/Featured/issues/408)
-and [published consumers](https://github.com/androidbroadcast/Featured/issues/409).
+Compare the [DEX instructions and controls for this build](https://github.com/androidbroadcast/Featured/blob/develop/docs/releases/2.0.0-rc01/r8.md).
+The [release record](https://github.com/androidbroadcast/Featured/wiki/V2-RC01-Release) lists the
+publication checks, archive checksum and Plugin Portal status.
 The [physical-device benchmark](https://github.com/androidbroadcast/Featured/issues/377)
 is tracked separately.

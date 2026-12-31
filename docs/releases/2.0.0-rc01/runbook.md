@@ -8,6 +8,21 @@ for the verified revisions, workflow runs, artifact checks, recovery attempts
 and outstanding manual steps. Update the record after each operation. The
 tagged instructions stay on the release commit.
 
+## Verified sources
+
+The [preparation PR](https://github.com/androidbroadcast/Featured/pull/434)
+landed on [develop](https://github.com/androidbroadcast/Featured/commit/65f31053556b5a2c1709a5e1052350577be8e8bc).
+The [release merge](https://github.com/androidbroadcast/Featured/commit/817ba6735160668406cd8792e6d1f551c5cd1acb)
+on `main` had the same tree. [Swift preparation 52975107994](https://github.com/androidbroadcast/Featured/actions/runs/52975107994)
+produced the exact manifest and the device and simulator XCFramework.
+The verified archive SHA-256 is
+`3e80c77edc2f3b1631f97ba68a75bef098cc1faef69fc44858273b1645424481`.
+
+Use the [tagged source](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01)
+for the original publication commands. For independent verification from Central,
+use the revisions in the [binary report](r8.md) and [consumer report](consumers.md).
+The development branch advances to a snapshot after the release.
+
 ## Before publication
 
 1. Merge each prerequisite into `develop` through a reviewed diff and successful CI.
