@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Allow the Lint job on `develop` to restore missing Gradle dependencies for later PRs. Retry only rate-limited Maven Central classpath downloads before Spotless starts. [#442](https://github.com/androidbroadcast/Featured/issues/442)
 - Cache and verify Robolectric’s native runtime separately so Android lint and unit tests can reuse the same POM and JAR when Central rate limits downloads. [#437](https://github.com/androidbroadcast/Featured/issues/437)
 - Allow the local publication check to inspect all 32 Central tasks for a development snapshot without release credentials. Keep placeholders confined to the Gradle dry run. [#435](https://github.com/androidbroadcast/Featured/issues/435)
 
