@@ -29,6 +29,8 @@ mockk = "1.14.11"
 preferenceKtx = "1.2.1"
 proguard = "7.8.0"
 robolectric = "4.16.1"
+# Transitive nativeruntime-dist-compat version verified by the Linux CI cache.
+robolectricNative = "1.0.18"
 # Instrumented runtime and system resources expected by Robolectric's DefaultSdkProvider.
 robolectricSdk34 = "14-robolectric-10818077-i7"
 robolectricSdk35 = "15-robolectric-13954326-i7"

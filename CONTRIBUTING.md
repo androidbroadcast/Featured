@@ -65,6 +65,29 @@ HTTP 429. This includes a rate-limited plugin marker that disables the repositor
 before the SDK request. Other HTTP errors, build failures and test failures
 remain visible.
 
+The same jobs keep Robolectric's transitive native runtime in a separate
+[cache](.github/actions/robolectric-sdks/native.sha256). Android Lint needs
+the unit-test runtime when it generates a lint model, even before tests run.
+On a cold runner, curl downloads the original POM and JAR from Maven Central.
+Each file has up to two retries for transient errors, with a 30-second
+delay and a two-minute retry window. A transfer can take up to three
+minutes. Only a remaining HTTP 429 selects Google's mirror of Maven
+Central. Both sources must match the same SHA-256 pins. A corrupt file
+fails verification immediately. On a hit, both files are verified again
+without a download. The same branch restrictions apply to saving either cache.
+
+Only the hosted jobs set `FEATURED_ROBOLECTRIC_NATIVE_REPO`. Gradle uses
+that directory exclusively for `org.robolectric:nativeruntime-dist-compat`.
+Other dependencies and local builds keep their usual repositories. On a
+Robolectric upgrade check the transitive version with the following command.
+Update `robolectricNative` and both SHA-256 pins if it changes.
+
+```sh
+./gradlew :providers:appmetrica:dependencyInsight \
+  --configuration debugUnitTestRuntimeClasspath \
+  --dependency org.robolectric:nativeruntime-dist-compat
+```
+
 ### Pull request checks
 
 The [selector](.github/scripts/pr_checks.py) compares the tested merge tree with its first parent.

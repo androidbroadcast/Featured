@@ -31,6 +31,18 @@ dependencyResolutionManagement {
                 includeGroupAndSubgroups("com.google")
             }
         }
+        // CI stages the original POM and JAR for this large test dependency.
+        providers.environmentVariable("FEATURED_ROBOLECTRIC_NATIVE_REPO").orNull?.let { directory ->
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        name = "VerifiedRobolectricNative"
+                        url = file(directory).toURI()
+                    }
+                }
+                filter { includeModule("org.robolectric", "nativeruntime-dist-compat") }
+            }
+        }
         mavenCentral()
     }
 }
