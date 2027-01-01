@@ -7,11 +7,15 @@ iOS and JVM/Desktop are preview targets.
 
 ### Try it
 
+[Run the quick start](https://github.com/androidbroadcast/Featured/blob/develop/docs/getting-started.md)
+or check the [published Android, JVM and iOS results](https://github.com/androidbroadcast/Featured/blob/develop/docs/releases/2.0.0-rc01/consumers.md).
+
 1. Add `mavenCentral()` to both plugin and dependency repositories. Use
    `dev.androidbroadcast.featured` for producers and
    `dev.androidbroadcast.featured.application` for final outputs. Set both to
    **2.0.0-rc01**. Import the [BOM](https://repo.maven.apache.org/maven2/dev/androidbroadcast/featured/featured-bom/2.0.0-rc01/featured-bom-2.0.0-rc01.pom)
    at the same version. Both plugin markers are available from Maven Central.
+   Keep Central in `pluginManagement.repositories` even if you use the Gradle Plugin Portal.
 2. Follow the [Android example](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog)
    or the [multiplatform sample](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/sample).
    Rebuild every producer and consumer when upgrading. Keep 1.x artifacts out of this graph.
@@ -40,7 +44,8 @@ checks. Renaming a key in the Gradle DSL required fresh configuration.
 
 Check your production classpath for QA dependencies. Inspect the final DEX of a
 minified build with a paired [fixed-on control](https://github.com/androidbroadcast/Featured/blob/v2.0.0-rc01/docs/specs/2.0/removal.md).
-Follow the independent verification of [Android binaries](https://github.com/androidbroadcast/Featured/issues/408)
-and [published consumers](https://github.com/androidbroadcast/Featured/issues/409).
+Compare the [DEX instructions and controls for this build](https://github.com/androidbroadcast/Featured/blob/develop/docs/releases/2.0.0-rc01/r8.md).
+The [release record](https://github.com/androidbroadcast/Featured/wiki/V2-RC01-Release) lists the
+publication checks, archive checksum and Plugin Portal status.
 The [physical-device benchmark](https://github.com/androidbroadcast/Featured/issues/377)
 is tracked separately.

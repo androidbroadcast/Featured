@@ -8,6 +8,68 @@ for the verified revisions, workflow runs, artifact checks, recovery attempts
 and outstanding manual steps. Update the record after each operation. The
 tagged instructions stay on the release commit.
 
+## Verified sources
+
+The [preparation PR](https://github.com/androidbroadcast/Featured/pull/434)
+landed on [develop](https://github.com/androidbroadcast/Featured/commit/65f31053556b5a2c1709a5e1052350577be8e8bc).
+The [release merge](https://github.com/androidbroadcast/Featured/commit/817ba6735160668406cd8792e6d1f551c5cd1acb)
+on `main` had the same tree. [Swift preparation 52975107994](https://github.com/androidbroadcast/Featured/actions/runs/52975107994)
+produced the exact manifest and the device and simulator XCFramework.
+The verified archive SHA-256 is
+`3e80c77edc2f3b1631f97ba68a75bef098cc1faef69fc44858273b1645424481`.
+
+Use the [tagged source](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01)
+for the original publication commands. For independent verification from Central,
+use the revisions in the [binary report](r8.md) and [consumer report](consumers.md).
+[Issue #439](https://github.com/androidbroadcast/Featured/issues/439)
+tracks the tagged Swift manifest and the switch to `2.0.0-SNAPSHOT` on
+`develop`. Keep public installation examples at `2.0.0-rc01`.
+
+## Publication results
+
+The [tagged manifest](https://github.com/androidbroadcast/Featured/commit/a52bec85ae0bff279695d73122c6c7be62c94572)
+passed [CI](https://github.com/androidbroadcast/Featured/actions/runs/52987571728).
+On 31 December 2026 the [Central job](https://github.com/androidbroadcast/Featured/actions/runs/52995472974/job/164088376483)
+verified 168 detached signatures before upload and again after downloading
+the public files. Both automatic deployments reached `PUBLISHED` on their
+first attempt. The three Gradle plugin POMs became visible before the
+29 root POMs. No recovery upload was needed. The [inventory](central.sha256)
+covers all 168 public payloads.
+
+The [Portal submission](https://github.com/androidbroadcast/Featured/actions/runs/52995472960/job/164088376391)
+acknowledged a request for approval of `dev.androidbroadcast.featured`.
+The log gave no separate approval status for the application ID. At the
+first check, both public listings were absent and both Portal marker URLs
+returned 404. The [release record](https://github.com/androidbroadcast/Featured/wiki/V2-RC01-Release)
+tracks subsequent observations. Maintain both marker POMs in Central and
+check the existing submission before considering any Portal retry.
+
+The first three attempts to publish the Swift asset timed out in the macOS
+queue without a runner or any executed steps. Before each retry, check the
+tag, archive checksum and existing drafts. The [fourth Swift job](https://github.com/androidbroadcast/Featured/actions/runs/52995472974/job/164128300698)
+reused the archive from preparation 52975107994. Central was never retried.
+The [public asset](https://github.com/androidbroadcast/Featured/releases/download/v2.0.0-rc01/FeaturedCore.xcframework.zip)
+matched the original byte for byte. The [GitHub prerelease](https://github.com/androidbroadcast/Featured/releases/tag/v2.0.0-rc01)
+went live at 17:21:19 UTC on 31 December 2026. Latest stayed at `v1.2.0`.
+A fresh SwiftPM consumer resolved the exact tag revision and successfully
+typechecked `import FeaturedCore` against the downloaded simulator library.
+
+## Documentation checks
+
+On 31 December 2026 the [guide check](../../../scripts/check-getting-started.py)
+built the six files in the [quick start](../../getting-started.md) verbatim
+against Maven Central. All 115 tasks ran. The three unit tests and generated
+policies agreed on local debug, remote staging and forced-off release. The
+minified release APK built successfully.
+
+The [README examples](../../../README.md) passed Android debug, Android
+release and JVM tests. The KMP library also compiled for Android. Across
+six APKs, the Compose Inspector appeared only in its debug build. The custom
+editor added overrides only to debug. The plain pair and all three release
+APKs excluded Inspector, overrides and testing helpers. The guide and
+README builds together resolved 38 Featured files across 16 coordinates.
+All matched the signed Central inventory.
+
 ## Before publication
 
 1. Merge each prerequisite into `develop` through a reviewed diff and successful CI.

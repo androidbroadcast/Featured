@@ -2,15 +2,25 @@
 
 Featured gives Android, Kotlin Multiplatform and JVM apps type-safe feature flags that work offline. Start with a local default, then roll out a feature remotely without changing the Kotlin code that reads it.
 
-**[Featured 2.0.0-rc01](CHANGELOG.md#200-rc01)** · Release candidate · [Android integration](integration/version-catalog/README.md) · [Custom QA UI](featured-overrides/README.md#build-your-own-override-ui) · [Inspector](featured-inspector/README.md)
+**[Get started with Featured 2.0.0-rc01](docs/getting-started.md)** · [API](docs/specs/2.0/public-api.md) · [Tested toolchains](docs/toolchains.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Release notes](docs/releases/2.0.0-rc01/notes.md)
 
-[Documentation](docs/specs/2.0/README.md) · [Tested toolchains](docs/toolchains.md) · [2.0 public API and compatibility](docs/specs/2.0/public-api.md) · [Wiki](https://github.com/androidbroadcast/Featured/wiki/V2) · [Sample app](sample/README.md) · [JVM setup](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#kotlinjvm)
+The [quick start](docs/getting-started.md) tests one generated getter with a local default, a remote rollout and a fixed release decision. In a multi-module project, a feature owns the key. Each application can choose a different profile for the same compiled library.
 
-A feature declares a flag once. A catalog in the feature or a separate module selects its behavior. Each application maps its outputs to profiles. The same compiled library can use a remote flag in debug and a fixed value in release.
+| Start from | Where to go |
+|---|---|
+| An existing Android project | [Plugin, BOM, build logic and a debug-only editor](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog) |
+| Android, iOS or Desktop | [Checkout lab](sample/README.md) · [Published consumer results](docs/releases/2.0.0-rc01/consumers.md) |
+| A rollout | [Offline startup](docs/cookbook/offline.md) · [Account changes](docs/cookbook/sessions.md) · [Explicit confirmation](docs/cookbook/confirmed-rollout.md) |
+| A shared feature | [Expose one decision](docs/cookbook/export-a-decision.md) · [Profile bindings](docs/specs/2.0/dsl.md) |
+| A production build | [R8 evidence with IR on and off](docs/releases/2.0.0-rc01/r8.md) · [Troubleshooting](docs/getting-started.md#troubleshooting) |
 
-Use `2.0.0-rc01` for both Gradle plugins, the BOM and all libraries. Rebuild every producer and consumer when upgrading. See [the alpha04 guide](docs/specs/2.0-alpha04/README.md) for the previous release.
+This is a release candidate. Keep both plugins, the BOM and all libraries at `2.0.0-rc01`. Rebuild every producer and consumer when upgrading. The [alpha04 guide](docs/specs/2.0-alpha04/README.md) documents the previous release.
 
 ## 1. Add Featured
+
+For a new project, follow the [runnable three-profile guide](docs/getting-started.md).
+The snippets below adapt an existing app with two variants. Its debug build uses a
+remote decision and its release build always shows classic checkout.
 
 In [`settings.gradle.kts`](https://github.com/androidbroadcast/Featured/wiki/V2-Setup#repositories), include `mavenCentral()` in both `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`. Merge **one** snippet into your module’s `build.gradle.kts`.
 
@@ -22,7 +32,8 @@ plugins {
 }
 
 dependencies {
-    implementation("dev.androidbroadcast.featured:featured-core:2.0.0-rc01")
+    implementation(platform("dev.androidbroadcast.featured:featured-bom:2.0.0-rc01"))
+    implementation("dev.androidbroadcast.featured:featured-core")
 }
 ```
 
@@ -34,11 +45,12 @@ plugins {
 }
 
 dependencies {
-    commonMainImplementation("dev.androidbroadcast.featured:featured-core:2.0.0-rc01")
+    commonMainImplementation(platform("dev.androidbroadcast.featured:featured-bom:2.0.0-rc01"))
+    commonMainImplementation("dev.androidbroadcast.featured:featured-core")
 }
 ```
 
-Apply `dev.androidbroadcast.featured` to a library whose JVM tests read flags from dependencies, even if it declares no flags. Each standalone sample app needs `dev.androidbroadcast.featured.application`. See [module roles](docs/specs/2.0-alpha03/integration.md#какой-плагин-нужен-модулю) and [isolated tests](docs/specs/2.0-alpha04/README.md#модульные-тесты).
+Apply `dev.androidbroadcast.featured` to a library whose JVM tests read flags from dependencies, even if it declares no flags. Each standalone sample app needs `dev.androidbroadcast.featured.application`. See [module roles](docs/getting-started.md#4-adapt-the-example) and [isolated tests](featured-testing/README.md).
 
 ## 2. Declare a flag
 
@@ -140,9 +152,9 @@ featured {
 
 Debug uses the development profile and reads `checkout_enabled`. Release uses the base `force(false)`. A profile replaces the complete mode, including any remote key and resolver. See [catalog resolution and iOS/Desktop bindings](docs/specs/2.0/dsl.md). The build report at `app/build/featured/release/policy.txt` identifies the selected source for each flag.
 
-Use [`requireConfigByDefault()` and `allowModes`](docs/specs/2.0-alpha04/README.md#проверка-каталога-и-профиля)
+Use [`requireConfigByDefault()` and `allowModes`](featured-gradle-plugin/README.md#distributed-catalog)
 to catch missing entries and disallowed release decisions before packaging. The
-[`compareFeaturedPolicies` task](docs/specs/2.0-alpha04/README.md#сравнение-двух-выходов)
+[`compareFeaturedPolicies` task](featured-gradle-plugin/README.md#compare-output-policies)
 compares two previously built outputs by application key.
 
 ## How it works

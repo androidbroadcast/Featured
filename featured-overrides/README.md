@@ -37,7 +37,7 @@ See [the Android debug implementation](../sample/android-app/src/debug/kotlin/de
 
 ## Build your own override UI
 
-Since alpha04, select `overrideEditor()` in a QA profile to add the writer and a factory for all groups in the output, including internal groups and transitive dependencies. This works without Compose. The [standalone Android consumer](../integration/version-catalog/README.md) runs its editor test with no Inspector dependency.
+Select `overrideEditor()` in a QA profile to add the writer and a factory for all groups in the output, including internal groups and transitive dependencies. This works without Compose. The [standalone Android consumer](../integration/version-catalog/README.md) runs its editor test with no Inspector dependency.
 
 ```kotlin
 featured {

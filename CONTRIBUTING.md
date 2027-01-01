@@ -14,9 +14,14 @@ cd Featured
 
 ## Running Tests
 
-Follow [AGENTS.md](AGENTS.md) for all gates. For a local 2.0 build, use the [isolated Maven Local workflow](docs/specs/2.0-alpha04/verification.md). Validate both Gradle plugin markers, the IR plugin, Android variants and independent consumers before considering release work. For a published build, run the [standalone Android consumer](integration/version-catalog/README.md) against Maven Central with a fresh Gradle user home.
-
-The [alpha04 guide](docs/specs/2.0-alpha04/README.md) covers profiles, isolated tests, the override editor and policy comparison.
+Follow [AGENTS.md](AGENTS.md) for all gates. For the local development version,
+use the [isolated publication workflow](#check-the-20-publication-bundle).
+Validate both Gradle plugin markers, the IR plugin, Android variants and
+independent consumers before release. For the published candidate, use the
+[matching verification revision and a fresh Gradle home](docs/releases/2.0.0-rc01/consumers.md).
+The [three-profile guide](docs/getting-started.md) and
+[Android consumer](https://github.com/androidbroadcast/Featured/tree/v2.0.0-rc01/integration/version-catalog)
+use the release pins. The fixtures on `develop` follow its `VERSION_NAME`.
 Use the [runtime benchmarks](benchmarks/README.md) and [Gradle and R8 experiments](benchmarks/builds.md) for performance comparisons. Keep generated consumers outside the checkout.
 
 ```bash
@@ -189,7 +194,16 @@ installed, run the same preflight as the macOS consumer job. This command needs 
 repo=$(mktemp -d)
 python3 -B scripts/stage-publications.py --repo "$repo"
 python3 -B -m unittest discover -s scripts/tests -p test_publication.py
+./gradlew -p gradle/android-api-compat checkPublishedApi -PfeaturedApiRepo="$repo"
+python3 -B scripts/check-consumer.py --repo "$repo" --compatibility
+python3 -B scripts/verify-application-policies.py --repo "$repo" --negative --panel
+python3 -B scripts/verify-application-policies.py --repo "$repo" --ir
 ```
+
+For the [Apple checks](docs/releases/2.0.0-rc01/runbook.md#before-publication)
+use a Mac with Apple Silicon and the supported Xcode versions. For the
+[published binary check](docs/releases/2.0.0-rc01/r8.md), use the recorded
+revision and `--central`. The two modes have separate repository settings.
 
 [The allowlist](scripts/publication.py) selects ten projects and exactly 32 Maven coordinates.
 All use `VERSION_NAME` and group `dev.androidbroadcast.featured` unless specified below.
@@ -274,7 +288,7 @@ Pushing a `v*` tag triggers the following automated pipeline:
 
 | Step | Description |
 |------|-------------|
-| **Publish to Maven Central** | Runs on `macos-latest`, checks the [staged 2.0 bundle](#check-the-20-publication-bundle), signs the selected artifacts with GPG and uploads the deployments to Sonatype Central Portal. Only the exact `v2.0.0-rc01` tag uses automatic promotion and verifies every public signature after promotion. For other release tags use manual promotion of the validated deployments in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Those markers are what make `plugins { id("dev.androidbroadcast.featured") version "…" }` resolve: the Plugin Portal redirects marker lookups to Maven Central and does not serve a plugin until Gradle approves the plugin id. |
+| **Publish to Maven Central** | Runs on `macos-latest`, checks the [staged 2.0 bundle](#check-the-20-publication-bundle), signs the selected artifacts with GPG and uploads the deployments to Sonatype Central Portal. Only the exact `v2.0.0-rc01` tag uses automatic promotion and verifies every public signature after promotion. For other release tags use manual promotion of the validated deployments in the Portal UI. The plugin bundle includes the two `*.gradle.plugin` marker POMs. Consumers resolve both IDs from `mavenCentral()` in `pluginManagement.repositories`, even when the Plugin Portal has no listing or returns a 404. |
 | **Publish plugin to the Plugin Portal** | Runs `publishPlugins` so the plugin can appear in the Portal catalog after approval. This does not replace the Maven Central markers. A green Portal job does not mean `plugins {}` resolves. |
 | **Verify and publish XCFramework** | Checks the prepared archive against the tagged manifest, verifies the downloaded GitHub Release asset before publishing the draft, and imports the exact version in a fresh SwiftPM consumer. Existing assets must match the manifest checksum. Prerelease tags create a GitHub prerelease and preserve the current Latest release. |
 
@@ -282,14 +296,24 @@ SNAPSHOT versions can be published manually via `workflow_dispatch` on the Actio
 
 ### Step 4 — Back-merge `main` into `develop`
 
-After the tag is pushed and the Swift release job has passed, open a PR from `main` into `develop`. This PR should:
+After the tag is pushed and the Swift release job has passed, bring the changes
+from `main` back through a dedicated PR into `develop`. Use a temporary branch
+for the development version bump. Keep `main` on the release revision.
 
 - Bump `VERSION_NAME` in `gradle.properties` to the next development version (e.g., `1.1.0-SNAPSHOT`).
-- Include the `Package.swift` update from the tagged commit.
+- Update the matching plugin, BOM and library pins in the standalone fixtures
+  under `integration/`. Run `python3 -B -m unittest discover -s scripts/tests -p test_candidate_version.py`
+  and the [isolated publication checks](#check-the-20-publication-bundle).
+- Copy the exact `Package.swift` from the tagged commit and verify its checksum
+  against the public archive. Leave the README, getting started guide and
+  release notes pinned to the published version.
 
 Merge this PR as a **squash merge** to keep `develop` linear.
 
-This back-merge does not introduce history divergence: because Step 2 used a real merge commit, all `develop` commits are already ancestors of `main`. The back-merge PR only carries the version bump and the prepared `Package.swift` change — it is not "returning" lost history.
+Step 2 already made the reviewed release commit an ancestor of `main`.
+Check that the PR diff against the current `develop` contains only the
+development version changes and the tagged `Package.swift`. Preserve any
+commits that landed on `develop` after the release merge.
 
 ### Required GitHub Secrets
 

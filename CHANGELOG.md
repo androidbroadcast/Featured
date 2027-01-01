@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Build one getter with local, remote and fixed profiles directly from the [getting started guide](docs/getting-started.md). Link the published consumer, R8 and toolchain evidence. [#414](https://github.com/androidbroadcast/Featured/issues/414)
 - Verify [independent Android, JVM and iOS consumers](docs/releases/2.0.0-rc01/consumers.md) against Maven Central and check downloaded files against the signed release inventory. [#409](https://github.com/androidbroadcast/Featured/issues/409)
 - Inspect real Android calls and paired DEX markers with Kotlin IR enabled and disabled in [standalone builds from Maven Central](docs/releases/2.0.0-rc01/r8.md). [#408](https://github.com/androidbroadcast/Featured/issues/408)
 

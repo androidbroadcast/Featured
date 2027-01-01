@@ -1,6 +1,6 @@
 # featured-platform
 
-> Earlier Featured contract. For 2.0.0-alpha03 use the [integration guide](../docs/specs/2.0-alpha03/integration.md) and [current API](../docs/specs/2.0/dsl.md).
+> This module requires `legacy-core`. In [Featured 2.0](../docs/getting-started.md), the host application owns its provider and [optional QA storage](../featured-overrides/README.md).
 
 Platform-specific default provider resolution.
 

@@ -59,10 +59,8 @@ jobs:
           echo "VERSION_NAME=${VERSION}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Publish plugin to Gradle Plugin Portal
-        # Catalog listing only. publishPlugins can succeed while the plugin stays
-        # unresolvable until Gradle approves a new plugin id (observed for every
-        # release since 1.0.0). plugins {} resolution depends on the marker POMs
-        # published to Maven Central by publish.yml, which the Portal redirects to.
+        # A successful submission can still await Portal approval. Consumers
+        # use Maven Central for the two marker POMs uploaded by publish.yml.
         # GPG signing env is required: com.gradle.plugin-publish signs marker
         # publications as part of publishPlugins.
         env:

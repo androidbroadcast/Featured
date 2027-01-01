@@ -73,21 +73,10 @@ mavenPublishing {
     }
 }
 
-// Plugin markers must be published to Maven Central, not only to the Plugin Portal.
-//
-// `plugins { id("dev.androidbroadcast.featured") version "..." }` resolves the marker
-// `dev.androidbroadcast.featured:dev.androidbroadcast.featured.gradle.plugin` from
-// gradlePluginPortal(). The Portal does not host an unapproved plugin: it answers with
-// 303 See Other to Maven Central. Portal publication of 1.0.0+ succeeded and created
-// version records, but the plugin was never approved, so those artifacts are not served
-// (plugins.gradle.org/plugin/dev.androidbroadcast.featured is "not found", and
-// plugins-artifacts.gradle.org 404s). Stable markers were removed from Central in #228,
-// which left every release after 1.0.0-Beta1 uninstallable via the documented plugins DSL.
-//
-// The extra Central components are the resolution mechanism. `publishPlugins` stays for
-// Portal listing once Gradle approves the plugin id; it is not the install path.
-// Do not disable these tasks again. The main hotfix (7353e96) is this same enablement;
-// keep this block when merging develop into main, not the pre-hotfix `enabled = false`.
+// Keep both plugin markers on Maven Central. Removing them in #228 broke the plugins DSL.
+// The Gradle Plugin Portal can return 404 for new versions even after publishPlugins succeeds.
+// Consumers resolve these markers from mavenCentral() in pluginManagement.repositories.
+// Keep the hotfix from 7353e96 when merging branches.
 val pluginMarkerMavenCentralTasks =
     listOf(
         "publishFeaturedPluginMarkerMavenPublicationToMavenCentralRepository",
@@ -102,7 +91,7 @@ afterEvaluate {
         throw GradleException(
             "Plugin marker Maven Central publications must stay enabled. " +
                 "missing=$missing disabled=${disabled.map { it.name }}. " +
-                "plugins {} resolves these markers via the Plugin Portal redirect to Maven Central.",
+                "Consumers resolve both markers from mavenCentral() in pluginManagement.repositories.",
         )
     }
 }
