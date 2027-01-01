@@ -21,8 +21,8 @@ let package = Package(
         .binaryTarget(
             name: "FeaturedCore",
             // Updated automatically by CI on each release.
-            url: "https://github.com/AndroidBroadcast/Featured/releases/download/v1.2.0/FeaturedCore.xcframework.zip",
-            checksum: "a3a6237f766bc884bde21742429c60b9e6695a6af01c78b651be5a0802e826d2"
+            url: "https://github.com/AndroidBroadcast/Featured/releases/download/v2.0.0-rc01/FeaturedCore.xcframework.zip",
+            checksum: "3e80c77edc2f3b1631f97ba68a75bef098cc1faef69fc44858273b1645424481"
         ),
     ]
 )
